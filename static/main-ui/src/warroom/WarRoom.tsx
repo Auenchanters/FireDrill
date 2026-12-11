@@ -18,8 +18,11 @@ interface WarRoomProps {
   drills: DrillScenario[];
   selectedDrill: DrillScenario | null;
   loading: boolean;
+  error?: string | null;
+  demoBusy?: boolean;
   onSelectDrill: (drill: DrillScenario | null) => void;
   onLoadDemo: () => Promise<void>;
+  onRetry?: () => Promise<void>;
   onAttemptFinished?: () => void;
 }
 
@@ -32,12 +35,16 @@ export function WarRoom({
   drills,
   selectedDrill,
   loading,
+  error: loadError,
+  demoBusy = false,
   onSelectDrill,
   onLoadDemo,
+  onRetry,
   onAttemptFinished,
 }: WarRoomProps) {
   const [playState, setPlayState] = useState<PlayState | null>(null);
   const [debrief, setDebrief] = useState<Debrief | null>(null);
+  const [debriefError, setDebriefError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealedChoiceIds, setRevealedChoiceIds] = useState<Record<string, boolean>>({});
@@ -45,6 +52,7 @@ export function WarRoom({
 
   const logRef = useRef<HTMLDivElement | null>(null);
   const trapCountRef = useRef(0);
+  const startRequestRef = useRef(0);
 
   const publishedDrills = useMemo(
     () => drills.filter((d) => d.status === 'published'),
@@ -79,14 +87,19 @@ export function WarRoom({
   }, [playState?.trapsHit.length]);
 
   async function beginDrill(drill: DrillScenario) {
+    const reqId = ++startRequestRef.current;
     setBusy(true);
     setError(null);
     setDebrief(null);
+    setDebriefError(null);
+    setPlayState(null);
     setRevealedChoiceIds({});
     try {
       const initial = await startAttempt({ drillId: drill.drillId });
+      if (startRequestRef.current !== reqId) return;
       setPlayState(initial);
     } catch (err) {
+      if (startRequestRef.current !== reqId) return;
       // Fallback to local engine init if server call fails
       setPlayState(startState(drill));
       setError(
@@ -95,14 +108,36 @@ export function WarRoom({
           : null,
       );
     } finally {
+      if (startRequestRef.current === reqId) setBusy(false);
+    }
+  }
+
+  async function retryDebrief() {
+    if (!selectedDrill || !playState || !playState.resolved || busy) return;
+    setBusy(true);
+    setDebriefError(null);
+    try {
+      const res = await finishAttempt({
+        drillId: selectedDrill.drillId,
+        state: playState,
+      });
+      setDebrief(res);
+      onAttemptFinished?.();
+    } catch (err) {
+      setDebriefError(
+        err instanceof Error ? err.message : 'Could not load debrief from backend.',
+      );
+    } finally {
       setBusy(false);
     }
   }
 
   useEffect(() => {
     if (!selectedDrill) {
+      startRequestRef.current += 1;
       setPlayState(null);
       setDebrief(null);
+      setDebriefError(null);
       return;
     }
     void beginDrill(selectedDrill);
@@ -112,6 +147,7 @@ export function WarRoom({
     if (!selectedDrill || !playState || playState.resolved || busy) return;
     setBusy(true);
     setError(null);
+    setDebriefError(null);
     setRevealedChoiceIds((prev) => ({ ...prev, [choice.id]: true }));
 
     // Instant optimistic transition for responsive 1s blast map animation
@@ -134,12 +170,20 @@ export function WarRoom({
       setPlayState(authoritative);
 
       if (authoritative.resolved) {
-        const res = await finishAttempt({
-          drillId: selectedDrill.drillId,
-          state: authoritative,
-        });
-        setDebrief(res);
-        onAttemptFinished?.();
+        try {
+          const res = await finishAttempt({
+            drillId: selectedDrill.drillId,
+            state: authoritative,
+          });
+          setDebrief(res);
+          onAttemptFinished?.();
+        } catch (err) {
+          setDebriefError(
+            err instanceof Error
+              ? err.message
+              : 'Could not save attempt and load debrief.',
+          );
+        }
       }
     } catch (err) {
       setError(
@@ -172,18 +216,36 @@ export function WarRoom({
         </div>
 
         {publishedDrills.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '28px 16px' }}>
-            <p style={{ color: '#94a3b8', marginBottom: 16 }}>
-              No published drills yet. Load the sample outage drills or publish a draft from the Drill Library.
-            </p>
-            <button
-              type="button"
-              className="fd-btn fd-btn-primary"
-              onClick={() => void onLoadDemo()}
-            >
-              Load Demo Drills
-            </button>
-          </div>
+          loadError ? (
+            <div style={{ textAlign: 'center', padding: '28px 16px' }} role="alert">
+              <p style={{ color: '#fca5a5', marginBottom: 16 }}>
+                Could not load drills: {loadError}
+              </p>
+              {onRetry && (
+                <button
+                  type="button"
+                  className="fd-btn"
+                  onClick={() => void onRetry()}
+                >
+                  Retry
+                </button>
+              )}
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '28px 16px' }}>
+              <p style={{ color: '#94a3b8', marginBottom: 16 }}>
+                No published drills yet. Load the sample outage drills or publish a draft from the Drill Library.
+              </p>
+              <button
+                type="button"
+                className="fd-btn fd-btn-primary"
+                disabled={demoBusy}
+                onClick={() => void onLoadDemo()}
+              >
+                {demoBusy ? 'Loading demo drills…' : 'Load Demo Drills'}
+              </button>
+            </div>
+          )
         ) : (
           <div className="fd-grid-3">
             {publishedDrills.map((drill) => (
@@ -421,9 +483,28 @@ export function WarRoom({
                   ? `Cascade triggered: ${lastTrapEntry.label}`
                   : null
             }
+            recovered={Boolean(playState?.resolved)}
           />
         </div>
       </div>
+
+      {playState?.resolved && !debrief && debriefError && (
+        <div
+          className="fd-section-msg error"
+          role="alert"
+          style={{ marginTop: 16 }}
+        >
+          <span>Could not load debrief: {debriefError}</span>
+          <button
+            type="button"
+            className="fd-btn"
+            disabled={busy}
+            onClick={() => void retryDebrief()}
+          >
+            {busy ? 'Retrying…' : 'Retry debrief'}
+          </button>
+        </div>
+      )}
 
       {debrief && (
         <DebriefPanel

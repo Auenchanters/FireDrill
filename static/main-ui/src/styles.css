@@ -1,13 +1,17 @@
 :root {
+  color-scheme: light dark;
   --fd-bg: var(--ds-surface, #ffffff);
   --fd-bg-subtle: var(--ds-surface-sunken, #f4f5f7);
   --fd-bg-raised: var(--ds-surface-raised, #ffffff);
   --fd-border: var(--ds-border, #dfe1e6);
+  --fd-border-danger: var(--ds-border-danger, #f87168);
+  --fd-border-info: var(--ds-border-information, #85b8ff);
   --fd-text: var(--ds-text, #172b4d);
   --fd-text-subtle: var(--ds-text-subtle, #44546f);
   --fd-text-subtlest: var(--ds-text-subtlest, #626f86);
   --fd-brand: var(--ds-background-brand-bold, #0c66e4);
   --fd-brand-hover: var(--ds-background-brand-bold-hovered, #0055cc);
+  --fd-brand-text: var(--ds-text-inverse, #ffffff);
   --fd-success-bg: var(--ds-background-success, #dcfff1);
   --fd-success-text: var(--ds-text-success, #216e4e);
   --fd-warn-bg: var(--ds-background-warning, #fff7d6);
@@ -18,6 +22,60 @@
   --fd-info-text: var(--ds-text-information, #0055cc);
   --fd-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
   --fd-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+}
+
+/* Fallback dark tokens when running outside Jira or before view.theme.enable() injects --ds-* */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode='light']) {
+    --fd-bg: var(--ds-surface, #1d2125);
+    --fd-bg-subtle: var(--ds-surface-sunken, #161a1d);
+    --fd-bg-raised: var(--ds-surface-raised, #22272b);
+    --fd-border: var(--ds-border, #38414a);
+    --fd-border-danger: var(--ds-border-danger, #f87168);
+    --fd-border-info: var(--ds-border-information, #579dff);
+    --fd-text: var(--ds-text, #dee4ea);
+    --fd-text-subtle: var(--ds-text-subtle, #9fadbc);
+    --fd-text-subtlest: var(--ds-text-subtlest, #8c9bab);
+    --fd-brand: var(--ds-background-brand-bold, #579dff);
+    --fd-brand-hover: var(--ds-background-brand-bold-hovered, #85b8ff);
+    --fd-brand-text: var(--ds-text-inverse, #1d2125);
+    --fd-success-bg: var(--ds-background-success, #1c3329);
+    --fd-success-text: var(--ds-text-success, #7ee2b8);
+    --fd-warn-bg: var(--ds-background-warning, #332e1b);
+    --fd-warn-text: var(--ds-text-warning, #f5cd47);
+    --fd-danger-bg: var(--ds-background-danger, #42221f);
+    --fd-danger-text: var(--ds-text-danger, #fd9891);
+    --fd-info-bg: var(--ds-background-information, #1c2b41);
+    --fd-info-text: var(--ds-text-information, #85b8ff);
+  }
+}
+
+html[data-color-mode='dark'] {
+  color-scheme: dark;
+  --fd-bg: var(--ds-surface, #1d2125);
+  --fd-bg-subtle: var(--ds-surface-sunken, #161a1d);
+  --fd-bg-raised: var(--ds-surface-raised, #22272b);
+  --fd-border: var(--ds-border, #38414a);
+  --fd-border-danger: var(--ds-border-danger, #f87168);
+  --fd-border-info: var(--ds-border-information, #579dff);
+  --fd-text: var(--ds-text, #dee4ea);
+  --fd-text-subtle: var(--ds-text-subtle, #9fadbc);
+  --fd-text-subtlest: var(--ds-text-subtlest, #8c9bab);
+  --fd-brand: var(--ds-background-brand-bold, #579dff);
+  --fd-brand-hover: var(--ds-background-brand-bold-hovered, #85b8ff);
+  --fd-brand-text: var(--ds-text-inverse, #1d2125);
+  --fd-success-bg: var(--ds-background-success, #1c3329);
+  --fd-success-text: var(--ds-text-success, #7ee2b8);
+  --fd-warn-bg: var(--ds-background-warning, #332e1b);
+  --fd-warn-text: var(--ds-text-warning, #f5cd47);
+  --fd-danger-bg: var(--ds-background-danger, #42221f);
+  --fd-danger-text: var(--ds-text-danger, #fd9891);
+  --fd-info-bg: var(--ds-background-information, #1c2b41);
+  --fd-info-text: var(--ds-text-information, #85b8ff);
+}
+
+html[data-color-mode='light'] {
+  color-scheme: light;
 }
 
 * {
@@ -113,6 +171,45 @@ body {
   font-weight: 600;
 }
 
+code {
+  font-family: var(--fd-mono);
+  font-size: 0.9em;
+  background: var(--fd-bg-subtle);
+  border: 1px solid var(--fd-border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+/* Form controls */
+.fd-input,
+.fd-select {
+  padding: 7px 9px;
+  border-radius: 4px;
+  border: 1px solid var(--fd-border);
+  background: var(--fd-bg-raised);
+  color: var(--fd-text);
+  font-family: var(--fd-font);
+  font-size: 13.5px;
+}
+
+.fd-input:focus-visible,
+.fd-select:focus-visible {
+  outline: 2px solid var(--fd-brand);
+  outline-offset: 1px;
+}
+
+.fd-status-ok {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fd-success-text);
+}
+
+.fd-status-err {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fd-danger-text);
+}
+
 /* Buttons & pills */
 .fd-btn {
   display: inline-flex;
@@ -123,11 +220,19 @@ body {
   border-radius: 4px;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   border: 1px solid var(--fd-border);
   background: var(--fd-bg-raised);
   color: var(--fd-text);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.fd-btn:focus-visible,
+.fd-tab:focus-visible,
+.wr-choice-btn:focus-visible {
+  outline: 2px solid var(--fd-brand);
+  outline-offset: 2px;
 }
 
 .fd-btn:hover:not(:disabled) {
@@ -142,7 +247,7 @@ body {
 .fd-btn-primary {
   background: var(--fd-brand);
   border-color: var(--fd-brand);
-  color: #ffffff;
+  color: var(--fd-brand-text);
 }
 
 .fd-btn-primary:hover:not(:disabled) {
@@ -152,7 +257,7 @@ body {
 
 .fd-btn-danger {
   background: var(--fd-danger-bg);
-  border-color: #f87168;
+  border-color: var(--fd-border-danger);
   color: var(--fd-danger-text);
 }
 
@@ -221,13 +326,13 @@ body {
 .fd-section-msg.error {
   background: var(--fd-danger-bg);
   color: var(--fd-danger-text);
-  border: 1px solid #f87168;
+  border: 1px solid var(--fd-border-danger);
 }
 
 .fd-section-msg.info {
   background: var(--fd-info-bg);
   color: var(--fd-info-text);
-  border: 1px solid #85b8ff;
+  border: 1px solid var(--fd-border-info);
 }
 
 .fd-skeleton {
@@ -235,6 +340,23 @@ body {
   background-size: 200% 100%;
   animation: fd-shimmer 1.4s infinite;
   border-radius: 6px;
+}
+
+/* Keep skeletons and neutral buttons dark inside the always-dark War Room cockpit */
+.wr-shell .fd-skeleton {
+  background: linear-gradient(90deg, #161d29 25%, #243044 50%, #161d29 75%);
+  background-size: 200% 100%;
+}
+
+.wr-shell .fd-btn:not(.fd-btn-primary):not(.fd-btn-danger) {
+  background: #161d29;
+  border-color: #334155;
+  color: #e6edf3;
+}
+
+.wr-shell .fd-btn:not(.fd-btn-primary):not(.fd-btn-danger):hover:not(:disabled) {
+  background: #1e293b;
+  border-color: #60a5fa;
 }
 
 @keyframes fd-shimmer {
@@ -373,6 +495,7 @@ body {
 
 /* Honour the reader's motion setting: keep the colour, drop the movement. */
 @media (prefers-reduced-motion: reduce) {
+  .fd-skeleton,
   .wr-jolt,
   .wr-jolt .wr-alert,
   .wr-trap-pill.pulse,
@@ -672,6 +795,10 @@ body {
   min-height: 18px;
 }
 
+.bm-blast-note.recovered {
+  color: #6ee7b7;
+}
+
 .bm-legend {
   display: flex;
   align-items: center;
@@ -780,6 +907,11 @@ body {
 }
 
 /* Tables */
+.fd-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .fd-table {
   width: 100%;
   border-collapse: collapse;

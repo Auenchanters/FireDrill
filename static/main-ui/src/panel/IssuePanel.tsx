@@ -13,6 +13,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [rovoMsg, setRovoMsg] = useState<string | null>(null);
+  const [rovoBusy, setRovoBusy] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -41,9 +42,14 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   }, [issueKey]);
 
   async function handleTurnIntoDrill() {
-    const res = await openRovoCoach(`Turn ${issueKey} into a FireDrill drill.`);
-    if (!res.opened && res.message) {
-      setRovoMsg(res.message);
+    setRovoBusy(true);
+    try {
+      const res = await openRovoCoach(`Turn ${issueKey} into a FireDrill drill.`);
+      if (!res.opened && res.message) {
+        setRovoMsg(res.message);
+      }
+    } finally {
+      setRovoBusy(false);
     }
   }
 
@@ -128,9 +134,10 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
           <button
             type="button"
             className="fd-btn fd-btn-primary"
+            disabled={rovoBusy}
             onClick={() => void handleTurnIntoDrill()}
           >
-            Turn into drill
+            {rovoBusy ? 'Opening Rovo…' : 'Turn into drill'}
           </button>
           <button type="button" className="fd-btn" onClick={() => void load()}>
             Refresh

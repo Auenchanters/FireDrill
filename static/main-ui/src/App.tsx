@@ -42,6 +42,7 @@ export function App() {
     setDrillsLoading(true);
     setReadinessLoading(true);
     setSettingsLoading(true);
+    setBannerError(null);
     setReadinessError(null);
     try {
       const [dList, s, rList] = await Promise.all([
@@ -238,8 +239,11 @@ export function App() {
             drills={drills}
             selectedDrill={selectedDrill}
             loading={drillsLoading}
+            error={bannerError}
+            demoBusy={demoBusy}
             onSelectDrill={(d) => setSelectedDrill(d)}
             onLoadDemo={() => handleLoadDemo(true)}
+            onRetry={refreshData}
             onAttemptFinished={() => {
               void getReadiness().then(setReadinessRows).catch(() => undefined);
             }}
@@ -250,7 +254,9 @@ export function App() {
           <DrillLibrary
             drills={drills}
             loading={drillsLoading}
+            error={bannerError}
             demoMode={Boolean(settings?.demoMode)}
+            demoBusy={demoBusy}
             onPlayDrill={(d) => {
               setSelectedDrill(d);
               setTab('warroom');
@@ -274,6 +280,9 @@ export function App() {
           <SettingsTab
             settings={settings}
             loading={settingsLoading}
+            error={bannerError}
+            demoBusy={demoBusy}
+            onRetry={refreshData}
             onSaved={refreshData}
             onLoadDemo={() => handleLoadDemo(false)}
             onClearDemo={handleClearDemo}

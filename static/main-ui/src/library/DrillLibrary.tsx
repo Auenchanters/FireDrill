@@ -7,7 +7,9 @@ import type { IncidentIssueOption } from '../lib/types';
 interface DrillLibraryProps {
   drills: DrillScenario[];
   loading: boolean;
+  error?: string | null;
   demoMode: boolean;
+  demoBusy?: boolean;
   onPlayDrill: (drill: DrillScenario) => void;
   onRefresh: () => Promise<void>;
   onLoadDemo: () => Promise<void>;
@@ -43,7 +45,9 @@ function summarizeDraftTicks(drill: DrillScenario): string[] {
 export function DrillLibrary({
   drills,
   loading,
+  error: loadError,
   demoMode,
+  demoBusy = false,
   onPlayDrill,
   onRefresh,
   onLoadDemo,
@@ -161,9 +165,10 @@ export function DrillLibrary({
             <button
               type="button"
               className="fd-btn fd-btn-link"
+              disabled={demoBusy}
               onClick={() => void onClearDemo()}
             >
-              Clear demo data
+              {demoBusy ? 'Clearing…' : 'Clear demo data'}
             </button>
           )}
         </div>
@@ -217,19 +222,22 @@ export function DrillLibrary({
       )}
 
       {drills.length === 0 ? (
-        <div className="fd-empty">
-          <h3>No drills yet</h3>
-          <p>
-            Seed three realistic outage drills to test the War Room immediately, or generate one from your own Jira incident with Rovo.
-          </p>
-          <button
-            type="button"
-            className="fd-btn fd-btn-primary"
-            onClick={() => void onLoadDemo()}
-          >
-            Load Demo Drills
-          </button>
-        </div>
+        loadError ? null : (
+          <div className="fd-empty">
+            <h3>No drills yet</h3>
+            <p>
+              Seed three realistic outage drills to test the War Room immediately, or generate one from your own Jira incident with Rovo.
+            </p>
+            <button
+              type="button"
+              className="fd-btn fd-btn-primary"
+              disabled={demoBusy}
+              onClick={() => void onLoadDemo()}
+            >
+              {demoBusy ? 'Loading demo drills…' : 'Load Demo Drills'}
+            </button>
+          </div>
+        )
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {drills.map((drill) => {

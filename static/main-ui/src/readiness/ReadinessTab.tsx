@@ -59,7 +59,8 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
   return (
     <div className="fd-card">
       <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Readiness per service</h2>
-      <table className="fd-table">
+      <div className="fd-table-wrap">
+        <table className="fd-table">
         <thead>
           <tr>
             <th>Service</th>
@@ -98,6 +99,7 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
                     <button
                       type="button"
                       className="fd-btn"
+                      aria-expanded={isOpen}
                       onClick={() =>
                         setExpanded((prev) => ({
                           ...prev,
@@ -137,7 +139,8 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
             );
           })}
         </tbody>
-      </table>
+        </table>
+      </div>
 
       <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
         Responders = people who resolved this service&apos;s incidents (Teamwork Graph). Blame-free: no individual ranking or leaderboards.

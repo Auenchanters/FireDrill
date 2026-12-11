@@ -5,6 +5,9 @@ import type { FireDrillSettings } from '../lib/types';
 interface SettingsTabProps {
   settings: FireDrillSettings | null;
   loading: boolean;
+  error?: string | null;
+  demoBusy?: boolean;
+  onRetry?: () => Promise<void>;
   onSaved: () => Promise<void>;
   onLoadDemo: () => Promise<void>;
   onClearDemo: () => Promise<void>;
@@ -13,6 +16,9 @@ interface SettingsTabProps {
 export function SettingsTab({
   settings,
   loading,
+  error,
+  demoBusy = false,
+  onRetry,
   onSaved,
   onLoadDemo,
   onClearDemo,
@@ -22,6 +28,7 @@ export function SettingsTab({
   const [threshold, setThreshold] = useState(60);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusKind, setStatusKind] = useState<'ok' | 'err'>('ok');
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -31,8 +38,26 @@ export function SettingsTab({
     setThreshold(settings.matchThreshold);
   }, [settings]);
 
-  if (loading || !settings) {
-    return <div className="fd-skeleton" style={{ height: 220 }} />;
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="fd-skeleton" style={{ height: 180 }} />
+        <div className="fd-skeleton" style={{ height: 110 }} />
+      </div>
+    );
+  }
+
+  if (!settings) {
+    return (
+      <div className="fd-section-msg error" role="alert">
+        <span>{error ?? 'Could not load FireDrill settings.'}</span>
+        {onRetry && (
+          <button type="button" className="fd-btn" onClick={() => void onRetry()}>
+            Retry
+          </button>
+        )}
+      </div>
+    );
   }
 
   const rawAppId = settings.appId ?? '<appId>';
@@ -50,8 +75,10 @@ export function SettingsTab({
         matchThreshold: threshold,
       });
       await onSaved();
+      setStatusKind('ok');
       setStatusMsg('Settings saved.');
     } catch (err) {
+      setStatusKind('err');
       setStatusMsg(
         err instanceof Error ? err.message : 'Could not save settings.',
       );
@@ -89,9 +116,9 @@ export function SettingsTab({
             </span>
             {settings.availableIssueTypes && settings.availableIssueTypes.length > 0 ? (
               <select
+                className="fd-select"
                 value={issueType}
                 onChange={(e) => setIssueType(e.target.value)}
-                style={{ padding: '7px 9px', borderRadius: 4, border: '1px solid var(--fd-border)' }}
               >
                 {!settings.availableIssueTypes.includes(issueType) && (
                   <option value={issueType}>{issueType} (not on this site)</option>
@@ -105,9 +132,9 @@ export function SettingsTab({
             ) : (
               <input
                 type="text"
+                className="fd-input"
                 value={issueType}
                 onChange={(e) => setIssueType(e.target.value)}
-                style={{ padding: '7px 9px', borderRadius: 4, border: '1px solid var(--fd-border)' }}
               />
             )}
           </label>
@@ -118,9 +145,9 @@ export function SettingsTab({
             </span>
             <input
               type="text"
+              className="fd-input"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              style={{ padding: '7px 9px', borderRadius: 4, border: '1px solid var(--fd-border)' }}
             />
           </label>
         </div>
@@ -147,7 +174,10 @@ export function SettingsTab({
             {saving ? 'Saving…' : 'Save settings'}
           </button>
           {statusMsg && (
-            <span style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
+            <span
+              className={statusKind === 'err' ? 'fd-status-err' : 'fd-status-ok'}
+              role={statusKind === 'err' ? 'alert' : 'status'}
+            >
               {statusMsg}
             </span>
           )}
@@ -161,11 +191,21 @@ export function SettingsTab({
           <strong>{settings.demoMode ? 'Demo drills loaded' : 'Real site mode (demo cleared)'}</strong>.
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="fd-btn fd-btn-primary" onClick={() => void onLoadDemo()}>
-            Load Demo Drills
+          <button
+            type="button"
+            className="fd-btn fd-btn-primary"
+            disabled={demoBusy}
+            onClick={() => void onLoadDemo()}
+          >
+            {demoBusy ? 'Working…' : 'Load Demo Drills'}
           </button>
-          <button type="button" className="fd-btn fd-btn-danger" onClick={() => void onClearDemo()}>
-            Clear demo data
+          <button
+            type="button"
+            className="fd-btn fd-btn-danger"
+            disabled={demoBusy}
+            onClick={() => void onClearDemo()}
+          >
+            {demoBusy ? 'Working…' : 'Clear demo data'}
           </button>
         </div>
       </div>
