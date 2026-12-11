@@ -1,0 +1,74 @@
+import type {
+  DrillAttempt,
+  DrillScenario,
+  Responder,
+  ServiceReadiness,
+} from './types';
+
+const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
+
+export function readiness(
+  service: string,
+  responders: { accountId: string; displayName: string; isDemo: boolean }[],
+  attempts: DrillAttempt[],
+  drills: DrillScenario[],
+  now: Date,
+): ServiceReadiness {
+  const publishedDrillIds = drills
+    .filter((d) => d.status === 'published' && d.serviceName === service)
+    .map((d) => d.drillId);
+  const publishedSet = new Set(publishedDrillIds);
+
+  const nowMs = now.getTime();
+  const cutoffMs = nowMs - NINETY_DAYS_MS;
+
+  const readyAccounts = new Set<string>();
+  let lastDrillAt: string | null = null;
+  let lastDrillMs = -Infinity;
+
+  for (const attempt of attempts) {
+    if (!publishedSet.has(attempt.drillId)) continue;
+    const completedMs = Date.parse(attempt.completedAt);
+    if (Number.isNaN(completedMs)) continue;
+
+    if (completedMs > lastDrillMs) {
+      lastDrillMs = completedMs;
+      lastDrillAt = attempt.completedAt;
+    }
+
+    if (
+      attempt.band === 'ready' &&
+      completedMs >= cutoffMs &&
+      completedMs <= nowMs
+    ) {
+      readyAccounts.add(attempt.accountId);
+    }
+  }
+
+  const seen = new Set<string>();
+  const mappedResponders: Responder[] = [];
+  for (const r of responders) {
+    if (seen.has(r.accountId)) continue;
+    seen.add(r.accountId);
+    mappedResponders.push({
+      accountId: r.accountId,
+      displayName: r.displayName,
+      drilled: readyAccounts.has(r.accountId),
+      isDemo: r.isDemo,
+    });
+  }
+
+  // Blame-free: sort strictly by displayName, never by score.
+  mappedResponders.sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+  const drilledCount = mappedResponders.filter((r) => r.drilled).length;
+
+  return {
+    service,
+    responders: mappedResponders,
+    drilledCount,
+    responderCount: mappedResponders.length,
+    lastDrillAt,
+    publishedDrillIds,
+  };
+}
