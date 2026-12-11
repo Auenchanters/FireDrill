@@ -29,9 +29,9 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-012 | `startState`, `applyChoice` + tests | 13 Dec | done (56afc6f) | Section 7 |
 | FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | done (9ef747a) | Section 8 |
 | FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | done (75804b7) | Section 9; DRILL-101/102/103 must pass |
-| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | todo | Section 12; V2 first |
+| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | doing (Pratun) | `src/services/db.ts` implemented (`@forge/sql` API verified); needs `forge lint` + live deploy check |
 | FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | done (a889dfe) | `incidents.json` + `responders.json` + `attempts.json` + DRILL-102/103 validated |
-| FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | todo | |
+| FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | doing (Pratun) | `src/services/demo.ts` implemented; needs live Forge SQL verify |
 
 ## P3 Incident memory & Graph
 
@@ -39,22 +39,22 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | done (2ea5dbd) | Section 10 |
 | FD-021 | `readiness()` + tests | 14 Dec | done (5ad831c) | Section 11. Never sort by score |
-| FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | todo | Section 12 |
-| FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | todo | V7 first. Return `[]` on any error |
-| FD-024 | `confluence.ts` (judge edition) | 16 Dec | todo | |
-| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | todo | |
+| FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | doing (Pratun) | `src/services/jira.ts` + 4 unit tests implemented; needs live Jira verify |
+| FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` implemented (graceful `[]` fallback); V7 live query proof still pending |
+| FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` implemented (`isJudgeEdition()` gated); needs live Confluence verify |
+| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | doing (Pratun) | `src/services/incidents.ts` implemented; needs live Jira + SQL verify |
 
 ## P4 Rovo, MCP & live mode
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
 | FD-030 | `format.ts` text templates + tests | 13 Dec | done (a98bbea) | Section 13 |
-| FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | todo | V5 first |
-| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | todo | |
-| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | todo | V6 first |
+| FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | doing (Pratun) | Handlers implemented (`src/actions/`); needs live Rovo/MCP verify (V5) |
+| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Handlers implemented (`src/actions/`); needs live Rovo/MCP verify |
+| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | doing (Pratun) | Handlers implemented + 3 unit tests for `saveDrillScenario`; needs live Rovo verify (V6) |
 | FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | todo | Schema + DRILL-101 example filled in `skills/incident-to-drill/SKILL.md`; prompt tuning still pending live Rovo test |
 | FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 |
-| FD-036 | Live-mode trigger | 17 Dec | todo | Section 15; V10 |
+| FD-036 | Live-mode trigger | 17 Dec | doing (Pratun) | `src/triggers/liveMode.ts` + 3 unit tests implemented; needs live Jira `avi:jira:created:issue` verify (V10) |
 | FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
 | FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | todo | V15 |
 
