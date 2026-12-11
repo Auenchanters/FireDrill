@@ -73,11 +73,11 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
 | FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | done (ecd7769) | `npm run ui:build` passes; V8 verified in `@forge/bridge` v5 |
-| FD-051 | Drill Library | 16 Dec | todo | UI implemented (`DrillLibrary.tsx`) — needs live backend resolvers + Jira click-through |
-| FD-052 | Readiness tab | 17 Dec | todo | UI implemented (`ReadinessTab.tsx`) — needs live backend resolvers + Jira click-through |
-| FD-053 | Issue panel | 17 Dec | todo | V8 verified; UI implemented (`IssuePanel.tsx`) — needs live backend resolvers + Jira click-through |
+| FD-051 | Drill Library | 16 Dec | todo | UI (`DrillLibrary.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
+| FD-052 | Readiness tab | 17 Dec | todo | UI (`ReadinessTab.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
+| FD-053 | Issue panel | 17 Dec | todo | V8 verified; UI (`IssuePanel.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
 | FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Base states + `view.theme.enable()` tokens wired; needs 1280px light/dark QA on live Jira |
 | FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` added (`84cd28d`); screenshots, descriptions & privacy page still pending |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
-| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | UI implemented (`OnboardingBanner.tsx`, `SettingsTab.tsx`, picker) — needs live backend resolvers |
+| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | UI (`OnboardingBanner.tsx`, `SettingsTab.tsx`, picker) + resolvers (`f3cbb6d`) implemented — needs live Jira click-through |
 | FD-058 | Impact research: 2–3 linked sources | 17 Dec | todo | No invented numbers |

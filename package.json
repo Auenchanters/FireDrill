@@ -7,8 +7,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "test": "node scripts/ensure-edition.mjs && vitest run",
+    "typecheck": "node scripts/ensure-edition.mjs && tsc --noEmit",
     "ui:build": "npm --prefix static/main-ui run build",
     "build:judge": "node scripts/build-manifest.mjs --edition=judge",
     "build:marketplace": "node scripts/build-manifest.mjs --edition=marketplace",

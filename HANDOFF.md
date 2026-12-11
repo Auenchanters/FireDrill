@@ -1,44 +1,60 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~14:44 IST. Handed off by: Pratun.
-- Last commit: see `git log -1` (pushed to `origin/main`).
-- Tests & builds: **green** — `npm test` (**70/70** passing across 11 files), `npm run typecheck` clean, `npm run ui:build` clean, `npm run build:judge` & `build:marketplace` clean.
+- 11 Dec 2026, ~15:08 IST. Handed off by: Pratun (Antigravity session).
+- Last commit: see `git log -1` (fixed CI failure from `eb01143`).
+- Tests & builds: **green** — `npm test` (**70/70** passing across 11 files), `npm run typecheck` clean (including fresh-clone checkout without pre-built `edition.generated.ts`), `npm run ui:build` clean, `npm run build:judge` & `build:marketplace` clean. `forge lint` not yet run (blocked on `forge login`).
 
 ## 2. Goal right now
-The **entire full-stack codebase** (pure `src/shared/`, `src/demo/`, `static/main-ui/`, Forge SQL `db.ts`, `demo.ts`, `jira.ts`, `graph.ts`, `confluence.ts`, `incidents.ts`, all 6 Rovo/MCP `src/actions/*`, `src/triggers/liveMode.ts`, and all 14 `src/resolvers/index.ts` resolvers) is now implemented, typechecked, and unit-tested locally.
-**Immediate blocker to first deploy (FD-003, V1–V11):** `forge login` (needs an Atlassian Forge API token for `pratungamer@gmail.com`) and registering Judge + Marketplace App IDs into `editions.json`.
+Reach the **16 Dec "minimum winning version on team site"** milestone (BLUEPRINT section 1). All application code is now built and unit-tested locally (`src/shared/`, `src/demo/`, `static/main-ui/`, `src/services/`, `src/actions/`, `src/triggers/`, `src/resolvers/`). Next goal: authenticate Forge CLI, register the two app IDs, run `forge lint` + `forge deploy`, install on an admin-owned dev site with Rovo, and verify end-to-end.
 
 ## 3. Done this session
-- Pure contracts & demo data: **FD-012** (`56afc6f`), **FD-013** (`9ef747a`), **FD-014** (`75804b7`), **FD-020** (`2ea5dbd`), **FD-021** (`5ad831c`), **FD-030** (`a98bbea`), **FD-016** (`a889dfe`).
-- Skill & icon: **FD-034** schema/example + `static/icons/firedrill.svg` (`84cd28d`).
-- Custom UI: **FD-050** + **FD-040..FD-043** + UI screens for Library/Readiness/Settings/Onboarding/IssuePanel (`ecd7769`), **V8** verified.
-- Installed `@forge/cli@16.1.0` globally and `@forge/api`, `@forge/resolver`, `@forge/sql` in root `package.json`.
-- Data layer (**FD-015**, **FD-017**): `src/services/editionFlags.ts`, `src/services/db.ts` (5 MySQL tables + idempotent `migrationRunner` + 14 helpers), `src/services/demo.ts`. Verified **V2** `@forge/sql` SDK API.
-- Context services (**FD-022..FD-025**): `src/services/jira.ts` (`adfToText`, `textToAdf`, `isIncident`, dynamic JQL via `/rest/api/3/search/jql`, `extractTrapAndFix`, comments) + `test/services/jira-helpers.test.ts`; `src/services/graph.ts` (asUser only, graceful `[]`); `src/services/confluence.ts` (`isJudgeEdition()` gated); `src/services/incidents.ts`.
-- Backend handlers (**FD-031..FD-033**, **FD-036**, resolvers): all 6 `src/actions/*` + `test/actions/save-drill.test.ts`; `src/triggers/liveMode.ts` + `test/triggers/live-mode.test.ts`; all 14 resolvers in `src/resolvers/index.ts`.
+- **Pure shared contracts & demo data (13 Dec milestone):**
+  - `56afc6f` **FD-012**: `src/shared/engine.ts` + `test/shared/engine.test.ts` (6 tests).
+  - `9ef747a` **FD-013**: `src/shared/score.ts` + `test/shared/score.test.ts` (6 tests; all 4 DRILL-101 must-pass paths).
+  - `75804b7` **FD-014**: `src/shared/validate.ts` + `test/shared/validate.test.ts` (29 tests; pass/fail for all 14 rules).
+  - `2ea5dbd` **FD-020**: `src/shared/matcher.ts` + `test/shared/matcher.test.ts` (6 tests; all 4 must-pass queries).
+  - `5ad831c` **FD-021**: `src/shared/readiness.ts` + `test/shared/readiness.test.ts` (2 tests; alphabetical sort only).
+  - `a98bbea` **FD-030**: `src/shared/format.ts` + `test/shared/format.test.ts` (5 tests).
+  - `a889dfe` **FD-016**: `src/demo/drills/DRILL-102.json`, `DRILL-103.json`, `src/demo/attempts.json` + `test/demo/demo-data.test.ts`.
+- **Skill, icon & Custom UI:**
+  - `84cd28d` **FD-034 (prep) & FD-055 (icon)**: filled schema + `DRILL-101` example in `skills/incident-to-drill/SKILL.md`; created `static/icons/firedrill.svg`.
+  - `ecd7769` **FD-050, FD-040..FD-043**: `static/main-ui/` (React 18 + Vite + TS + `@forge/bridge` + `@atlaskit/tokens`), typed `lib/api.ts` (all 14 resolvers) + `localPreview.ts`, `WarRoom.tsx`, `BlastMap.tsx`, `DebriefPanel.tsx`, `DrillLibrary.tsx`, `ReadinessTab.tsx`, `SettingsTab.tsx`, `OnboardingBanner.tsx`, `IssuePanel.tsx`. Recorded **V8** in `docs/BLUEPRINT.md`.
+- **Full Forge backend:**
+  - `76c3461` **FD-015, FD-017**: installed `@forge/api`, `@forge/resolver`, `@forge/sql`; added `src/services/{db,demo,editionFlags}.ts`, `src/runtime.d.ts`. Recorded **V2** (`@forge/sql` API) in `docs/BLUEPRINT.md`.
+  - `62ab4e5` **FD-022..FD-025**: `src/services/{jira,graph,confluence,incidents}.ts` + `test/services/jira-helpers.test.ts` (4 tests).
+  - `f3cbb6d` **FD-031..FD-033, FD-036 + resolvers**: 6 handlers in `src/actions/*` + `test/actions/save-drill.test.ts` (3 tests); `src/triggers/liveMode.ts` + `test/triggers/live-mode.test.ts` (3 tests); all 14 resolvers in `src/resolvers/index.ts`.
+- **CI fix (this commit):** added `scripts/ensure-edition.mjs` and wired it into `package.json` `test` and `typecheck` so fresh checkouts/CI generate `src/services/edition.generated.ts` if missing without overwriting an existing marketplace build.
 
 ## 4. In progress
-- User signed into Atlassian (`pratungamer@gmail.com`) in the browser pane (`home.atlassian.com` shows Jira site `chowdharyapoorv26txg.atlassian.net`). Waiting for a Forge API token (`id.atlassian.com` → Security → API tokens → Create API token with scopes → Forge) to run `forge login`, `forge register` ×2 (or pull P1's IDs), `forge lint`, and `forge deploy`.
+- **FD-015, FD-017, FD-022..025, FD-031..033, FD-036** are all implemented & unit-tested locally, marked `doing (Pratun)` in `docs/STATUS.md` pending live `forge lint`, `forge deploy`, and click-through on Jira.
+- Blocked on first deploy: `forge login` has not been run yet (user is on `https://id.atlassian.com/manage-profile/security/api-tokens` to create a Forge API token), and `editions.json` still holds `REPLACE-JUDGE-ID` / `REPLACE-MARKETPLACE-ID`.
 
 ## 5. Next steps, in order
-1. **Authenticate Forge CLI:** run `forge login` with `pratungamer@gmail.com` + Atlassian Forge API token.
-2. **App IDs (`editions.json`):** confirm with P1 (Utkarsh) whether to register App IDs #1 (Judge) and #2 (Marketplace) now via `forge register` ×2 or pull P1's IDs.
-3. **Manifest lint & deploy (FD-003, V1–V4):** `npm run build:judge && forge lint` (verify `sql:` syntax with `forge module add` if lint flags it, check `rovo:skill` + `app.rovo`), then `npm run deploy:judge`.
-4. **Install & Day-1 proofs (FD-004, V5–V11):** install on a free developer site (`go.atlassian.com/cloud-dev`), verify War Room / Library / Readiness / Issue Panel click-through, Teamwork Graph query as user (**V7** → `docs/GRAPH_NOTES.md`), Rovo agent drill draft (**V5/V6**), External MCP in Claude Code (**V9**), and Live Mode trigger (**V10**).
+1. **Authenticate Forge CLI:** create an Atlassian Forge API token at `id.atlassian.com` → Security → API tokens → Create API token with scopes → Forge, then run `forge login -u <email>`.
+2. **Register App IDs (`editions.json`):** run `forge register` twice (Judge edition + Marketplace edition) and commit the two IDs into `editions.json` (coordinate with P1 so the team shares one pair of IDs).
+3. **Verify manifest & deploy (`FD-003`, V1–V4):** run `npm run build:judge && forge lint`. If `sql:` or `rovo:skill` or `app.rovo` reports syntax issues, update `manifest.template.yml` (check `forge module add` for exact `sql:` syntax), record V1–V4 in `docs/BLUEPRINT.md` section 30, then run `npm run deploy:judge`.
+4. **Install on an admin-owned dev site (V11, V13):** install onto a free developer site (`go.atlassian.com/cloud-dev` with Jira + Confluence + Rovo enabled) OR have Apoorv promote `pratungamer@gmail.com` to admin and enable Rovo + Confluence on `chowdharyapoorv26txg.atlassian.net`.
+5. **Live verification & Day-1 proofs (`FD-004`, V5–V10, `FD-034`, `FD-035`, `FD-051..054`, `FD-057`):**
+   - Click through Onboarding → Load Demo Drills → play `DRILL-101` (55 gap & 100 ready) → Drill Library → Readiness → Settings → Issue Panel.
+   - Verify Teamwork Graph query as user (**V7** → `docs/GRAPH_NOTES.md`).
+   - Test Rovo agent ("Turn INC-251 into a FireDrill drill", **V5/V6**) + External MCP in Claude Code (**V9**) + Live Mode trigger on a new `incident`-labeled issue (**V10**).
 
 ## 6. Decisions and facts learned
-- **V2 (`@forge/sql` API):** `sql.prepare<T>(q).bindParams(...).execute()` returns `{ rows }`; `migrationRunner.enqueue(name, ddl).run()` is idempotent and checkpoints in `__migrations`.
-- Jira Cloud JQL search uses `POST /rest/api/3/search/jql` with `{ jql, maxResults, fields }` (replacing deprecated `/rest/api/3/search`).
-- `src/runtime.d.ts` declares `console` for Node 22 so root `tsc --noEmit` stays strict with `"lib": ["ES2022"]` and zero extra `@types` deps.
+- **Why CI failed on `eb01143`:** `.github/workflows/ci.yml` runs `npm ci && npm run typecheck && npm test` on a fresh checkout where gitignored `src/services/edition.generated.ts` did not exist (`TS2307`). Fixed via `scripts/ensure-edition.mjs` invoked by `npm run typecheck` and `npm test` (generates judge edition only if missing; preserves existing marketplace edition).
+- **V2 (`@forge/sql` SDK):** `sql.prepare<T>(q).bindParams(...).execute()` returns `{ rows }`; `migrationRunner.enqueue(name, ddl).run()` is idempotent via `__migrations`. Exact `sql:` manifest block still needs `forge lint`.
+- **V8 (`@forge/bridge` v5):** `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` and `rovo.isEnabled()`.
+- **Jira Cloud JQL:** uses `POST /rest/api/3/search/jql` (`src/services/jira.ts`).
+- **Site check (`chowdharyapoorv26txg.atlassian.net`):** `pratungamer@gmail.com` currently has regular Jira user access only (not site/org admin), no Confluence/Rovo enabled, and only spaces `SAM1`/`KAN` (no `SHOP`).
 
 ## 7. Waiting on a human
-- **Pratun:** generate an Atlassian Forge API token (`id.atlassian.com` → Security → API tokens → Create API token with scopes → Forge) and run `forge login` (or confirm whether to spin up a fresh `go.atlassian.com/cloud-dev` site vs using `chowdharyapoorv26txg.atlassian.net`).
-- **P1 (Utkarsh):** confirm `editions.json` app IDs (`forge register` ×2) + **FD-00A** Official Rules.
-- **P4:** **FD-038** watch session recordings (fill section 2.7).
+- **Pratun / P1 (Utkarsh):** run `forge login`, put Judge + Marketplace App IDs into `editions.json`, and ensure a dev site (`go.atlassian.com/cloud-dev` or `chowdharyapoorv26txg.atlassian.net`) has admin access + Rovo + Confluence + `SHOP`/`OPS` demo content.
+- **P1:** **FD-00A** Official Rules check (V14).
+- **P4:** **FD-038** watch session recordings (fill section 2.7, V15).
 
 ## 8. Environment notes
-- Forge CLI `16.1.0` installed globally (`forge settings set usage-analytics false` done). Note: Node on this laptop is `v26.13.1`, and Forge CLI prints a warning that it officially supports Node 22.x or 24.x (switch to Node 22/24 via nvm if `forge tunnel` hits compatibility issues).
+- Forge CLI `16.1.0` installed globally on this machine (`usage-analytics = false`). Local Node is `v26.13.1` (Forge CLI warns it officially supports Node 22.x or 24.x — switch to Node 22/24 if `forge deploy`/`forge tunnel` hits issues).
+- GitHub CLI `Pratun` token has scopes `gist, read:org, repo` (no `workflow` scope, so do not modify `.github/workflows/*` without re-authing with `-s workflow`).
 - All local commands green: `npm test` (70/70), `npm run typecheck`, `npm run ui:build`, `npm run build:judge`, `npm run build:marketplace`.
 
 ## 9. Usage at handoff
