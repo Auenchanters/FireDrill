@@ -1,0 +1,138 @@
+{
+  "drillId": "DRILL-102",
+  "title": "401 spike after signing-key rotation",
+  "serviceName": "auth-service",
+  "services": [
+    { "name": "auth-service", "dependsOn": ["session-store"] },
+    { "name": "api-gateway", "dependsOn": ["auth-service"] },
+    { "name": "mobile-backend", "dependsOn": ["api-gateway"] },
+    { "name": "session-store", "dependsOn": [] }
+  ],
+  "initialDegraded": ["auth-service", "api-gateway"],
+  "alert": {
+    "severity": "Sev-1",
+    "time": "09:12",
+    "text": "401 Unauthorized rose from 0.1% to 38% right after the signing-key rotation."
+  },
+  "sourceIncidentId": "INC-188",
+  "targetMttrMinutes": 10,
+  "startNodeId": "n1",
+  "nodes": {
+    "n1": {
+      "nodeId": "n1",
+      "prompt": "401 errors jumped right after this morning's key rotation. First move?",
+      "choices": [
+        {
+          "id": "c1a",
+          "label": "Check which tokens are failing",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "Only tokens issued before 09:00 fail: they are signed with the old key (kid=2026-11).",
+          "affectedServices": [],
+          "nextNodeId": "n2"
+        },
+        {
+          "id": "c1b",
+          "label": "Flush all user sessions",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "Every user is logged out, including the 62% who were fine. Support tickets explode.",
+          "affectedServices": ["session-store", "mobile-backend"],
+          "nextNodeId": "n2"
+        },
+        {
+          "id": "c1c",
+          "label": "Restart the API gateway",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "The gateway restarts in 40 s. Errors continue.",
+          "affectedServices": [],
+          "nextNodeId": "n2"
+        },
+        {
+          "id": "c1d",
+          "label": "Read the key-rotation runbook",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "consultsKnowledge": true,
+          "clueOrBlastMessage": "Runbook RB-auth step 3: the old key must stay valid for a 24-hour grace window.",
+          "affectedServices": [],
+          "nextNodeId": "n2"
+        }
+      ]
+    },
+    "n2": {
+      "nodeId": "n2",
+      "prompt": "Tokens signed with the old key are rejected. Why?",
+      "choices": [
+        {
+          "id": "c2a",
+          "label": "Check the verifier's key list",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "The verifier loads only the new key. The dual-key grace window was never configured.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c2b",
+          "label": "Force every client to log in again",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "Mobile app 3.1 can't refresh silently. 40% of mobile users are stuck on the login screen.",
+          "affectedServices": ["mobile-backend"],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c2c",
+          "label": "Ask: who knows this service?",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "consultsKnowledge": true,
+          "clueOrBlastMessage": "Arjun Mehta fixed INC-188: roll back the key version first, then re-rotate with a grace window.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        }
+      ]
+    },
+    "n3": {
+      "nodeId": "n3",
+      "prompt": "How do you fix it?",
+      "choices": [
+        {
+          "id": "c3a",
+          "label": "Roll back the key version, then re-rotate with a 24 h grace window",
+          "outcomeType": "root_fix",
+          "timeCostMinutes": 3,
+          "clueOrBlastMessage": "Old and new tokens both verify. 401s fall back to 0.1%.",
+          "affectedServices": [],
+          "nextNodeId": null
+        },
+        {
+          "id": "c3b",
+          "label": "Cut token expiry to 5 minutes",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "Refresh traffic triples and api-gateway starts throttling.",
+          "affectedServices": ["api-gateway"],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c3c",
+          "label": "Restart auth-service",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "It restarts with the same single key. Nothing changes.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        }
+      ]
+    }
+  },
+  "verifiedFixSummary": "Roll back to the previous key version, then re-rotate with a 24-hour dual-key grace window.",
+  "doNotRepeatWarning": "Do not flush sessions or force re-login: it logs out users who were fine.",
+  "runbookRef": "RB-auth step 3",
+  "status": "published",
+  "createdBy": "demo",
+  "createdAt": "2026-12-10T00:00:00Z"
+}

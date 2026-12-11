@@ -1,0 +1,129 @@
+{
+  "drillId": "DRILL-103",
+  "title": "Webhook queue backlog exhausting workers",
+  "serviceName": "webhook-worker",
+  "services": [
+    { "name": "webhook-worker", "dependsOn": ["message-queue", "primary-db", "partner-api"] },
+    { "name": "message-queue", "dependsOn": [] },
+    { "name": "primary-db", "dependsOn": [] },
+    { "name": "partner-api", "dependsOn": [] },
+    { "name": "notification-service", "dependsOn": ["message-queue", "primary-db"] }
+  ],
+  "initialDegraded": ["webhook-worker", "message-queue"],
+  "alert": {
+    "severity": "Sev-2",
+    "time": "14:30",
+    "text": "Webhook queue depth 48,000 and rising (normal under 500). Workers at 100%."
+  },
+  "sourceIncidentId": "INC-231",
+  "targetMttrMinutes": 10,
+  "startNodeId": "n1",
+  "nodes": {
+    "n1": {
+      "nodeId": "n1",
+      "prompt": "The webhook queue is exploding. First move?",
+      "choices": [
+        {
+          "id": "c1a",
+          "label": "Check where workers spend their time",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "93% of worker time is spent waiting on one partner endpoint (partner-api: 28 s timeouts).",
+          "affectedServices": [],
+          "nextNodeId": "n2"
+        },
+        {
+          "id": "c1b",
+          "label": "Scale up database connections",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "primary-db hits its 500-connection limit. notification-service starts failing.",
+          "affectedServices": ["primary-db", "notification-service"],
+          "nextNodeId": "n2"
+        },
+        {
+          "id": "c1c",
+          "label": "Add 10 more workers",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "The new workers block on the same partner endpoint. The queue keeps growing.",
+          "affectedServices": [],
+          "nextNodeId": "n2"
+        }
+      ]
+    },
+    "n2": {
+      "nodeId": "n2",
+      "prompt": "One slow partner endpoint is blocking every worker. Next?",
+      "choices": [
+        {
+          "id": "c2a",
+          "label": "Check the dead-letter queue settings",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "A dead-letter queue exists, but retries are set to \"forever\", so failed webhooks never leave.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c2b",
+          "label": "Purge the whole queue",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "48,000 customer webhooks deleted, including payment confirmations.",
+          "affectedServices": ["message-queue", "notification-service"],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c2c",
+          "label": "Read the webhook runbook",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "consultsKnowledge": true,
+          "clueOrBlastMessage": "Runbook RB-webhooks step 2: drain slow partners to the dead-letter queue; throttle non-critical hooks.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        }
+      ]
+    },
+    "n3": {
+      "nodeId": "n3",
+      "prompt": "How do you fix it?",
+      "choices": [
+        {
+          "id": "c3a",
+          "label": "Drain partner-api webhooks to the dead-letter queue and throttle non-critical hooks",
+          "outcomeType": "root_fix",
+          "timeCostMinutes": 3,
+          "clueOrBlastMessage": "The queue drops below 500 in 6 minutes. Partner webhooks retry later from the dead-letter queue.",
+          "affectedServices": [],
+          "nextNodeId": null
+        },
+        {
+          "id": "c3b",
+          "label": "Restart all workers",
+          "outcomeType": "diagnostic",
+          "timeCostMinutes": 2,
+          "clueOrBlastMessage": "Workers come back and block again within a minute.",
+          "affectedServices": [],
+          "nextNodeId": "n3"
+        },
+        {
+          "id": "c3c",
+          "label": "Raise the partner timeout to 120 s",
+          "outcomeType": "cascade_trap",
+          "timeCostMinutes": 15,
+          "clueOrBlastMessage": "Each worker now waits even longer. Queue depth passes 70,000.",
+          "affectedServices": ["message-queue"],
+          "nextNodeId": "n3"
+        }
+      ]
+    }
+  },
+  "verifiedFixSummary": "Drain slow partner webhooks to the dead-letter queue and throttle non-critical hooks.",
+  "doNotRepeatWarning": "Do not scale DB connections or purge the queue.",
+  "runbookRef": "RB-webhooks step 2",
+  "status": "published",
+  "createdBy": "demo",
+  "createdAt": "2026-12-10T00:00:00Z"
+}
