@@ -17,8 +17,8 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-006 | Marketplace edition: production deploy + listing + submission | 18 Dec | todo | With P6. Save the review ticket link |
 | FD-007 | Judge install link + clean-site test | 19 Dec | todo | |
 | FD-008 | Devpost form complete | 22 Dec | todo | With P6 |
-| FD-009 | Early eligible Devpost submission | 20 Dec | todo | Swag is first come, first served |
-| FD-00A | Read Official Rules; record findings in section 2.1 | 11 Dec | doing (Apoorv) | V14 |
+| FD-009 | Early eligible Devpost submission | 20 Dec | todo | Swag is first come, first served. V14 confirms edits are allowed until the 22 Dec deadline, so submitting early is safe |
+| FD-00A | Read Official Rules; record findings in section 2.1 | 11 Dec | done (c3190e4) | V14 recorded in BLUEPRINT 2.1, 2.3 and 30. Key points: grand prizes 1 per category per place; no team size limit but one Representative is paid and allocates; no student rule; edits only until the deadline; Stage One pass/fail gate; ties broken on Technological Implementation; judging runs to 3 Feb 2027 so the install link must stay alive |
 
 ## P2 Drill engine & content
 

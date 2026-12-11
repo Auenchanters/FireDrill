@@ -1,8 +1,8 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~15:50 IST. Handed off by: Apoorv (Claude Code, desktop app).
-- Last commit: `docs: FD-055/FD-058 board + handoff` (work commit `2fe61f7`).
+- 11 Dec 2026, ~16:25 IST. Handed off by: Apoorv (Claude Code, desktop app).
+- Last commit: this one. Work commits this session: `2fe61f7` (FD-058, FD-055), `c3190e4` (FD-00A).
 - Tests & builds: **green** — `npm test` (**70/70** across 11 files), `npm run typecheck` clean.
   `npm run ui:build`, `build:judge`, `build:marketplace` last verified green by Pratun at `afe00fa`; untouched since.
   `forge lint` still not run (blocked on `forge login`).
@@ -29,6 +29,14 @@ This session did the two listing/pitch tickets that need no Atlassian access, so
   `docs/privacy.html` — publishable privacy policy, self-contained, light/dark, no external assets.
   `scripts/check-listing.mjs` — re-checks every copy block in `LISTING.md` against its limit
   (`node scripts/check-listing.mjs`; currently 13 blocks, 0 over).
+- `c3190e4` **FD-00A** (done, **V14**): read the Official Rules in full and recorded the findings in
+  BLUEPRINT **2.1** (eleven new rows), **2.3** (Stage One gate + tie-break) and the **V14** row in section 30.
+  What changes our plan: grand prizes are **1 per Category for each of 1st, 2nd and 3rd**; there is **no team
+  size limit** but a Team must name one **Representative** who is paid and allocates the prize; **no
+  student-specific rule**; **edits are allowed until the deadline and not after**, which makes FD-009's early
+  20 Dec submission safe (that warning is now resolved in the backlog too); **Stage One** is a pass/fail
+  theme/API check before scoring, and **ties break on Technological Implementation first**; judging runs to
+  **3 Feb 2027**.
 
 ## 4. In progress
 - **FD-055** is `doing (Apoorv)`. Copy and the privacy page are finished. What is left is all images and one
@@ -86,6 +94,11 @@ This session did the two listing/pitch tickets that need no Atlassian access, so
 ## 7. Waiting on a human
 - **P1 / Pratun:** `forge login`, the two App IDs in `editions.json`, a dev site with admin + Rovo +
   Confluence + `SHOP`/`OPS` demo content.
+- **Whole team, before submitting (from V14):** name the **Devpost Representative** — the rules pay the prize
+  to that one person, who then allocates it — and agree the split in writing. Also pick the **4 of 6** names
+  for the participation swag (max 4 per submission).
+- **P1 after 22 Dec:** keep the deployment and the install link alive until at least **3 Feb 2027**; judging
+  has not even started by the deadline.
 - **P1:** support email for the listing and the privacy page; enable GitHub Pages for the privacy URL;
   pick the Marketplace category in the form; decide whether to wire `check-listing` into `package.json`
   (new script `scripts/check-listing.mjs` is not referenced from `package.json` — P1 owns that file).
@@ -103,5 +116,5 @@ This session did the two listing/pitch tickets that need no Atlassian access, so
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` copy changes.
 
 ## 9. Usage at handoff
-5-hour: 12% · weekly (all models): 3% · context 15%. Nowhere near the 95% handoff trigger; this is a
+5-hour: ~15% · weekly (all models): ~4% · context ~20%. Nowhere near the 95% handoff trigger; this is a
 ticket-finished refresh, not an out-of-usage handoff.
