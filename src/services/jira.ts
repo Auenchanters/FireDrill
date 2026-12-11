@@ -1,0 +1,376 @@
+import api, { route } from '@forge/api';
+import type { IncidentMemory } from '../shared/types';
+import type { SettingsMap } from './db';
+
+export type AuthMode = 'asUser' | 'asApp';
+
+export interface JiraIssueLike {
+  key: string;
+  id?: string;
+  fields?: {
+    summary?: string;
+    description?: unknown;
+    issuetype?: { name?: string } | null;
+    labels?: string[];
+    components?: { name?: string }[];
+    assignee?: { accountId?: string; displayName?: string } | null;
+    status?: { name?: string; statusCategory?: { key?: string; name?: string } } | null;
+    created?: string;
+    resolutiondate?: string | null;
+  };
+}
+
+export interface IncidentIssueSummary {
+  key: string;
+  summary: string;
+  resolved: boolean;
+}
+
+const BLOCK_NODE_TYPES = new Set([
+  'paragraph',
+  'heading',
+  'listItem',
+  'codeBlock',
+  'blockquote',
+  'tableRow',
+]);
+
+export function adfToText(node: unknown): string {
+  if (node == null) return '';
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) {
+    return node.map(adfToText).filter(Boolean).join('\n');
+  }
+  if (typeof node !== 'object') return '';
+
+  const rec = node as Record<string, unknown>;
+  if (rec.type === 'text' && typeof rec.text === 'string') {
+    return rec.text;
+  }
+  if (rec.type === 'hardBreak') {
+    return '\n';
+  }
+  if (rec.type === 'inlineCard' && isRecord(rec.attrs) && typeof rec.attrs.url === 'string') {
+    return rec.attrs.url;
+  }
+  if (Array.isArray(rec.content)) {
+    const parts = rec.content.map(adfToText).filter((p) => p.length > 0);
+    const sep =
+      typeof rec.type === 'string' && BLOCK_NODE_TYPES.has(rec.type) ? '' : '\n';
+    return parts.join(sep);
+  }
+  return '';
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+export function textToAdf(text: string): {
+  type: 'doc';
+  version: 1;
+  content: { type: 'paragraph'; content: { type: 'text'; text: string }[] }[];
+} {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+
+  const paragraphs = (lines.length > 0 ? lines : [' ']).map((line) => ({
+    type: 'paragraph' as const,
+    content: [{ type: 'text' as const, text: line }],
+  }));
+
+  return {
+    type: 'doc',
+    version: 1,
+    content: paragraphs,
+  };
+}
+
+export function isIncident(
+  issue: JiraIssueLike | null | undefined,
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+): boolean {
+  if (!issue?.fields) return false;
+
+  const targetType = settings.incidentIssueType.trim().toLowerCase();
+  const actualType = issue.fields.issuetype?.name?.trim().toLowerCase() ?? '';
+  if (targetType.length > 0 && actualType === targetType) {
+    return true;
+  }
+
+  const targetLabel = settings.incidentLabel.trim().toLowerCase();
+  const labels = issue.fields.labels ?? [];
+  if (
+    targetLabel.length > 0 &&
+    labels.some((l) => l.trim().toLowerCase() === targetLabel)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function extractTrapAndFix(text: string): {
+  trap: string;
+  verifiedFix: string;
+} {
+  let trap = '';
+  let verifiedFix = '';
+
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!trap) {
+      const trapMatch = /^(?:trap|wrong move|do not)\s*:\s*(.+)$/i.exec(line);
+      if (trapMatch) trap = trapMatch[1].trim();
+    }
+    if (!verifiedFix) {
+      const fixMatch = /^(?:verified fix|fix)\s*:\s*(.+)$/i.exec(line);
+      if (fixMatch) verifiedFix = fixMatch[1].trim();
+    }
+  }
+
+  return { trap, verifiedFix };
+}
+
+function escapeJqlString(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
+export function buildIncidentJql(
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+  siteIssueTypes: string[],
+  opts?: { onlyResolved?: boolean; component?: string },
+): string {
+  const typeLower = settings.incidentIssueType.trim().toLowerCase();
+  const hasType =
+    typeLower.length > 0 &&
+    siteIssueTypes.some((t) => t.trim().toLowerCase() === typeLower);
+
+  const clauses: string[] = [];
+  if (hasType) {
+    clauses.push(`issuetype = "${escapeJqlString(settings.incidentIssueType)}"`);
+  }
+  const label = settings.incidentLabel.trim() || 'incident';
+  clauses.push(`labels = "${escapeJqlString(label)}"`);
+
+  const parts: string[] = [`(${clauses.join(' OR ')})`];
+  if (opts?.onlyResolved) {
+    parts.push('statusCategory = Done');
+  }
+  if (opts?.component) {
+    parts.push(`component = "${escapeJqlString(opts.component)}"`);
+  }
+
+  const orderBy = opts?.onlyResolved ? 'ORDER BY resolved DESC' : 'ORDER BY updated DESC';
+  return `${parts.join(' AND ')} ${orderBy}`;
+}
+
+export function mapJiraIssueToIncident(issue: JiraIssueLike): IncidentMemory {
+  const summary = issue.fields?.summary ?? issue.key;
+  const descText = adfToText(issue.fields?.description).trim();
+  const { trap, verifiedFix } = extractTrapAndFix(descText);
+  const service =
+    issue.fields?.components?.[0]?.name?.trim() || 'general';
+  const assignee = issue.fields?.assignee;
+  const resolvedBy =
+    assignee?.accountId && assignee?.displayName
+      ? [{ accountId: assignee.accountId, displayName: assignee.displayName }]
+      : [];
+
+  return {
+    id: issue.key,
+    jiraIssueKey: issue.key,
+    service,
+    title: summary,
+    symptoms: descText ? `${summary}\n${descText}` : summary,
+    trap,
+    verifiedFix,
+    ...(descText ? { postmortem: descText } : {}),
+    resolvedBy,
+    occurredAt:
+      issue.fields?.resolutiondate ??
+      issue.fields?.created ??
+      new Date().toISOString(),
+    isDemo: false,
+  };
+}
+
+function getClient(mode: AuthMode) {
+  return mode === 'asApp' ? api.asApp() : api.asUser();
+}
+
+let cachedIssueTypes: { names: string[]; expiresAt: number } | null = null;
+
+export async function getSiteIssueTypes(
+  mode: AuthMode = 'asUser',
+): Promise<string[]> {
+  const now = Date.now();
+  if (cachedIssueTypes && cachedIssueTypes.expiresAt > now) {
+    return cachedIssueTypes.names;
+  }
+
+  try {
+    const res = await getClient(mode).requestJira(
+      route`/rest/api/3/issuetype`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as { name?: string }[];
+    const names = Array.from(
+      new Set(
+        (Array.isArray(data) ? data : [])
+          .map((item) => item.name?.trim())
+          .filter((n): n is string => Boolean(n)),
+      ),
+    );
+    cachedIssueTypes = { names, expiresAt: now + 5 * 60 * 1000 };
+    return names;
+  } catch (err) {
+    console.warn('getSiteIssueTypes failed:', err);
+    return [];
+  }
+}
+
+export async function getJiraIssue(
+  issueKey: string,
+  mode: AuthMode = 'asUser',
+): Promise<JiraIssueLike | null> {
+  try {
+    const fields =
+      'summary,description,issuetype,labels,components,assignee,status,created,resolutiondate';
+    const res = await getClient(mode).requestJira(
+      route`/rest/api/3/issue/${issueKey}?fields=${fields}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as JiraIssueLike;
+  } catch (err) {
+    console.warn(`getJiraIssue(${issueKey}) failed:`, err);
+    return null;
+  }
+}
+
+async function runJqlSearch(
+  jql: string,
+  maxResults: number,
+  mode: AuthMode,
+): Promise<JiraIssueLike[]> {
+  try {
+    const res = await getClient(mode).requestJira(
+      route`/rest/api/3/search/jql`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          jql,
+          maxResults,
+          fields: [
+            'summary',
+            'description',
+            'issuetype',
+            'labels',
+            'components',
+            'assignee',
+            'status',
+            'created',
+            'resolutiondate',
+          ],
+        }),
+      },
+    );
+    if (!res.ok) {
+      console.warn(`JQL search returned ${res.status} for: ${jql}`);
+      return [];
+    }
+    const data = (await res.json()) as { issues?: JiraIssueLike[] };
+    return Array.isArray(data.issues) ? data.issues : [];
+  } catch (err) {
+    console.warn('runJqlSearch failed:', err);
+    return [];
+  }
+}
+
+export async function searchResolvedIncidents(
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+  mode: AuthMode = 'asUser',
+): Promise<IncidentMemory[]> {
+  const issueTypes = await getSiteIssueTypes(mode);
+  const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: true });
+  const issues = await runJqlSearch(jql, 100, mode);
+  return issues.map(mapJiraIssueToIncident);
+}
+
+export async function listRecentIncidentIssues(
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+  mode: AuthMode = 'asUser',
+): Promise<IncidentIssueSummary[]> {
+  const issueTypes = await getSiteIssueTypes(mode);
+  const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: false });
+  const issues = await runJqlSearch(jql, 30, mode);
+  return issues.map((issue) => ({
+    key: issue.key,
+    summary: issue.fields?.summary ?? issue.key,
+    resolved: issue.fields?.status?.statusCategory?.key === 'done',
+  }));
+}
+
+export async function getJiraRespondersForService(
+  service: string,
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+  mode: AuthMode = 'asUser',
+): Promise<{ accountId: string; displayName: string; isDemo: boolean }[]> {
+  const issueTypes = await getSiteIssueTypes(mode);
+  const jql = buildIncidentJql(settings, issueTypes, {
+    onlyResolved: true,
+    component: service,
+  });
+  const issues = await runJqlSearch(jql, 50, mode);
+  const seen = new Set<string>();
+  const out: { accountId: string; displayName: string; isDemo: boolean }[] = [];
+
+  for (const issue of issues) {
+    const a = issue.fields?.assignee;
+    if (a?.accountId && a?.displayName && !seen.has(a.accountId)) {
+      seen.add(a.accountId);
+      out.push({
+        accountId: a.accountId,
+        displayName: a.displayName,
+        isDemo: false,
+      });
+    }
+  }
+  return out;
+}
+
+export async function postJiraComment(
+  issueKey: string,
+  text: string,
+  mode: AuthMode = 'asApp',
+): Promise<boolean> {
+  try {
+    const res = await getClient(mode).requestJira(
+      route`/rest/api/3/issue/${issueKey}/comment`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ body: textToAdf(text) }),
+      },
+    );
+    if (!res.ok) {
+      console.warn(`postJiraComment(${issueKey}) returned ${res.status}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(`postJiraComment(${issueKey}) failed:`, err);
+    return false;
+  }
+}
