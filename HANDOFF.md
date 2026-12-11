@@ -1,120 +1,55 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~16:25 IST. Handed off by: Apoorv (Claude Code, desktop app).
-- Last commit: this one. Work commits this session: `2fe61f7` (FD-058, FD-055), `c3190e4` (FD-00A).
-- Tests & builds: **green** — `npm test` (**70/70** across 11 files), `npm run typecheck` clean.
-  `npm run ui:build`, `build:judge`, `build:marketplace` last verified green by Pratun at `afe00fa`; untouched since.
-  `forge lint` still not run (blocked on `forge login`).
+- 11 Dec 2026, ~16:28 IST. Merged update: Pratun (Forge deploy + live E2E verify) & Apoorv (`FD-058`, `FD-055` copy, `FD-00A`, claimed `FD-044`).
+- Last commit: see `git log -1` (pushed to `origin/main`).
+- Tests & builds: **green** — `npm test` (**70/70** across 11 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs`, `forge lint` (**0 errors / 0 warnings** on both judge & marketplace), and `forge deploy` (**v2.1.0, Runs on Atlassian eligible**).
 
 ## 2. Goal right now
-Still the **16 Dec "minimum winning version on team site"** milestone (BLUEPRINT section 1). All application
-code is built and unit-tested; the whole critical path now waits on Forge authentication and a dev site.
-This session did the two listing/pitch tickets that need no Atlassian access, so nothing else is idle-blocked.
+**16 Dec "minimum winning version"** is now live and verified on `one-atlas-snol.atlassian.net` (Jira + Confluence + Rovo + Forge SQL): War Room (`DRILL-101` trap = **55**, replay = **100**), Blast Map, Debrief, Drill Library, Readiness, Settings, Onboarding, Issue Panel (`PLAT-33510`), Live Mode auto-comment (`INC-204` 89%), and Rovo Incident Coach (`INC-251` → valid draft `DRILL-104` on 1st try).
+Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live proof (`FD-004`/`FD-023`, V7 → `docs/GRAPH_NOTES.md`)**, **bring-your-own-incident no-demo test (`FD-034`)**, and War Room polish (**FD-044** `doing (Apoorv)`).
 
-## 3. Done this session
-- `2fe61f7` **FD-058** (done): `docs/IMPACT.md` — three cited sources with exact quotes, links, dates and a
-  "how we do not use it" note each:
-  - Uptime Institute, *Annual outage analysis 2026* (Keynote Report 201, 11 May 2026): **57%** of respondents
-    say their most recent major outage cost **> $100,000**; **1 in 5 > $1 million** for the second year;
-    "failures to follow established procedures remain the leading driver of human error-related outages".
-  - Google SRE book ch. 28 (Widdowson), *Accelerating SREs to On-Call and Beyond*: **Disaster Role Playing /
-    "Wheel of Misfortune"**. The chapter gives **no ramp-up duration** — do not quote one.
-  - DORA *Quality documentation* capability (2022 data): lift to organizational performance with
-    below- vs above-average docs — **SRE 79% → 343%**, CI 34% → 750%, CD 63% → 656%.
-  - The one-line video hook (BLUEPRINT section 27, 0:00–0:30) is written at the bottom of that file.
-- `2fe61f7` **FD-055** (copy half done): `docs/LISTING.md` — app name, tagline, summary, More details, the
-  three required highlights and five extra screenshot captions, all inside the verified field limits;
-  listing settings table; data & security answers matching the privacy page and the Settings tab.
-  `docs/privacy.html` — publishable privacy policy, self-contained, light/dark, no external assets.
-  `scripts/check-listing.mjs` — re-checks every copy block in `LISTING.md` against its limit
-  (`node scripts/check-listing.mjs`; currently 13 blocks, 0 over).
-- `c3190e4` **FD-00A** (done, **V14**): read the Official Rules in full and recorded the findings in
-  BLUEPRINT **2.1** (eleven new rows), **2.3** (Stage One gate + tie-break) and the **V14** row in section 30.
-  What changes our plan: grand prizes are **1 per Category for each of 1st, 2nd and 3rd**; there is **no team
-  size limit** but a Team must name one **Representative** who is paid and allocates the prize; **no
-  student-specific rule**; **edits are allowed until the deadline and not after**, which makes FD-009's early
-  20 Dec submission safe (that warning is now resolved in the backlog too); **Stage One** is a pass/fail
-  theme/API check before scoring, and **ties break on Technological Implementation first**; judging runs to
-  **3 Feb 2027**.
+## 3. Done this session (merged Pratun + Apoorv)
+- **Apoorv (`2fe61f7`, `c3190e4`, `a08a7c1`):**
+  - **FD-058** (`docs/IMPACT.md`): 3 cited sources (Uptime Institute 2026, Google SRE ch. 28, DORA docs quality) + video hook.
+  - **FD-055 (copy + privacy):** `docs/LISTING.md`, `docs/privacy.html`, `scripts/check-listing.mjs` (13 copy blocks within limits).
+  - **FD-00A (V14):** Official Rules findings in `docs/BLUEPRINT.md` 2.1, 2.3, 30 (1 grand prize per category/place; Representative paid; edits allowed until deadline; Stage One gate; judging runs to 3 Feb 2027). Claimed **FD-044**.
+- **Pratun (this commit):**
+  - Created Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and registered both App IDs in `editions.json`:
+    - Judge (`FireDrill`): `ari:cloud:ecosystem::app/f3be7939-4a5e-4b32-a692-a221f60ea409`
+    - Marketplace (`FireDrill for Jira`): `ari:cloud:ecosystem::app/8fba85a1-e582-472c-b812-dff16819b19c`
+  - Fixed `manifest.template.yml` (`sql: engine: mysql`, shortened function keys to `find-responders-fn` / `service-readiness-fn`), updated `skills/incident-to-drill/SKILL.md`, removed `"noEmit": true` from `tsconfig.json` for Forge `ts-loader`, fixed `WarRoom.tsx` loading flash.
+  - Deployed Judge `v2.1.0`, provisioned `one-atlas-snol.atlassian.net`, installed Jira + Confluence, verified War Room, Library, Readiness, Settings, Issue Panel + Live Mode (`PLAT-33510`), and Rovo draft (`DRILL-104`). Recorded **V1–V6, V10, V11** in `docs/BLUEPRINT.md`.
 
 ## 4. In progress
-- **FD-055** is `doing (Apoorv)`. Copy and the privacy page are finished. What is left is all images and one
-  address: 144×144 PNG logo (only `static/icons/firedrill.svg` exists), 1120×548 banner, 3 highlight
-  screenshots at 1840×900 plus 580×330 crops, up to 5 extra screenshots, the support email, and publishing
-  the privacy page. Every screenshot needs the app deployed and installed, so FD-055 cannot finish before
-  the Forge steps below.
-- **FD-015, FD-017, FD-022..025, FD-031..033, FD-036** unchanged from Pratun's handoff: implemented and
-  unit-tested, `doing (Pratun)`, pending `forge lint`, `forge deploy` and click-through on Jira.
+- **FD-044** `doing (Apoorv)`: War Room realism polish (log styling, sparkline for numeric clues, trap shake/pulse).
+- **FD-055** `doing (Apoorv)`: screenshots (1840×900 + 580×330 crops, 5 extras — now unblocked on `one-atlas-snol.atlassian.net`), 144×144 PNG logo, 1120×548 banner, support email, publish privacy page.
+- **FD-004 / FD-023 (V7)** Teamwork Graph query proof (`docs/GRAPH_NOTES.md`), **FD-024** Confluence live test, **FD-031/032/035 (V9)** External MCP, **FD-034** bring-your-own-incident Rovo test.
 
 ## 5. Next steps, in order
-1. **Authenticate Forge CLI:** create an Atlassian API token at `id.atlassian.com` → Security → API tokens
-   (scopes → Forge), then `forge login -u <email>`.
-2. **Register App IDs:** `forge register` twice (Judge + Marketplace) and commit both IDs into
-   `editions.json`, replacing `REPLACE-JUDGE-ID` / `REPLACE-MARKETPLACE-ID`. One pair for the whole team.
-3. **Verify manifest & deploy (`FD-003`, V1–V4):** `npm run build:judge && forge lint`. If `sql:`,
-   `rovo:skill` or `app.rovo` report syntax issues, fix `manifest.template.yml` (check `forge module add` for
-   the exact `sql:` block), record V1–V4 in BLUEPRINT section 30, then `npm run deploy:judge`.
-4. **Install on an admin-owned dev site (V11, V13):** a free site from `go.atlassian.com/cloud-dev` with Jira,
-   Confluence and Rovo enabled is faster than promoting `pratungamer@gmail.com` on
-   `chowdharyapoorv26txg.atlassian.net`.
-5. **Live verification & Day-1 proofs (`FD-004`, V5–V10, `FD-034`, `FD-035`, `FD-051..054`, `FD-057`):**
-   onboarding → Load Demo Drills → play `DRILL-101` (55 gap, 100 ready) → Library → Readiness → Settings →
-   Issue Panel; Graph query as user (**V7** → `docs/GRAPH_NOTES.md`); Rovo agent (**V5/V6**); MCP in Claude
-   Code (**V9**); live-mode trigger on a new `incident`-labelled issue (**V10**).
-6. **Finish FD-055 straight after step 5**, while demo data is loaded and the drill is on screen: capture the
-   five screenshots to the specs in `docs/LISTING.md`, export the 144×144 PNG, make the banner.
-7. **Publish the privacy page (P1):** GitHub Pages, Settings → Pages → Source `main`, folder `/docs`, which
-   serves `https://auenchanters.github.io/FireDrill/privacy.html`. Then fill the support email in both
-   `docs/privacy.html` (marked `[TODO before submission: support email]`) and `docs/LISTING.md`.
+1. **Enable External MCP & verify V9 (`FD-035`, `FD-031`, `FD-032`):** on `one-atlas-snol.atlassian.net` (Atlassian Admin → Apps → Sites → Connected apps), turn on external MCP for `FireDrill`, connect Claude Code to `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`, verify all 4 tools.
+2. **Teamwork Graph live proof (`FD-004`, `FD-023`, V7):** resolve a Jira incident assigned to a real user on `one-atlas-snol.atlassian.net`, verify `src/services/graph.ts` query via `forge logs`, record working query in `docs/GRAPH_NOTES.md`.
+3. **No-demo "bring your own incident" test (`FD-034`):** Clear demo data → create Bug with label `incident` using Blueprint section 21 text → Library "+ New drill from an incident" → Rovo draft → Publish → Play → verify Live Mode on follow-up issue.
+4. **Confluence postmortem/runbook check (`FD-024`):** create space `OPS` with `Postmortem INC-204` / `Runbook RB-checkout` on `one-atlas-snol.atlassian.net` and verify `get-verified-runbook` & `get-incident-details`.
+5. **Finish FD-044 & FD-055:** realism polish + capture Marketplace screenshots & logo/banner; enable GitHub Pages (`/docs` → `https://auenchanters.github.io/FireDrill/privacy.html`) and fill support email.
+6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
 
 ## 6. Decisions and facts learned
-- **Marketplace field limits** (verified 11 Dec 2026 against
-  `developer.atlassian.com/platform/marketplace/building-your-presence-on-marketplace/`): name ≤60, tagline
-  ≤130, summary ≤250, More details ≤1000, highlight title ≤50, highlight summary ≤220, caption ≤220; logo
-  144×144, banner 1120×548, highlight shot 1840×900 + 580×330 crop; **3 highlights required**, each with a
-  screenshot and a caption. Atlassian's reference page has been out of date before — re-check in the form.
-- **Forge data lifecycle** (`developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/`):
-  uninstalling **soft-deletes** app storage, including Forge SQL; Atlassian keeps a recoverable copy for a
-  limited period, then destroys it. The privacy page says this rather than "deleted on uninstall".
-- **Privacy claims are checked against the code**, not aspirational: the app has `clearDemo()` but no
-  per-drill delete (`src/services/db.ts` only has `deleteDemoRows`), so the page promises no such button.
-  Personal data stored = Atlassian account IDs only (`drills.created_by`, `attempts.account_id`,
-  `incidents.resolved_by`). Keep `docs/privacy.html`, the data answers in `docs/LISTING.md` and the Settings
-  tab's privacy paragraph in step with each other and with the code.
-- Pratun's verified Forge facts still stand: **V2** `@forge/sql` — `sql.prepare<T>(q).bindParams(...).execute()`
-  returns `{ rows }`, `migrationRunner.enqueue(name, ddl).run()` is idempotent via `__migrations`;
-  **V8** `@forge/bridge` v5 — `rovo.open({ type: 'forge', agentKey, agentName, prompt })` and
-  `rovo.isEnabled()`; Jira JQL via `POST /rest/api/3/search/jql`.
-- **Why CI failed on `eb01143`:** fresh checkouts lacked gitignored `src/services/edition.generated.ts`.
-  Fixed by `scripts/ensure-edition.mjs`, run from `npm run typecheck` and `npm test`.
-- **Site check (`chowdharyapoorv26txg.atlassian.net`):** `pratungamer@gmail.com` has regular Jira user access
-  only, no Confluence/Rovo, spaces `SAM1`/`KAN` only (no `SHOP`).
+- **V1–V4:** `forge lint` requires `sql: engine: mysql`, function keys ≤ 23 chars (`find-responders-fn`, `service-readiness-fn`), and every `rovo:skill` `dependencies.tools` item mentioned in `SKILL.md`. `app.rovo` (`tag: fdrill`) passes cleanly.
+- **Forge `ts-loader`:** root `tsconfig.json` must NOT set `"noEmit": true` (`npm run typecheck` passes `--noEmit` on CLI).
+- **V5/V6/V10/V11:** Rovo passes top-level inputs + ~3.5 KB `scenarioJson` cleanly (1st-try valid `DRILL-104`); `avi:jira:created:issue` fires on `incident`-labeled Story without an `Incident` issue type; all 12 scopes install cleanly on a fresh site.
+- **V14 & Marketplace limits (Apoorv):** 1 grand prize per category/place; edits allowed until deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage (`docs/privacy.html` & `docs/LISTING.md` match code strictly; verify with `node scripts/check-listing.mjs`).
 
 ## 7. Waiting on a human
-- **P1 / Pratun:** `forge login`, the two App IDs in `editions.json`, a dev site with admin + Rovo +
-  Confluence + `SHOP`/`OPS` demo content.
-- **Whole team, before submitting (from V14):** name the **Devpost Representative** — the rules pay the prize
-  to that one person, who then allocates it — and agree the split in writing. Also pick the **4 of 6** names
-  for the participation swag (max 4 per submission).
-- **P1 after 22 Dec:** keep the deployment and the install link alive until at least **3 Feb 2027**; judging
-  has not even started by the deadline.
-- **P1:** support email for the listing and the privacy page; enable GitHub Pages for the privacy URL;
-  pick the Marketplace category in the form; decide whether to wire `check-listing` into `package.json`
-  (new script `scripts/check-listing.mjs` is not referenced from `package.json` — P1 owns that file).
-- **P1:** **FD-00A** Official Rules check (V14).
-- **P4:** **FD-038** watch session recordings (BLUEPRINT section 2.7, V15).
+- **Apoorv (admin of `chowdharyapoorv26txg.atlassian.net`):** promote `pratungamer@gmail.com` to admin + enable Rovo/Confluence if deploying to that site too (or install via `https://developer.atlassian.com/console/myapps/f3be7939-4a5e-4b32-a692-a221f60ea409/manage/distribution`).
+- **Whole team (before submitting):** pick the **Devpost Representative** + agree prize split in writing + pick **4 of 6** participation swag names.
+- **P1:** support email for `docs/privacy.html` & `docs/LISTING.md`; enable GitHub Pages; add teammates to Developer Space `Auenchanters FireDrill` if needed.
+- **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
-- A second machine is now in the relay: Apoorv's Windows 11 box, repo at `C:\Users\Lenovo\FireDrill`,
-  Node `v26.13.1`, git identity set per-repo. Forge CLI is **not** installed there yet.
-- Clone with a **short path**: cloning under a deep Windows path fails with "Filename too long".
-- Forge CLI `16.1.0` is installed on Pratun's machine (`usage-analytics = false`). Forge officially supports
-  Node 22.x/24.x — switch if `forge deploy`/`forge tunnel` misbehaves on newer Node.
-- GitHub CLI `Pratun` token has `gist, read:org, repo` — no `workflow` scope, so do not touch
-  `.github/workflows/*` without re-authing with `-s workflow`.
-- `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` copy changes.
+- Live deployed dev site: `https://one-atlas-snol.atlassian.net/jira` (Judge App ID `f3be7939-4a5e-4b32-a692-a221f60ea409`, v2.1.0, Jira + Confluence installed, Rovo enabled). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+- Forge CLI `16.1.0` authenticated as `pratungamer@gmail.com` on Pratun's Mac; Apoorv's Windows 11 relay box (`C:\Users\Lenovo\FireDrill`, keep short paths) does not have Forge CLI installed yet.
+- `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes. `Pratun`'s `gh` token has no `workflow` scope.
 
 ## 9. Usage at handoff
-5-hour: ~15% · weekly (all models): ~4% · context ~20%. Nowhere near the 95% handoff trigger; this is a
-ticket-finished refresh, not an out-of-usage handoff.
+Pratun: Antigravity session · Apoorv (prior commit): 5-hour ~15%, weekly ~4%.

@@ -253,7 +253,14 @@ export function WarRoom({
               <p className="wr-alert-text">{selectedDrill.alert.text}</p>
             </div>
 
-            {currentNode && playState && !playState.resolved ? (
+            {!playState ? (
+              <div style={{ marginBottom: 16 }}>
+                <div className="fd-skeleton" style={{ height: 22, width: '60%', marginBottom: 10 }} />
+                <div className="fd-skeleton" style={{ height: 42, marginBottom: 8 }} />
+                <div className="fd-skeleton" style={{ height: 42, marginBottom: 8 }} />
+                <div className="fd-skeleton" style={{ height: 42 }} />
+              </div>
+            ) : currentNode && !playState.resolved ? (
               <>
                 <p className="wr-step-label">
                   STEP {currentStepIndex} OF {nodeIds.length} · {currentNode.prompt}

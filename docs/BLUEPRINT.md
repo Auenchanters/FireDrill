@@ -1581,17 +1581,17 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 
 | # | Check | Owner | Result |
 |---|---|---|---|
-| V1 | `forge lint` passes on the generated judge manifest | P1 | |
-| V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | `@forge/sql` API verified: `sql.prepare<T>(q).bindParams(...).execute()` (`{ rows }`), `migrationRunner.enqueue(name, ddl).run()` (idempotent); `sql:` manifest block pending `forge lint` after `forge login` |
-| V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | |
-| V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | |
-| V5 | Action payload shape (inputs as top-level properties?) | P4 | |
-| V6 | Max length of a string action input (`scenarioJson`) | P4 | |
+| V1 | `forge lint` passes on the generated judge manifest | P1 | Verified (Forge CLI 16.1.0): `No issues found.` on both judge and marketplace manifests after adding `engine: mysql`, shortening two function keys to ≤23 chars (`find-responders-fn`, `service-readiness-fn`), and documenting `find-service-responders` in `SKILL.md`. `forge deploy` succeeded (`v2.0.0`, Runs on Atlassian eligible) |
+| V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | Verified: `sql:` block requires `engine: mysql` (`- key: firedrill-db` + `engine: mysql`). `@forge/sql` API: `sql.prepare<T>(q).bindParams(...).execute()` (`{ rows }`), `migrationRunner.enqueue(name, ddl).run()` (idempotent) |
+| V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | Verified (Forge CLI 16.1.0): `key`/`source.dir`/`dependencies.tools` passes `forge lint` cleanly; `SKILL.md` body must reference every tool declared in `dependencies.tools` to avoid lint warnings |
+| V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | Verified (Forge CLI 16.1.0): passes `forge lint` and `forge deploy` cleanly |
+| V5 | Action payload shape (inputs as top-level properties?) | P4 | Verified live on `one-atlas-snol.atlassian.net`: Rovo called `get-incident-details` and `save-drill-scenario` with top-level inputs (`issueKey`, `scenarioJson`) cleanly |
+| V6 | Max length of a string action input (`scenarioJson`) | P4 | Verified live on `one-atlas-snol.atlassian.net`: full 3-step `DrillScenario` JSON (~3.5 KB) passed through `save-drill-scenario` (`DRILL-104`) on first try with zero truncation or retries |
 | V7 | Working Teamwork Graph query as user (responders for an issue/project); exact scopes needed | P3 | |
 | V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
 | V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | |
-| V10 | Trigger event payload for `avi:jira:created:issue` | P4 | |
-| V11 | Installing as admin on a fresh site works with all scopes | P1 | |
+| V10 | Trigger event payload for `avi:jira:created:issue` | P4 | Verified live on `one-atlas-snol.atlassian.net`: creating Story `PLAT-33510` with label `incident` fired `firedrill-live-mode` (`event.issue.key`) and posted exactly 1 matching comment (`INC-204`, 89%, `DRILL-101`) |
+| V11 | Installing as admin on a fresh site works with all scopes | P1 | Verified live: `forge install --demo-site -p jira -e development` and `-p Confluence` installed cleanly on `one-atlas-snol.atlassian.net` with all 12 scopes (Jira + SQL + 5 Graph scopes + Confluence) |
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | |
 | V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | |
 | V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |

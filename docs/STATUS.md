@@ -11,7 +11,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-001 | Repo scaffold; vitest runs a sample test | 10 Dec | done (initial setup) | `npm test` green: demo data + usage-guard tests |
 | FD-002 | `editions.json`, `build-manifest.mjs`, package scripts | 10 Dec | done (initial setup) | Both editions build; marketplace has no judge-only/Confluence lines. YAML still needs `forge lint` (V1). Script now creates `src/services/` on a fresh clone |
-| FD-003 | "Hello FireDrill" project page + issue panel on team site | 11 Dec | todo | Needs app IDs (`forge register` ×2) and team site first |
+| FD-003 | "Hello FireDrill" project page + issue panel on team site | 11 Dec | done (live dev site) | Registered both App IDs in `editions.json`; deployed v2.1.0 (`f3be7939-...`) & verified War Room + Issue Panel live on `one-atlas-snol.atlassian.net` (Runs on Atlassian eligible) |
 | FD-004 | Day-1 proof: Graph query as user; Claude Code lists MCP tools | 11 Dec | todo | With P3/P4. Output: `docs/GRAPH_NOTES.md` |
 | FD-005 | Nightly integration: deploy:judge + smoke test (section 25) | daily | todo | |
 | FD-006 | Marketplace edition: production deploy + listing + submission | 18 Dec | todo | With P6. Save the review ticket link |
@@ -29,9 +29,9 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-012 | `startState`, `applyChoice` + tests | 13 Dec | done (56afc6f) | Section 7 |
 | FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | done (9ef747a) | Section 8 |
 | FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | done (75804b7) | Section 9; DRILL-101/102/103 must pass |
-| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | doing (Pratun) | `src/services/db.ts` implemented (`@forge/sql` API verified); needs `forge lint` + live deploy check |
+| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | done (76c3461) | Verified live on `one-atlas-snol.atlassian.net`: `sql: engine: mysql`, all 5 tables migrated, drills/attempts/incidents/live_comments/settings persisted |
 | FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | done (a889dfe) | `incidents.json` + `responders.json` + `attempts.json` + DRILL-102/103 validated |
-| FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | doing (Pratun) | `src/services/demo.ts` implemented; needs live Forge SQL verify |
+| FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | done (76c3461) | Verified live on `one-atlas-snol.atlassian.net` via "Try the demo drills" |
 
 ## P3 Incident memory & Graph
 
@@ -39,22 +39,22 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | done (2ea5dbd) | Section 10 |
 | FD-021 | `readiness()` + tests | 14 Dec | done (5ad831c) | Section 11. Never sort by score |
-| FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | doing (Pratun) | `src/services/jira.ts` + 4 unit tests implemented; needs live Jira verify |
-| FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` implemented (graceful `[]` fallback); V7 live query proof still pending |
-| FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` implemented (`isJudgeEdition()` gated); needs live Confluence verify |
-| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | doing (Pratun) | `src/services/incidents.ts` implemented; needs live Jira + SQL verify |
+| FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (`issuetype` detection, `isIncident` label fallback on `PLAT-33510`, ADF comment posted) |
+| FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` deployed (graceful `[]` fallback verified); V7 live query proof → `docs/GRAPH_NOTES.md` still pending |
+| FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` deployed & Confluence installed; needs test against a real Confluence postmortem/runbook page |
+| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (matcher + issue panel + live mode) |
 
 ## P4 Rovo, MCP & live mode
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
 | FD-030 | `format.ts` text templates + tests | 13 Dec | done (a98bbea) | Section 13 |
-| FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | doing (Pratun) | Handlers implemented (`src/actions/`); needs live Rovo/MCP verify (V5) |
-| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Handlers implemented (`src/actions/`); needs live Rovo/MCP verify |
-| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | doing (Pratun) | Handlers implemented + 3 unit tests for `saveDrillScenario`; needs live Rovo verify (V6) |
-| FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | todo | Schema + DRILL-101 example filled in `skills/incident-to-drill/SKILL.md`; prompt tuning still pending live Rovo test |
-| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 |
-| FD-036 | Live-mode trigger | 17 Dec | doing (Pratun) | `src/triggers/liveMode.ts` + 3 unit tests implemented; needs live Jira `avi:jira:created:issue` verify (V10) |
+| FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
+| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
+| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | done (f3cbb6d) | Verified live via Rovo on `one-atlas-snol.atlassian.net`: `INC-251` → valid draft `DRILL-104` saved on 1st try (V5, V6) |
+| FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | doing (Pratun) | `INC-251` passed on 1st try live; still verify `INC-204` + 1 real Jira incident (no-demo bring-your-own test) |
+| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 (`https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`) |
+| FD-036 | Live-mode trigger | 17 Dec | done (f3cbb6d) | Verified live on `PLAT-33510` (Story + `incident` label → 1 automatic `INC-204` 89% comment, V10) |
 | FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
 | FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | todo | V15 |
 
@@ -73,11 +73,11 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
 | FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | done (ecd7769) | `npm run ui:build` passes; V8 verified in `@forge/bridge` v5 |
-| FD-051 | Drill Library | 16 Dec | todo | UI (`DrillLibrary.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
-| FD-052 | Readiness tab | 17 Dec | todo | UI (`ReadinessTab.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
-| FD-053 | Issue panel | 17 Dec | todo | V8 verified; UI (`IssuePanel.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
-| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Base states + `view.theme.enable()` tokens wired; needs 1280px light/dark QA on live Jira |
-| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | doing (Apoorv) | Copy + privacy page done (`2fe61f7`): `docs/LISTING.md` (all blocks inside the verified field limits, `node scripts/check-listing.mjs`) and `docs/privacy.html`. Left: 144×144 PNG logo, 1120×548 banner, 3 highlight + 5 extra screenshots (need a live deploy), support email, publish the page |
+| FD-051 | Drill Library | 16 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`DRILL-101..103` Published + Rovo draft `DRILL-104` with validation ticks, Preview, Publish) |
+| FD-052 | Readiness tab | 17 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`checkout-api` 2/5, `auth-service` 0/3, `webhook-worker` 2/2, blame-free) |
+| FD-053 | Issue panel | 17 Dec | done (ecd7769) | Verified live on `PLAT-33510` (`INC-204` 89% match, trap, fix, Turn into drill, responders) |
+| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Loading flash fixed in `WarRoom.tsx` (v2.1.0); still needs dark-mode + 1280px QA |
+| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | doing (Apoorv) | Copy + privacy page done (`2fe61f7`): `docs/LISTING.md` (`node scripts/check-listing.mjs`), `docs/privacy.html`, `static/icons/firedrill.svg` (`84cd28d`). Left: 144×144 PNG logo, 1120×548 banner, 3 highlight + 5 extra screenshots (now unblocked on `one-atlas-snol.atlassian.net`), support email, publish page |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
-| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | UI (`OnboardingBanner.tsx`, `SettingsTab.tsx`, picker) + resolvers (`f3cbb6d`) implemented — needs live Jira click-through |
-| FD-058 | Impact research: 2–3 linked sources | 17 Dec | done (2fe61f7) | `docs/IMPACT.md`: Uptime Institute 2026 (57% of major outages cost >$100k; procedures are the leading human-error driver), Google SRE ch. 28 (Wheel of Misfortune), DORA documentation quality (SRE lift 79% → 343%). Video hook line ready; "how we do not use it" noted per source |
+| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (Onboarding → Try Demo → DRILL-101; Settings `not on this site` badge + MCP URL) |
+| FD-058 | Impact research: 2–3 linked sources | 17 Dec | done (2fe61f7) | `docs/IMPACT.md`: Uptime Institute 2026 (57% >$100k), Google SRE ch. 28 (Wheel of Misfortune), DORA docs quality (SRE lift 79% → 343%). Video hook line ready |

@@ -12,7 +12,7 @@ allowed-tools: get-incident-details save-drill-scenario match-past-incident find
 
 ## Procedure
 1. Call get-incident-details with the issueKey.
-2. Read what happened, the wrong move people made (the trap), and the verified fix.
+2. Read what happened, the wrong move people made (the trap), and the verified fix. Optionally call find-service-responders for the service so a consultsKnowledge choice can name real people who resolved past incidents on that service.
 3. Write ONE DrillScenario as JSON (schema below):
    - 3 nodes (n1, n2, n3); 3-4 choices each; choice ids c1a, c1b, ... unique.
    - The real trap people fell into is a cascade_trap with the services it broke in affectedServices.
