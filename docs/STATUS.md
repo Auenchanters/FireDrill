@@ -76,7 +76,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-051 | Drill Library | 16 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`DRILL-101..103` Published + Rovo draft `DRILL-104` with validation ticks, Preview, Publish) |
 | FD-052 | Readiness tab | 17 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`checkout-api` 2/5, `auth-service` 0/3, `webhook-worker` 2/2, blame-free) |
 | FD-053 | Issue panel | 17 Dec | done (ecd7769) | Verified live on `PLAT-33510` (`INC-204` 89% match, trap, fix, Turn into drill, responders) |
-| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Loading flash fixed in `WarRoom.tsx` (v2.1.0); still needs dark-mode + 1280px QA |
+| FD-054 | Empty/loading/error states; light/dark | 18 Dec | doing (Pravardhan) | Loading flash fixed in `WarRoom.tsx` (v2.1.0); fixing BlastMap horizontal overlap + Readiness button wrap caught live on `chowdharyapoorv26txg.atlassian.net`, plus 4-state coverage & light/dark + 1280px QA |
 | FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | doing (Apoorv) | Copy + privacy page done (`2fe61f7`): `docs/LISTING.md` (`node scripts/check-listing.mjs`), `docs/privacy.html`, `static/icons/firedrill.svg` (`84cd28d`). Left: 144×144 PNG logo, 1120×548 banner, 3 highlight + 5 extra screenshots (now unblocked on `one-atlas-snol.atlassian.net`), support email, publish page |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
 | FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (Onboarding → Try Demo → DRILL-101; Settings `not on this site` badge + MCP URL) |
