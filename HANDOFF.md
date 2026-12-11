@@ -1,9 +1,9 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~17:15 IST. Merged update: Pratun (Forge deploy + live E2E verify) & Apoorv (`FD-058`, `FD-055` copy, `FD-00A`, `FD-044`).
+- 11 Dec 2026, ~17:32 IST. Updated by: Pratun (deployed Apoorv's `FD-044` polish to dev `v2.2.0` + production `v2.0.0` and enabled Judge sharing install link).
 - Last commit: see `git log -1` (pushed to `origin/main`).
-- Tests & builds: **green** — `npm test` (**85/85** across 12 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs`, `forge lint` (**0 errors / 0 warnings** on both judge & marketplace), and `forge deploy` (**v2.1.0, Runs on Atlassian eligible**). The 15 new tests are `test/warroom/metrics.test.ts` (FD-044).
+- Tests & builds: **green** — `npm test` (**85/85** across 12 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs`, `forge lint` (**0 errors / 0 warnings** on both judge & marketplace), and `forge deploy` (**dev `v2.2.0` + production `v2.0.0`, both Runs on Atlassian eligible**).
 
 ## 2. Goal right now
 **16 Dec "minimum winning version"** is now live and verified on `one-atlas-snol.atlassian.net` (Jira + Confluence + Rovo + Forge SQL): War Room (`DRILL-101` trap = **55**, replay = **100**), Blast Map, Debrief, Drill Library, Readiness, Settings, Onboarding, Issue Panel (`PLAT-33510`), Live Mode auto-comment (`INC-204` 89%), and Rovo Incident Coach (`INC-251` → valid draft `DRILL-104` on 1st try).
@@ -20,7 +20,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
     - Judge (`FireDrill`): `ari:cloud:ecosystem::app/f3be7939-4a5e-4b32-a692-a221f60ea409`
     - Marketplace (`FireDrill for Jira`): `ari:cloud:ecosystem::app/8fba85a1-e582-472c-b812-dff16819b19c`
   - Fixed `manifest.template.yml` (`sql: engine: mysql`, shortened function keys to `find-responders-fn` / `service-readiness-fn`), updated `skills/incident-to-drill/SKILL.md`, removed `"noEmit": true` from `tsconfig.json` for Forge `ts-loader`, fixed a `WarRoom.tsx` loading flash.
-  - Deployed Judge `v2.1.0`, provisioned `one-atlas-snol.atlassian.net`, installed Jira + Confluence, verified War Room, Library, Readiness, Settings, Issue Panel + Live Mode (`PLAT-33510`), and Rovo draft (`DRILL-104`). Recorded **V1–V6, V10, V11** in `docs/BLUEPRINT.md`.
+  - Deployed Judge `v2.2.0` (development, includes `FD-044` War Room polish on `one-atlas-snol.atlassian.net`) and `v2.0.0` (production), enabled **Sharing with anyone** in Developer Console (`Auenchanters`, privacy `https://auenchanters.github.io/FireDrill/privacy.html`, support `https://github.com/Auenchanters/FireDrill/issues`), and generated the shareable installation link for Apoorv (`chowdharyapoorv26txg.atlassian.net` / `My Software Team` `KAN`) and Codegeist judges (`FD-007`). Recorded **V1–V6, V10, V11** in `docs/BLUEPRINT.md`.
 
 ## 4. In progress
 - **FD-055** `doing (Apoorv)`: only assets and one address are left, and the live site unblocks all of them — 3 highlight screenshots at 1840×900 plus 580×330 crops and up to 5 extras (specs and captions already written in `docs/LISTING.md`), 144×144 PNG logo, 1120×548 banner, support email, publish the privacy page.
@@ -43,7 +43,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 - Marketplace field limits, verified 11 Dec: name ≤60, tagline ≤130, summary ≤250, More details ≤1000, highlight title ≤50, highlight summary ≤220, caption ≤220; logo 144×144, banner 1120×548, highlight shot 1840×900 + 580×330 crop; 3 highlights required.
 
 ## 7. Waiting on a human
-- **Apoorv (admin of `chowdharyapoorv26txg.atlassian.net`):** promote `pratungamer@gmail.com` to admin + enable Rovo/Confluence if we also deploy there (or install via `https://developer.atlassian.com/console/myapps/f3be7939-4a5e-4b32-a692-a221f60ea409/manage/distribution`).
+- **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** open the Judge production installation link (Developer Console → Distribution for `f3be7939-4a5e-4b32-a692-a221f60ea409`, shared in chat) as site admin to install FireDrill onto `chowdharyapoorv26txg.atlassian.net` (appears automatically in `My Software Team` / `KAN` once installed; no need to add Pratun to any team/group). Also enable Rovo on that site if using the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** — the rules pay the prize to that one person, who then allocates it — agree the split in writing, and pick **4 of 6** participation-swag names.
 - **P1:** support email for `docs/privacy.html` & `docs/LISTING.md`; enable GitHub Pages; add teammates to Developer Space `Auenchanters FireDrill`; decide whether to wire `scripts/check-listing.mjs` into `package.json` (P1 owns that file).
 - **P1 after 22 Dec:** keep the deployment and the install link alive until at least **3 Feb 2027** — judging runs 5 Jan to 3 Feb.
