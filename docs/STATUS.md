@@ -52,7 +52,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | todo | V5 first |
 | FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | todo | |
 | FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | todo | V6 first |
-| FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | todo | `skills/incident-to-drill/SKILL.md` has the section 20 text; its two `<paste …>` placeholders still need filling |
+| FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | todo | Schema + DRILL-101 example filled in `skills/incident-to-drill/SKILL.md`; prompt tuning still pending live Rovo test |
 | FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 |
 | FD-036 | Live-mode trigger | 17 Dec | todo | Section 15; V10 |
 | FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
@@ -72,12 +72,12 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | todo | `npm run ui:build` fails until this exists |
+| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | doing (Pratun) | `npm run ui:build` fails until this exists |
 | FD-051 | Drill Library | 16 Dec | todo | |
 | FD-052 | Readiness tab | 17 Dec | todo | |
 | FD-053 | Issue panel | 17 Dec | todo | V8 first |
 | FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | |
-| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` is referenced by the manifest |
+| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` added; screenshots, descriptions & privacy page still pending |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
 | FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | Section 17 |
 | FD-058 | Impact research: 2–3 linked sources | 17 Dec | todo | No invented numbers |
