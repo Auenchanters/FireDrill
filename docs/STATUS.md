@@ -26,7 +26,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-010 | `src/shared/types.ts` exactly as section 6 | 10 Dec | done (initial setup) | Copied verbatim. FROZEN |
 | FD-011 | `DRILL-101.json` + test that loads it | 11 Dec | done (initial setup) | `test/demo/demo-data.test.ts` |
-| FD-012 | `startState`, `applyChoice` + tests | 13 Dec | todo | Section 7. **Next up** |
+| FD-012 | `startState`, `applyChoice` + tests | 13 Dec | doing (Pratun) | Section 7. **Next up** |
 | FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | todo | Section 8 |
 | FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | todo | Section 9; DRILL-101/102/103 must pass |
 | FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | todo | Section 12; V2 first |
