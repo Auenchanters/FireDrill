@@ -1,0 +1,448 @@
+import type {
+  ChoiceType,
+  DrillChoice,
+  DrillNode,
+  DrillScenario,
+  ValidationResult,
+} from './types';
+
+const VALID_SEVERITIES = new Set(['Sev-1', 'Sev-2', 'Sev-3']);
+const VALID_CHOICE_TYPES = new Set<ChoiceType>([
+  'diagnostic',
+  'cascade_trap',
+  'root_fix',
+]);
+const VALID_STATUSES = new Set(['draft', 'published']);
+const VALID_CREATED_BY = new Set(['demo', 'rovo', 'human']);
+const DRILL_ID_RE = /^DRILL-\d{3,4}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function checkShape(input: unknown, errors: string[]): input is DrillScenario {
+  if (!isRecord(input)) {
+    errors.push('Scenario must be a JSON object.');
+    return false;
+  }
+
+  let shapeOk = true;
+  const reqString = (field: string) => {
+    if (!isNonEmptyString(input[field])) {
+      errors.push(`Field '${field}' is required and must be a non-empty string.`);
+      shapeOk = false;
+    }
+  };
+
+  reqString('drillId');
+  reqString('title');
+  reqString('serviceName');
+  reqString('sourceIncidentId');
+  reqString('startNodeId');
+  reqString('verifiedFixSummary');
+  reqString('doNotRepeatWarning');
+  reqString('createdAt');
+
+  if (
+    typeof input.targetMttrMinutes !== 'number' ||
+    !Number.isFinite(input.targetMttrMinutes)
+  ) {
+    errors.push("Field 'targetMttrMinutes' must be a finite number.");
+    shapeOk = false;
+  }
+
+  if (!Array.isArray(input.services)) {
+    errors.push("Field 'services' must be an array.");
+    shapeOk = false;
+  } else {
+    input.services.forEach((svc, idx) => {
+      if (
+        !isRecord(svc) ||
+        !isNonEmptyString(svc.name) ||
+        !isStringArray(svc.dependsOn)
+      ) {
+        errors.push(
+          `Service at index ${idx} must have a non-empty 'name' and a 'dependsOn' string array.`,
+        );
+        shapeOk = false;
+      }
+    });
+  }
+
+  if (!isStringArray(input.initialDegraded)) {
+    errors.push("Field 'initialDegraded' must be an array of service names.");
+    shapeOk = false;
+  }
+
+  if (!isRecord(input.alert)) {
+    errors.push("Field 'alert' must be an object.");
+    shapeOk = false;
+  } else {
+    if (
+      typeof input.alert.severity !== 'string' ||
+      !VALID_SEVERITIES.has(input.alert.severity)
+    ) {
+      errors.push("Field 'alert.severity' must be 'Sev-1', 'Sev-2', or 'Sev-3'.");
+      shapeOk = false;
+    }
+    if (!isNonEmptyString(input.alert.time)) {
+      errors.push("Field 'alert.time' must be a non-empty string.");
+      shapeOk = false;
+    }
+    if (!isNonEmptyString(input.alert.text)) {
+      errors.push("Field 'alert.text' must be a non-empty string.");
+      shapeOk = false;
+    }
+  }
+
+  if (input.runbookRef !== undefined && typeof input.runbookRef !== 'string') {
+    errors.push("Field 'runbookRef' must be a string when provided.");
+    shapeOk = false;
+  }
+
+  if (
+    input.status !== undefined &&
+    (typeof input.status !== 'string' || !VALID_STATUSES.has(input.status))
+  ) {
+    errors.push("Field 'status' must be 'draft' or 'published' when provided.");
+    shapeOk = false;
+  }
+
+  if (
+    input.createdBy !== undefined &&
+    (typeof input.createdBy !== 'string' ||
+      !VALID_CREATED_BY.has(input.createdBy))
+  ) {
+    errors.push(
+      "Field 'createdBy' must be 'demo', 'rovo', or 'human' when provided.",
+    );
+    shapeOk = false;
+  }
+
+  if (!isRecord(input.nodes)) {
+    errors.push("Field 'nodes' must be an object mapping nodeIds to nodes.");
+    shapeOk = false;
+  } else {
+    for (const [key, node] of Object.entries(input.nodes)) {
+      if (!isRecord(node)) {
+        errors.push(`Node '${key}' must be an object.`);
+        shapeOk = false;
+        continue;
+      }
+      if (!isNonEmptyString(node.nodeId)) {
+        errors.push(`Node '${key}' must have a non-empty string 'nodeId'.`);
+        shapeOk = false;
+      }
+      if (!isNonEmptyString(node.prompt)) {
+        errors.push(`Node '${key}' must have a non-empty string 'prompt'.`);
+        shapeOk = false;
+      }
+      if (!Array.isArray(node.choices)) {
+        errors.push(`Node '${key}' must have a 'choices' array.`);
+        shapeOk = false;
+      } else {
+        node.choices.forEach((choice, idx) => {
+          if (!isRecord(choice)) {
+            errors.push(`Node ${key} choice at index ${idx} must be an object.`);
+            shapeOk = false;
+            return;
+          }
+          if (!isNonEmptyString(choice.id)) {
+            errors.push(`Node ${key} choice at index ${idx} must have a non-empty 'id'.`);
+            shapeOk = false;
+          }
+          if (!isNonEmptyString(choice.label)) {
+            errors.push(`Node ${key} choice ${String(choice.id ?? idx)}: 'label' must be a non-empty string.`);
+            shapeOk = false;
+          }
+          if (
+            typeof choice.outcomeType !== 'string' ||
+            !VALID_CHOICE_TYPES.has(choice.outcomeType as ChoiceType)
+          ) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'outcomeType' must be 'diagnostic', 'cascade_trap', or 'root_fix'.`,
+            );
+            shapeOk = false;
+          }
+          if (
+            typeof choice.timeCostMinutes !== 'number' ||
+            !Number.isFinite(choice.timeCostMinutes)
+          ) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'timeCostMinutes' must be a finite number.`,
+            );
+            shapeOk = false;
+          }
+          if (typeof choice.clueOrBlastMessage !== 'string') {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'clueOrBlastMessage' must be a string.`,
+            );
+            shapeOk = false;
+          }
+          if (!isStringArray(choice.affectedServices)) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'affectedServices' must be a string array.`,
+            );
+            shapeOk = false;
+          }
+          if (
+            choice.consultsKnowledge !== undefined &&
+            typeof choice.consultsKnowledge !== 'boolean'
+          ) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'consultsKnowledge' must be a boolean when provided.`,
+            );
+            shapeOk = false;
+          }
+          if (
+            choice.nextNodeId !== null &&
+            typeof choice.nextNodeId !== 'string'
+          ) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'nextNodeId' must be a string or null.`,
+            );
+            shapeOk = false;
+          }
+        });
+      }
+    }
+  }
+
+  return shapeOk;
+}
+
+function validateGraphStructure(
+  scenario: DrillScenario,
+  nodeKeys: Set<string>,
+  errors: string[],
+): void {
+  const nodes: Record<string, DrillNode> = scenario.nodes;
+  const startExists = nodeKeys.has(scenario.startNodeId);
+
+  if (nodeKeys.size < 2 || nodeKeys.size > 6) {
+    errors.push(`Scenario must have between 2 and 6 nodes (found ${nodeKeys.size}).`);
+  }
+  if (!startExists) {
+    errors.push(`startNodeId '${scenario.startNodeId}' does not exist in nodes.`);
+  }
+
+  const reachable = new Set<string>();
+  if (startExists) {
+    const queue: string[] = [scenario.startNodeId];
+    reachable.add(scenario.startNodeId);
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      const node = nodes[current];
+      for (const choice of node.choices) {
+        if (
+          choice.nextNodeId !== null &&
+          nodeKeys.has(choice.nextNodeId) &&
+          !reachable.has(choice.nextNodeId)
+        ) {
+          reachable.add(choice.nextNodeId);
+          queue.push(choice.nextNodeId);
+        }
+      }
+    }
+  }
+
+  let hasReachableRootFix = false;
+  const canResolve = new Set<string>();
+  for (const key of nodeKeys) {
+    const hasRootFix = nodes[key].choices.some((c) => c.outcomeType === 'root_fix');
+    if (hasRootFix) {
+      canResolve.add(key);
+      if (reachable.has(key)) {
+        hasReachableRootFix = true;
+      }
+    }
+  }
+
+  if (!hasReachableRootFix) {
+    errors.push('Scenario must have at least one root_fix choice reachable from startNodeId.');
+  }
+
+  if (startExists) {
+    for (const key of nodeKeys) {
+      if (!reachable.has(key)) {
+        errors.push(`Node '${key}' is unreachable from startNodeId '${scenario.startNodeId}'.`);
+      }
+    }
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const key of nodeKeys) {
+      if (canResolve.has(key)) continue;
+      if (
+        nodes[key].choices.some(
+          (c) => c.nextNodeId !== null && canResolve.has(c.nextNodeId),
+        )
+      ) {
+        canResolve.add(key);
+        changed = true;
+      }
+    }
+  }
+
+  for (const key of nodeKeys) {
+    if (!canResolve.has(key)) {
+      errors.push(`Node '${key}' cannot reach any root_fix (trap with no escape).`);
+    }
+  }
+}
+
+function validateChoiceRules(
+  nodeKey: string,
+  choice: DrillChoice,
+  seenChoiceIds: Set<string>,
+  nodeKeys: Set<string>,
+  serviceNames: Set<string>,
+  errors: string[],
+): void {
+  if (seenChoiceIds.has(choice.id)) {
+    errors.push(`Node ${nodeKey} choice ${choice.id}: duplicate choice id '${choice.id}'.`);
+  } else {
+    seenChoiceIds.add(choice.id);
+  }
+
+  if (choice.outcomeType === 'root_fix') {
+    if (choice.nextNodeId !== null) {
+      errors.push(`Node ${nodeKey} choice ${choice.id}: root_fix must have nextNodeId null.`);
+    }
+  } else if (choice.nextNodeId === null) {
+    errors.push(
+      `Node ${nodeKey} choice ${choice.id}: only root_fix may have nextNodeId null.`,
+    );
+  } else if (!nodeKeys.has(choice.nextNodeId)) {
+    errors.push(
+      `Node ${nodeKey} choice ${choice.id}: nextNodeId '${choice.nextNodeId}' does not exist.`,
+    );
+  }
+
+  const cost = choice.timeCostMinutes;
+  if (choice.outcomeType === 'cascade_trap') {
+    if (cost < 10 || cost > 20) {
+      errors.push(
+        `Node ${nodeKey} choice ${choice.id}: cascade_trap timeCostMinutes must be between 10 and 20 (got ${cost}).`,
+      );
+    }
+    if (choice.affectedServices.length < 1) {
+      errors.push(
+        `Node ${nodeKey} choice ${choice.id}: cascade_trap must list at least 1 affected service.`,
+      );
+    }
+    for (const svc of choice.affectedServices) {
+      if (!serviceNames.has(svc)) {
+        errors.push(
+          `Node ${nodeKey} choice ${choice.id}: affected service '${svc}' is not in services.`,
+        );
+      }
+    }
+  } else {
+    if (cost < 1 || cost > 5) {
+      errors.push(
+        `Node ${nodeKey} choice ${choice.id}: ${choice.outcomeType} timeCostMinutes must be between 1 and 5 (got ${cost}).`,
+      );
+    }
+  }
+
+  if (
+    choice.outcomeType === 'diagnostic' &&
+    choice.clueOrBlastMessage.trim().length < 15
+  ) {
+    errors.push(
+      `Node ${nodeKey} choice ${choice.id}: diagnostic clueOrBlastMessage must be at least 15 characters.`,
+    );
+  }
+
+  if (choice.label.length > 90) {
+    errors.push(
+      `Node ${nodeKey} choice ${choice.id}: label exceeds 90 characters (${choice.label.length}).`,
+    );
+  }
+  if (choice.clueOrBlastMessage.length > 280) {
+    errors.push(
+      `Node ${nodeKey} choice ${choice.id}: clueOrBlastMessage exceeds 280 characters (${choice.clueOrBlastMessage.length}).`,
+    );
+  }
+}
+
+export function validateScenario(input: unknown): ValidationResult {
+  const errors: string[] = [];
+  if (!checkShape(input, errors)) {
+    return { ok: false, errors };
+  }
+
+  const scenario = input as DrillScenario;
+
+  if (!DRILL_ID_RE.test(scenario.drillId)) {
+    errors.push(
+      `drillId '${scenario.drillId}' must match DRILL-### or DRILL-####.`,
+    );
+  }
+
+  if (scenario.targetMttrMinutes < 5 || scenario.targetMttrMinutes > 30) {
+    errors.push(
+      `targetMttrMinutes must be between 5 and 30 (got ${scenario.targetMttrMinutes}).`,
+    );
+  }
+
+  const serviceNames = new Set(scenario.services.map((s) => s.name));
+  for (const svcName of scenario.initialDegraded) {
+    if (!serviceNames.has(svcName)) {
+      errors.push(`initialDegraded service '${svcName}' is not in services.`);
+    }
+  }
+  for (const svc of scenario.services) {
+    for (const dep of svc.dependsOn) {
+      if (!serviceNames.has(dep)) {
+        errors.push(`Service '${svc.name}' dependsOn '${dep}', which is not in services.`);
+      }
+    }
+  }
+
+  const nodeKeys = new Set(Object.keys(scenario.nodes));
+  const seenChoiceIds = new Set<string>();
+
+  for (const [key, node] of Object.entries(scenario.nodes)) {
+    if (node.nodeId !== key) {
+      errors.push(
+        `Node key '${key}' does not match node.nodeId '${node.nodeId}'.`,
+      );
+    }
+    if (node.prompt.length > 240) {
+      errors.push(
+        `Node ${key}: prompt exceeds 240 characters (${node.prompt.length}).`,
+      );
+    }
+    if (node.choices.length < 2 || node.choices.length > 4) {
+      errors.push(
+        `Node ${key}: must have between 2 and 4 choices (found ${node.choices.length}).`,
+      );
+    }
+    for (const choice of node.choices) {
+      validateChoiceRules(
+        key,
+        choice,
+        seenChoiceIds,
+        nodeKeys,
+        serviceNames,
+        errors,
+      );
+    }
+  }
+
+  validateGraphStructure(scenario, nodeKeys, errors);
+
+  return { ok: errors.length === 0, errors };
+}
