@@ -62,22 +62,22 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-040 | War Room drill player from DRILL-101 | 14 Dec | todo | Needs `static/main-ui` (FD-050) and engine (FD-012) |
-| FD-041 | Blast map: layered layout, colours, 1 s animation, legend | 15 Dec | todo | |
-| FD-042 | Debrief panel from `finishAttempt` | 16 Dec | todo | |
-| FD-043 | Drill picker + Preview entry from the Library | 16 Dec | todo | |
+| FD-040 | War Room drill player from DRILL-101 | 14 Dec | done (ecd7769) | `static/main-ui/src/warroom/WarRoom.tsx` wired to `startAttempt`/`choose` + local preview |
+| FD-041 | Blast map: layered layout, colours, 1 s animation, legend | 15 Dec | done (ecd7769) | `static/main-ui/src/warroom/BlastMap.tsx` layered from `dependsOn` with 1 s transitions |
+| FD-042 | Debrief panel from `finishAttempt` | 16 Dec | done (ecd7769) | `static/main-ui/src/warroom/DebriefPanel.tsx` score, band, deductions, skipped, who to ask, replay |
+| FD-043 | Drill picker + Preview entry from the Library | 16 Dec | done (ecd7769) | Picker cards + draft preview banner in `WarRoom.tsx` |
 | FD-044 | Realism polish | 19 Dec | todo | |
 
 ## P6 Screens, demo & video
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | doing (Pratun) | `npm run ui:build` fails until this exists |
-| FD-051 | Drill Library | 16 Dec | todo | |
-| FD-052 | Readiness tab | 17 Dec | todo | |
-| FD-053 | Issue panel | 17 Dec | todo | V8 first |
-| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | |
-| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` added; screenshots, descriptions & privacy page still pending |
+| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | done (ecd7769) | `npm run ui:build` passes; V8 verified in `@forge/bridge` v5 |
+| FD-051 | Drill Library | 16 Dec | todo | UI implemented (`DrillLibrary.tsx`) — needs live backend resolvers + Jira click-through |
+| FD-052 | Readiness tab | 17 Dec | todo | UI implemented (`ReadinessTab.tsx`) — needs live backend resolvers + Jira click-through |
+| FD-053 | Issue panel | 17 Dec | todo | V8 verified; UI implemented (`IssuePanel.tsx`) — needs live backend resolvers + Jira click-through |
+| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Base states + `view.theme.enable()` tokens wired; needs 1280px light/dark QA on live Jira |
+| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` added (`84cd28d`); screenshots, descriptions & privacy page still pending |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
-| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | Section 17 |
+| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | UI implemented (`OnboardingBanner.tsx`, `SettingsTab.tsx`, picker) — needs live backend resolvers |
 | FD-058 | Impact research: 2–3 linked sources | 17 Dec | todo | No invented numbers |
