@@ -1,0 +1,291 @@
+// Standalone browser preview adapter (used ONLY when opened outside a Forge iframe).
+// Never hardcodes demo IDs: reads everything dynamically from src/demo/* and src/shared/*.
+import { applyChoice, startState } from '@shared/engine';
+import { matchIncidents } from '@shared/matcher';
+import { readiness } from '@shared/readiness';
+import { scoreAttempt } from '@shared/score';
+import type {
+  Debrief,
+  DrillAttempt,
+  DrillScenario,
+  IncidentMemory,
+  PlayState,
+  ServiceReadiness,
+} from '@shared/types';
+import attemptsRaw from '@demo/attempts.json';
+import drill101Raw from '@demo/drills/DRILL-101.json';
+import drill102Raw from '@demo/drills/DRILL-102.json';
+import drill103Raw from '@demo/drills/DRILL-103.json';
+import incidentsRaw from '@demo/incidents.json';
+import respondersRaw from '@demo/responders.json';
+import type {
+  ContextInfo,
+  FireDrillSettings,
+  IncidentIssueOption,
+  IssueMatchResponse,
+  LoadDemoCounts,
+} from './types';
+
+const DEMO_DRILLS: DrillScenario[] = [
+  drill101Raw as DrillScenario,
+  drill102Raw as DrillScenario,
+  drill103Raw as DrillScenario,
+];
+const DEMO_INCIDENTS: IncidentMemory[] = incidentsRaw as IncidentMemory[];
+
+interface DemoResponderRow {
+  accountId: string;
+  displayName: string;
+  services: string[];
+}
+const DEMO_RESPONDERS: DemoResponderRow[] = respondersRaw as DemoResponderRow[];
+
+interface DemoAttemptSeed {
+  attemptId: string;
+  drillId: string;
+  accountId: string;
+  path: string[];
+  simulatedMttrMinutes: number;
+  score: number;
+  band: DrillAttempt['band'];
+  mistakesMade: string[];
+  daysAgo: number;
+}
+const DEMO_ATTEMPT_SEEDS: DemoAttemptSeed[] = attemptsRaw as DemoAttemptSeed[];
+
+const store = {
+  drills: [] as DrillScenario[],
+  incidents: [] as IncidentMemory[],
+  attempts: [] as DrillAttempt[],
+  settings: {
+    demoMode: false,
+    matchThreshold: 60,
+    incidentIssueType: 'Incident',
+    incidentLabel: 'incident',
+    onboarded: false,
+    issueTypeExists: true,
+    availableIssueTypes: ['Incident', 'Bug', 'Task', 'Story'],
+    appId: 'local-preview',
+  } as FireDrillSettings,
+};
+
+function materializeSeedAttempts(): DrillAttempt[] {
+  const now = Date.now();
+  return DEMO_ATTEMPT_SEEDS.map((a) => ({
+    attemptId: a.attemptId,
+    drillId: a.drillId,
+    accountId: a.accountId,
+    path: [...a.path],
+    simulatedMttrMinutes: a.simulatedMttrMinutes,
+    score: a.score,
+    band: a.band,
+    mistakesMade: [...a.mistakesMade],
+    completedAt: new Date(now - a.daysAgo * 24 * 60 * 60 * 1000).toISOString(),
+  }));
+}
+
+export async function localInvoke<T>(
+  resolver: string,
+  payload?: Record<string, unknown>,
+): Promise<T> {
+  switch (resolver) {
+    case 'getContextInfo': {
+      const params = new URLSearchParams(window.location.search);
+      const moduleKey = params.get('module') ?? 'firedrill-war-room';
+      const issueKey = params.get('issueKey') ?? undefined;
+      const info: ContextInfo = {
+        moduleKey,
+        issueKey,
+        projectKey: 'DEMO',
+        appId: store.settings.appId,
+        isJudgeEdition: true,
+        demoMode: store.settings.demoMode,
+      };
+      return info as T;
+    }
+
+    case 'listDrills': {
+      const status = payload?.status as DrillScenario['status'] | undefined;
+      const list = status
+        ? store.drills.filter((d) => d.status === status)
+        : store.drills;
+      return [...list] as T;
+    }
+
+    case 'getDrill': {
+      const drillId = String(payload?.drillId ?? '');
+      const found = store.drills.find((d) => d.drillId === drillId);
+      if (!found) throw new Error(`Drill '${drillId}' not found.`);
+      return found as T;
+    }
+
+    case 'startAttempt': {
+      const drillId = String(payload?.drillId ?? '');
+      const drill = store.drills.find((d) => d.drillId === drillId);
+      if (!drill) throw new Error(`Drill '${drillId}' not found.`);
+      return startState(drill) as T;
+    }
+
+    case 'choose': {
+      const drillId = String(payload?.drillId ?? '');
+      const state = payload?.state as PlayState;
+      const choiceId = String(payload?.choiceId ?? '');
+      const drill = store.drills.find((d) => d.drillId === drillId);
+      if (!drill) throw new Error(`Drill '${drillId}' not found.`);
+      return applyChoice(drill, state, choiceId) as T;
+    }
+
+    case 'finishAttempt': {
+      const drillId = String(payload?.drillId ?? '');
+      const rawState = payload?.state as PlayState;
+      const drill = store.drills.find((d) => d.drillId === drillId);
+      if (!drill) throw new Error(`Drill '${drillId}' not found.`);
+
+      // Server-authoritative replay from path
+      let replayed = startState(drill);
+      for (const id of rawState.path) {
+        replayed = applyChoice(drill, replayed, id);
+      }
+      const scored = scoreAttempt(drill, replayed);
+      const mistakesMade = replayed.trapsHit.map((tid) => {
+        const entry = replayed.log.find((l) => l.choiceId === tid);
+        return entry?.label ?? tid;
+      });
+      const attempt: DrillAttempt = {
+        attemptId: `att-${Date.now()}`,
+        drillId: drill.drillId,
+        accountId: 'local-user',
+        path: replayed.path,
+        simulatedMttrMinutes: replayed.clockMinutes,
+        score: scored.score,
+        band: scored.band,
+        mistakesMade,
+        completedAt: new Date().toISOString(),
+      };
+      store.attempts.push(attempt);
+
+      let skippedKnowledge: string | null = null;
+      if (!replayed.consultedBeforeTrapOrFix) {
+        for (const node of Object.values(drill.nodes)) {
+          const k = node.choices.find((c) => c.consultsKnowledge);
+          if (k) {
+            skippedKnowledge = `${k.label} — ${k.clueOrBlastMessage}`;
+            break;
+          }
+        }
+      }
+
+      const whoToAsk = DEMO_RESPONDERS.filter((r) =>
+        r.services.includes(drill.serviceName),
+      ).map((r) => r.displayName);
+
+      const debrief: Debrief = {
+        attempt,
+        deductions: scored.deductions,
+        skippedKnowledge,
+        whoToAsk,
+        verifiedFixSummary: drill.verifiedFixSummary,
+      };
+      return debrief as T;
+    }
+
+    case 'publishDrill': {
+      const drillId = String(payload?.drillId ?? '');
+      store.drills = store.drills.map((d) =>
+        d.drillId === drillId ? { ...d, status: 'published' } : d,
+      );
+      return { ok: true } as T;
+    }
+
+    case 'getReadiness': {
+      const requestedService = payload?.service as string | undefined;
+      const services = requestedService
+        ? [requestedService]
+        : Array.from(new Set(store.drills.map((d) => d.serviceName))).sort();
+      const now = new Date();
+      const result: ServiceReadiness[] = services.map((svc) => {
+        const responders = store.settings.demoMode
+          ? DEMO_RESPONDERS.filter((r) => r.services.includes(svc)).map((r) => ({
+              accountId: r.accountId,
+              displayName: r.displayName,
+              isDemo: true,
+            }))
+          : [];
+        return readiness(svc, responders, store.attempts, store.drills, now);
+      });
+      return result as T;
+    }
+
+    case 'getIssueMatch': {
+      const firstIncident = store.incidents[0];
+      const matches = firstIncident
+        ? matchIncidents(
+            `${firstIncident.title} ${firstIncident.symptoms}`,
+            store.incidents,
+            { service: firstIncident.service },
+          )
+        : [];
+      const res: IssueMatchResponse = {
+        matches,
+        isIncident: store.incidents.length > 0,
+      };
+      return res as T;
+    }
+
+    case 'loadDemoDrills': {
+      const byId = new Map(store.drills.map((d) => [d.drillId, d]));
+      for (const d of DEMO_DRILLS) byId.set(d.drillId, JSON.parse(JSON.stringify(d)));
+      store.drills = Array.from(byId.values());
+
+      const incById = new Map(store.incidents.map((i) => [i.id, i]));
+      for (const inc of DEMO_INCIDENTS) incById.set(inc.id, JSON.parse(JSON.stringify(inc)));
+      store.incidents = Array.from(incById.values());
+
+      const existingAttemptIds = new Set(store.attempts.map((a) => a.attemptId));
+      for (const att of materializeSeedAttempts()) {
+        if (!existingAttemptIds.has(att.attemptId)) {
+          store.attempts.push(att);
+        }
+      }
+      store.settings.demoMode = true;
+      store.settings.onboarded = true;
+      const counts: LoadDemoCounts = {
+        drills: DEMO_DRILLS.length,
+        incidents: DEMO_INCIDENTS.length,
+      };
+      return counts as T;
+    }
+
+    case 'clearDemo': {
+      store.drills = store.drills.filter((d) => d.createdBy !== 'demo');
+      store.incidents = store.incidents.filter((i) => !i.isDemo);
+      store.attempts = store.attempts.filter((a) => !a.attemptId.startsWith('demo-'));
+      store.settings.demoMode = false;
+      return { ok: true } as T;
+    }
+
+    case 'getSettings': {
+      return { ...store.settings } as T;
+    }
+
+    case 'saveSettings': {
+      store.settings = {
+        ...store.settings,
+        ...(payload as Partial<FireDrillSettings>),
+      };
+      return { ok: true } as T;
+    }
+
+    case 'listIncidentIssues': {
+      const list: IncidentIssueOption[] = store.incidents.map((i) => ({
+        key: i.jiraIssueKey ?? i.id,
+        summary: i.title,
+        resolved: true,
+      }));
+      return list as T;
+    }
+
+    default:
+      throw new Error(`Unknown resolver '${resolver}'.`);
+  }
+}

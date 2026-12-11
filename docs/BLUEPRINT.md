@@ -1566,7 +1566,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | V5 | Action payload shape (inputs as top-level properties?) | P4 | |
 | V6 | Max length of a string action input (`scenarioJson`) | P4 | |
 | V7 | Working Teamwork Graph query as user (responders for an issue/project); exact scopes needed | P3 | |
-| V8 | `rovo.open` parameters to open our agent with a prompt | P6 | |
+| V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
 | V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | |
 | V10 | Trigger event payload for `avi:jira:created:issue` | P4 | |
 | V11 | Installing as admin on a fresh site works with all scopes | P1 | |

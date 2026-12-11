@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState } from 'react';
+import { applyChoice, startState } from '@shared/engine';
+import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
+import { choose, finishAttempt, startAttempt } from '../lib/api';
+import { BlastMap } from './BlastMap';
+import { DebriefPanel } from './DebriefPanel';
+
+interface WarRoomProps {
+  drills: DrillScenario[];
+  selectedDrill: DrillScenario | null;
+  loading: boolean;
+  onSelectDrill: (drill: DrillScenario | null) => void;
+  onLoadDemo: () => Promise<void>;
+  onAttemptFinished?: () => void;
+}
+
+function formatClock(minutes: number): string {
+  const mm = String(minutes).padStart(2, '0');
+  return `${mm}:00`;
+}
+
+export function WarRoom({
+  drills,
+  selectedDrill,
+  loading,
+  onSelectDrill,
+  onLoadDemo,
+  onAttemptFinished,
+}: WarRoomProps) {
+  const [playState, setPlayState] = useState<PlayState | null>(null);
+  const [debrief, setDebrief] = useState<Debrief | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [revealedChoiceIds, setRevealedChoiceIds] = useState<Record<string, boolean>>({});
+
+  const publishedDrills = useMemo(
+    () => drills.filter((d) => d.status === 'published'),
+    [drills],
+  );
+
+  async function beginDrill(drill: DrillScenario) {
+    setBusy(true);
+    setError(null);
+    setDebrief(null);
+    setRevealedChoiceIds({});
+    try {
+      const initial = await startAttempt({ drillId: drill.drillId });
+      setPlayState(initial);
+    } catch (err) {
+      // Fallback to local engine init if server call fails
+      setPlayState(startState(drill));
+      setError(
+        err instanceof Error
+          ? `Could not sync startAttempt (${err.message}); playing locally.`
+          : null,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedDrill) {
+      setPlayState(null);
+      setDebrief(null);
+      return;
+    }
+    void beginDrill(selectedDrill);
+  }, [selectedDrill?.drillId]);
+
+  async function handleChoice(choice: DrillChoice) {
+    if (!selectedDrill || !playState || playState.resolved || busy) return;
+    setBusy(true);
+    setError(null);
+    setRevealedChoiceIds((prev) => ({ ...prev, [choice.id]: true }));
+
+    // Instant optimistic transition for responsive 1s blast map animation
+    let optimistic: PlayState;
+    try {
+      optimistic = applyChoice(selectedDrill, playState, choice.id);
+      setPlayState(optimistic);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Invalid choice');
+      setBusy(false);
+      return;
+    }
+
+    try {
+      const authoritative = await choose({
+        drillId: selectedDrill.drillId,
+        state: playState,
+        choiceId: choice.id,
+      });
+      setPlayState(authoritative);
+
+      if (authoritative.resolved) {
+        const res = await finishAttempt({
+          drillId: selectedDrill.drillId,
+          state: authoritative,
+        });
+        setDebrief(res);
+        onAttemptFinished?.();
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? `Action sync warning: ${err.message}`
+          : 'Could not sync choice with backend.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="wr-shell">
+        <div className="fd-skeleton" style={{ height: 34, width: '55%', marginBottom: 16 }} />
+        <div className="fd-skeleton" style={{ height: 220, width: '100%' }} />
+      </div>
+    );
+  }
+
+  if (!selectedDrill) {
+    return (
+      <div className="wr-shell">
+        <div className="wr-header">
+          <div>
+            <div className="wr-kicker">WAR ROOM · DRILL PICKER</div>
+            <h2 className="wr-title">Choose an incident drill to practise</h2>
+          </div>
+        </div>
+
+        {publishedDrills.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '28px 16px' }}>
+            <p style={{ color: '#94a3b8', marginBottom: 16 }}>
+              No published drills yet. Load the sample outage drills or publish a draft from the Drill Library.
+            </p>
+            <button
+              type="button"
+              className="fd-btn fd-btn-primary"
+              onClick={() => void onLoadDemo()}
+            >
+              Load Demo Drills
+            </button>
+          </div>
+        ) : (
+          <div className="fd-grid-3">
+            {publishedDrills.map((drill) => (
+              <div className="wr-picker-card" key={drill.drillId}>
+                <div>
+                  <div className="wr-kicker">
+                    {drill.drillId} · {drill.serviceName} · {drill.alert.severity}
+                  </div>
+                  <h4>{drill.title}</h4>
+                  <p>{drill.alert.text}</p>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                    Target MTTR: {drill.targetMttrMinutes} min
+                  </span>
+                  <button
+                    type="button"
+                    className="fd-btn fd-btn-primary"
+                    onClick={() => onSelectDrill(drill)}
+                  >
+                    Start drill
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const nodeIds = Object.keys(selectedDrill.nodes);
+  const currentNode =
+    playState && playState.currentNodeId
+      ? selectedDrill.nodes[playState.currentNodeId]
+      : null;
+  const currentStepIndex =
+    currentNode ? Math.max(1, nodeIds.indexOf(currentNode.nodeId) + 1) : nodeIds.length;
+
+  const lastTrapEntry = playState
+    ? [...playState.log].reverse().find((e) => e.outcomeType === 'cascade_trap')
+    : undefined;
+
+  return (
+    <div>
+      {error && (
+        <div className="fd-section-msg error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="fd-btn" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="wr-shell">
+        {selectedDrill.status === 'draft' && (
+          <div className="wr-preview-banner">
+            <span>
+              <strong>Draft preview:</strong> playing {selectedDrill.drillId} before publishing.
+            </span>
+            <button
+              type="button"
+              className="fd-btn"
+              onClick={() => onSelectDrill(null)}
+            >
+              Exit preview
+            </button>
+          </div>
+        )}
+
+        <div className="wr-header">
+          <div>
+            <div className="wr-kicker">
+              DRILL · {selectedDrill.serviceName} · Source {selectedDrill.sourceIncidentId}
+            </div>
+            <h2 className="wr-title">
+              {selectedDrill.drillId} · {selectedDrill.title}
+            </h2>
+          </div>
+
+          <div className="wr-telemetry">
+            <div className="wr-clock-box">
+              <div className="wr-kicker" style={{ marginBottom: 2 }}>
+                SIMULATED TIME
+              </div>
+              <div className={`wr-clock${playState?.resolved ? ' resolved' : ''}`}>
+                {formatClock(playState?.clockMinutes ?? 0)}
+              </div>
+            </div>
+            <span
+              className={`wr-trap-pill${
+                (playState?.trapsHit.length ?? 0) > 0 ? ' has-traps' : ''
+              }`}
+            >
+              {playState?.trapsHit.length ?? 0}{' '}
+              {(playState?.trapsHit.length ?? 0) === 1 ? 'trap hit' : 'traps hit'}
+            </span>
+          </div>
+        </div>
+
+        <div className="wr-grid">
+          <div>
+            <div className="wr-alert">
+              <div className="wr-alert-meta">
+                ALERT · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
+              </div>
+              <p className="wr-alert-text">{selectedDrill.alert.text}</p>
+            </div>
+
+            {currentNode && playState && !playState.resolved ? (
+              <>
+                <p className="wr-step-label">
+                  STEP {currentStepIndex} OF {nodeIds.length} · {currentNode.prompt}
+                </p>
+                <div className="wr-choices">
+                  {currentNode.choices.map((choice) => {
+                    const showCost =
+                      choice.outcomeType === 'diagnostic' ||
+                      Boolean(revealedChoiceIds[choice.id]);
+                    const costLabel = showCost
+                      ? `+${choice.timeCostMinutes} min`
+                      : '?';
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className="wr-choice-btn"
+                        disabled={busy}
+                        onClick={() => void handleChoice(choice)}
+                      >
+                        <span>{choice.label}</span>
+                        <span className="wr-choice-cost">{costLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 8,
+                  background: 'rgba(16, 185, 129, 0.16)',
+                  border: '1px solid #10b981',
+                  color: '#a7f3d0',
+                  marginBottom: 16,
+                  fontWeight: 600,
+                }}
+              >
+                ✓ Outage resolved — all services back to healthy. Review your debrief below.
+              </div>
+            )}
+
+            <div className="wr-log" aria-label="Incident clue log">
+              {!playState || playState.log.length === 0 ? (
+                <div className="wr-log-empty">
+                  Clue log waiting for your first move…
+                </div>
+              ) : (
+                playState.log.map((entry, idx) => (
+                  <div
+                    key={`${entry.choiceId}-${idx}`}
+                    className={`wr-log-line${
+                      entry.outcomeType === 'cascade_trap'
+                        ? ' trap'
+                        : entry.outcomeType === 'root_fix'
+                          ? ' fix'
+                          : ''
+                    }`}
+                  >
+                    [{formatClock(entry.clockAfter)}] {entry.message}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <BlastMap
+            primaryService={selectedDrill.serviceName}
+            services={selectedDrill.services}
+            serviceStatus={
+              playState?.serviceStatus ?? startState(selectedDrill).serviceStatus
+            }
+            lastBlastMessage={
+              playState?.resolved
+                ? 'All services recovered.'
+                : lastTrapEntry
+                  ? `Cascade triggered: ${lastTrapEntry.label}`
+                  : null
+            }
+          />
+        </div>
+      </div>
+
+      {debrief && (
+        <DebriefPanel
+          drill={selectedDrill}
+          debrief={debrief}
+          onReplay={() => void beginDrill(selectedDrill)}
+          onPickAnother={() => onSelectDrill(null)}
+        />
+      )}
+    </div>
+  );
+}

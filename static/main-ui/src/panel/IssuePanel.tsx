@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import type { MatchResult, ServiceReadiness } from '@shared/types';
+import { getIssueMatch, getReadiness, openRovoCoach } from '../lib/api';
+
+interface IssuePanelProps {
+  issueKey: string;
+}
+
+export function IssuePanel({ issueKey }: IssuePanelProps) {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isIncident, setIsIncident] = useState(false);
+  const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
+  const [rovoMsg, setRovoMsg] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await getIssueMatch({ issueKey });
+      setIsIncident(res.isIncident);
+      setMatches(res.matches);
+      if (res.isIncident && res.matches[0]?.service) {
+        const svcRows = await getReadiness({ service: res.matches[0].service });
+        setReadiness(svcRows[0] ?? null);
+      } else {
+        setReadiness(null);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not inspect this issue.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [issueKey]);
+
+  async function handleTurnIntoDrill() {
+    const res = await openRovoCoach(`Turn ${issueKey} into a FireDrill drill.`);
+    if (!res.opened && res.message) {
+      setRovoMsg(res.message);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="fd-app" style={{ padding: 12 }}>
+        <div className="fd-skeleton" style={{ height: 84 }} />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="fd-app" style={{ padding: 12 }}>
+        <div className="fd-section-msg error" role="alert">
+          <span>{error}</span>
+          <button type="button" className="fd-btn" onClick={() => void load()}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isIncident) {
+    return (
+      <div className="fd-app" style={{ padding: 12 }}>
+        <div className="fd-card">
+          FireDrill shows matches on incidents. Add the label <code>incident</code> to use it here.
+        </div>
+      </div>
+    );
+  }
+
+  const best = matches[0];
+
+  return (
+    <div className="fd-app" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {rovoMsg && (
+        <div className="fd-section-msg info">
+          <span style={{ whiteSpace: 'pre-wrap' }}>{rovoMsg}</span>
+          <button type="button" className="fd-btn" onClick={() => setRovoMsg(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="fd-card">
+        {best ? (
+          <>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <strong>
+                  Best match: {best.incidentId} ({best.score}%)
+                </strong>{' '}
+                — {best.title}
+              </div>
+              <span className="fd-pill fd-pill-info">{best.service}</span>
+            </div>
+            <div style={{ marginTop: 10, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ color: 'var(--fd-danger-text)' }}>
+                <strong>DO NOT:</strong> {best.trap || 'No trap recorded.'}
+              </div>
+              <div style={{ color: 'var(--fd-success-text)' }}>
+                <strong>VERIFIED FIX:</strong> {best.verifiedFix || 'No fix recorded.'}
+                {best.runbookRef ? ` (${best.runbookRef})` : ''}
+              </div>
+              {best.drillId && (
+                <div>
+                  <strong>Practise it:</strong> {best.drillId} in the FireDrill War Room.
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
+            No matching past incident yet for <strong>{issueKey}</strong>.
+          </div>
+        )}
+
+        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="fd-btn fd-btn-primary"
+            onClick={() => void handleTurnIntoDrill()}
+          >
+            Turn into drill
+          </button>
+          <button type="button" className="fd-btn" onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {readiness && (
+        <div className="fd-card">
+          <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
+            Who knows {readiness.service} ({readiness.drilledCount} of {readiness.responderCount} drilled)
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {readiness.responders.map((r) => (
+              <span
+                key={r.accountId}
+                className={`fd-pill ${r.drilled ? 'fd-pill-success' : 'fd-pill-info'}`}
+              >
+                {r.drilled ? '✓' : '–'} {r.displayName}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

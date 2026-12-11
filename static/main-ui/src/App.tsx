@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { DrillScenario, ServiceReadiness } from '@shared/types';
+import {
+  clearDemo,
+  enableJiraTheme,
+  getContextInfo,
+  getReadiness,
+  getSettings,
+  listDrills,
+  loadDemoDrills,
+  saveSettings,
+} from './lib/api';
+import type { ContextInfo, FireDrillSettings } from './lib/types';
+import { DrillLibrary } from './library/DrillLibrary';
+import { OnboardingBanner } from './onboarding/OnboardingBanner';
+import { IssuePanel } from './panel/IssuePanel';
+import { ReadinessTab } from './readiness/ReadinessTab';
+import { SettingsTab } from './settings/SettingsTab';
+import { WarRoom } from './warroom/WarRoom';
+
+type TabKey = 'warroom' | 'library' | 'readiness' | 'settings';
+
+export function App() {
+  const [ctx, setCtx] = useState<ContextInfo | null>(null);
+  const [ctxError, setCtxError] = useState<string | null>(null);
+  const [tab, setTab] = useState<TabKey>('warroom');
+
+  const [drills, setDrills] = useState<DrillScenario[]>([]);
+  const [selectedDrill, setSelectedDrill] = useState<DrillScenario | null>(null);
+  const [drillsLoading, setDrillsLoading] = useState(true);
+
+  const [readinessRows, setReadinessRows] = useState<ServiceReadiness[]>([]);
+  const [readinessLoading, setReadinessLoading] = useState(false);
+  const [readinessError, setReadinessError] = useState<string | null>(null);
+
+  const [settings, setSettings] = useState<FireDrillSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+
+  const refreshData = useCallback(async () => {
+    setDrillsLoading(true);
+    setReadinessLoading(true);
+    setSettingsLoading(true);
+    setReadinessError(null);
+    try {
+      const [dList, s, rList] = await Promise.all([
+        listDrills(),
+        getSettings(),
+        getReadiness(),
+      ]);
+      setDrills(dList);
+      setSettings(s);
+      setReadinessRows(rList);
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to load FireDrill data.';
+      setBannerError(msg);
+      setReadinessError(msg);
+    } finally {
+      setDrillsLoading(false);
+      setReadinessLoading(false);
+      setSettingsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void enableJiraTheme();
+    (async () => {
+      try {
+        const info = await getContextInfo();
+        setCtx(info);
+        if (info.moduleKey !== 'firedrill-issue-panel') {
+          await refreshData();
+        }
+      } catch (err) {
+        setCtxError(
+          err instanceof Error
+            ? err.message
+            : 'Could not initialise FireDrill context.',
+        );
+      }
+    })();
+  }, [refreshData]);
+
+  async function handleLoadDemo(openFirstDrill: boolean) {
+    setDemoBusy(true);
+    setBannerError(null);
+    try {
+      await loadDemoDrills();
+      await saveSettings({ onboarded: true });
+      const [dList, s, rList] = await Promise.all([
+        listDrills(),
+        getSettings(),
+        getReadiness(),
+      ]);
+      setDrills(dList);
+      setSettings(s);
+      setReadinessRows(rList);
+      if (openFirstDrill) {
+        const firstPublished =
+          dList.find((d) => d.status === 'published') ?? dList[0] ?? null;
+        setSelectedDrill(firstPublished);
+        setTab('warroom');
+      }
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : 'Could not load demo drills.',
+      );
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function handleClearDemo() {
+    setDemoBusy(true);
+    setBannerError(null);
+    try {
+      await clearDemo();
+      setSelectedDrill(null);
+      await refreshData();
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : 'Could not clear demo data.',
+      );
+    } finally {
+      setDemoBusy(false);
+    }
+  }
+
+  async function markOnboarded() {
+    setSettings((prev) => (prev ? { ...prev, onboarded: true } : prev));
+    try {
+      await saveSettings({ onboarded: true });
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  if (ctxError) {
+    return (
+      <div className="fd-app">
+        <div className="fd-section-msg error" role="alert">
+          <span>{ctxError}</span>
+          <button
+            type="button"
+            className="fd-btn"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ctx) {
+    return (
+      <div className="fd-app">
+        <div className="fd-skeleton" style={{ height: 40, marginBottom: 16 }} />
+        <div className="fd-skeleton" style={{ height: 260 }} />
+      </div>
+    );
+  }
+
+  if (ctx.moduleKey === 'firedrill-issue-panel') {
+    return <IssuePanel issueKey={ctx.issueKey ?? 'UNKNOWN'} />;
+  }
+
+  const showOnboarding = settings !== null && !settings.onboarded;
+
+  return (
+    <div className="fd-app">
+      <header className="fd-topbar">
+        <div className="fd-brand-row">
+          <span className="fd-logo-mark" aria-hidden="true">
+            🔥
+          </span>
+          <div>
+            <h1 className="fd-brand-title">FireDrill</h1>
+            <div className="fd-brand-sub">
+              Incident Readiness War Room{ctx.projectKey ? ` · ${ctx.projectKey}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <nav className="fd-tabs" role="tablist" aria-label="FireDrill sections">
+          {(
+            [
+              ['warroom', 'War Room'],
+              ['library', 'Drill Library'],
+              ['readiness', 'Readiness'],
+              ['settings', 'Settings'],
+            ] as [TabKey, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`fd-tab${tab === key ? ' active' : ''}`}
+              onClick={() => setTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {bannerError && (
+        <div className="fd-section-msg error" role="alert">
+          <span>{bannerError}</span>
+          <button
+            type="button"
+            className="fd-btn"
+            onClick={() => void refreshData()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {showOnboarding && (
+        <OnboardingBanner
+          busy={demoBusy}
+          onTryDemo={() => handleLoadDemo(true)}
+          onUseOwnIncidents={() => {
+            void markOnboarded();
+            setTab('settings');
+          }}
+          onSkip={() => void markOnboarded()}
+        />
+      )}
+
+      <main>
+        {tab === 'warroom' && (
+          <WarRoom
+            drills={drills}
+            selectedDrill={selectedDrill}
+            loading={drillsLoading}
+            onSelectDrill={(d) => setSelectedDrill(d)}
+            onLoadDemo={() => handleLoadDemo(true)}
+            onAttemptFinished={() => {
+              void getReadiness().then(setReadinessRows).catch(() => undefined);
+            }}
+          />
+        )}
+
+        {tab === 'library' && (
+          <DrillLibrary
+            drills={drills}
+            loading={drillsLoading}
+            demoMode={Boolean(settings?.demoMode)}
+            onPlayDrill={(d) => {
+              setSelectedDrill(d);
+              setTab('warroom');
+            }}
+            onRefresh={refreshData}
+            onLoadDemo={() => handleLoadDemo(false)}
+            onClearDemo={handleClearDemo}
+          />
+        )}
+
+        {tab === 'readiness' && (
+          <ReadinessTab
+            rows={readinessRows}
+            loading={readinessLoading}
+            error={readinessError}
+            onRetry={refreshData}
+          />
+        )}
+
+        {tab === 'settings' && (
+          <SettingsTab
+            settings={settings}
+            loading={settingsLoading}
+            onSaved={refreshData}
+            onLoadDemo={() => handleLoadDemo(false)}
+            onClearDemo={handleClearDemo}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
