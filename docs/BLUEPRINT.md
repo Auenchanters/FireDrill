@@ -123,14 +123,29 @@ Everything else is polish. **A smaller app that works beats a bigger app that ha
 | 1st place | **$15,000**, 3 winners. Also: 2 tickets per winning team to **Team 2027 (AMER)** (travel not included), recognition on Atlassian's blog, signed limited-edition **Atlassian Williams Racing** swag |
 | 2nd place | **$8,000**, 3 winners. Opportunity to be featured in the winner announcement on the Atlassian blog |
 | 3rd place | **$5,000**, 3 winners. Same blog opportunity |
-| Grand prize split | 3 winners per place and 3 categories, so most likely one per place per category. ⚠ Confirm in the Official Rules (P1) |
+| Grand prize split | **Confirmed (V14):** the prize table gives Qty "3 (1 per Category)" for First, Second **and** Third Place. So we compete against the other *Apps for Software Teams* entries for one 1st, one 2nd and one 3rd |
 | Bonus prizes | 4 bonuses × **$1,500**, **6 winners each** (section 2.4) |
 | **Prize cap** | **One submission can win at most one Grand Prize and one Bonus Prize** (Official Rules). We qualify for all four bonuses = four chances; we push hardest on Agents and MCP |
 | Participation prize | Atlassian Developer Swag Pack, 300 winners, **first come, first served** to entrants of eligible submissions, while supplies last, **max 4 per submission**. We are 6: P1 decides the 4 names fairly (draw lots) |
 | Devpost achievements | Badges on Devpost profiles (First online hackathon, X Hackathons level 1, Hackathon Winner level 1, Generalist). No effect on judging |
-| Judges | "A qualified panel of judges" (names not published) |
+| Judges | A panel selected by the Sponsor; may be Atlassian employees or third parties, may not be listed, and may change. Judging may run in several rounds |
+| Team size (V14) | **No limit in the rules.** A Team is any number of Eligible Individuals, but it must "appoint and authorize one individual (the Representative)" to enter the Submission. Our 6 are fine |
+| Who gets the money (V14) | Prizes are paid to the **Representative** for a Team, and it is "the responsibility of the winning Entrant's Representative to allocate the Prize among their Team". Agree the split in writing **before** submitting. Non-US winners may need a **W-8BEN**; Required Forms are due 10 business days after they are sent |
+| Age / country eligibility (V14) | Age of majority where you reside. Not open to residents of Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar or any other OFAC-designated country, to people on US denied-party lists, or to employees/agents of Atlassian or Devpost and their immediate family or household. **No student-specific rule exists** — being a student neither helps nor hurts. India is eligible |
+| Editing after submitting (V14) | **Yes, until the deadline.** "Prior to the end of the Submission Period, you may save draft versions… Once the Submission Period has ended, you may not make any changes or alterations to your Submission." After the deadline, changes are allowed only if the Sponsor permits them to remove infringing material, PII or something inappropriate. This is what makes the early 20 Dec submission (FD-009) safe |
+| Judging & announcement (V14) | Judging 5 Jan 2027 (1:00 pm PT) – 3 Feb 2027 (5:00 pm PT); winners on or around 15 Feb 2027. **The install link and both apps must keep working until at least early February** — do not delete or break the deployment after 22 Dec |
+| Stage One gate (V14) | Before scoring, a pass/fail round checks the Project "reasonably fits the theme and reasonably applies the required APIs/SDKs" |
+| Multiple submissions (V14) | Allowed if each is "unique and substantially different". Not our plan: one submission, one codebase, two app IDs |
+| Language (V14) | All submission materials in English, or an English translation of the video, description and testing instructions |
+| Participation prize (V14) | Max 4 per Submission, and "the same Entrant can only win up to one Participation Prize no matter how many unique Submissions". First 300 Entrants of Eligible Submissions |
+| Category reassignment (V14) | The Sponsor "reserve[s] the right to reassign a Project from one Category or Bonus Prize to another if applicable" |
 
-**Judges test the app themselves.** The install link must work on a clean site, as a site admin, and a judge must be playing a drill within 30 seconds.
+> **FD-00A done, 11 Dec 2026:** the Official Rules were read in full at <https://codegeist2026.devpost.com/rules>
+> (Sponsor: Atlassian Pty Ltd; Administrator: Devpost, Inc.). Rows marked **(V14)** come from that reading.
+> The rules may be amended at any time by posting on the Hackathon Website — re-read them before submitting.
+> Where the Official Rules and anything in this blueprint disagree, the Official Rules win.
+
+**Judges test the app themselves.** The install link must work on a clean site, as a site admin, and a judge must be playing a drill within 30 seconds. The rules require the Project to "be capable of being successfully installed in a judge's test environment via an installation link" and to "function as depicted in the video".
 
 ### 2.2 The challenge theme, and how FireDrill answers it
 
@@ -149,6 +164,13 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 **Use these phrases word for word** in the Devpost write-up and the video voice-over (P6). Judges score against this brief.
 
 ### 2.3 Judging criteria → what we must build (20% each)
+
+> **Checked against the Official Rules, 11 Dec 2026 (V14):** the five criteria below are the Stage Two list,
+> word for word, and they are "equally weighted". Two things the rules add: Stage Two only happens after a
+> **Stage One pass/fail** round on whether the Project "reasonably fits the theme and reasonably applies the
+> required APIs/SDKs"; and **ties are broken by the first criterion in the list**, Technological
+> Implementation, then down the list in order. So the bring-your-own-incident path is both our weakest
+> assumption and our tie-breaker — build it first, demo it loudest.
 
 | Criterion | Official question (from the page) | What it means for us | Build/demo requirement |
 |---|---|---|---|
@@ -1377,7 +1399,7 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 - **FD-006** Marketplace edition production deploy + listing + submission (with P6). *Done:* review ticket link saved. **By 18 Dec.**
 - **FD-007** Judge install link (production, App ID #1) + clean-site test. **By 19 Dec.**
 - **FD-008** Devpost form complete (with P6). **By 22 Dec 8 PM IST.**
-- **FD-009** **Early eligible Devpost submission by 20 Dec** (working install link, current video cut, all fields), then keep editing until the deadline. Reason: the participation swag is first come, first served. ⚠ Check on Devpost that edits are allowed after submitting (normally yes until the deadline).
+- **FD-009** **Early eligible Devpost submission by 20 Dec** (working install link, current video cut, all fields), then keep editing until the deadline. Reason: the participation swag is first come, first served. ✅ **V14 confirms** edits are allowed right up to the deadline and blocked only once the Submission Period ends, so submitting early costs us nothing.
 - **FD-00A** Day 1: read the Official Rules (prize split per category, team size, IP, eligibility of students/age, country restrictions) and record anything that affects us in section 2.1.
 
 **P2**
@@ -1572,7 +1594,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | V11 | Installing as admin on a fresh site works with all scopes | P1 | |
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | |
 | V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | |
-| V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | |
+| V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |
 | V15 | Notes from the three session videos (section 2.7) | P4 | |
 
 ---
