@@ -1,0 +1,46 @@
+[
+  {
+    "id": "INC-204", "service": "checkout-api",
+    "title": "Checkout latency +400%: Redis retry storm",
+    "symptoms": "checkout-api p95 latency 2.1s, RedisTimeoutError 1240/min, redis-cache clients 812 (normal 120), error rate 3%",
+    "trap": "Restarting the primary DB dropped in-flight orders and took down orders-api and billing-worker.",
+    "verifiedFix": "Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out.",
+    "postmortem": "On 14 Oct a config change set every checkout client to retry Redis at exactly 100 ms. Retries synchronised into a storm, Redis connections rose from 120 to 812 and latency rose 400%. On-call restarted the primary database, which dropped 400 in-flight orders and broke orders-api and billing-worker for 40 minutes. Priya Nair found the synchronised retries in the connection pool and enabled retry jitter; latency recovered in 2 minutes. Total outage: 2h03m.",
+    "runbookRef": "RB-checkout step 4", "drillId": "DRILL-101",
+    "resolvedBy": [{ "accountId": "demo-priya", "displayName": "Priya Nair (demo)" }],
+    "occurredAt": "2026-10-14T02:07:00Z", "isDemo": true
+  },
+  {
+    "id": "INC-188", "service": "auth-service",
+    "title": "401 Unauthorized spike after signing-key rotation",
+    "symptoms": "401 unauthorized rose from 0.1% to 38% after key rotation, tokens signed with old key kid=2026-11 rejected, api-gateway auth failures",
+    "trap": "Flushing all user sessions logged out every user, including those who were fine.",
+    "verifiedFix": "Roll back to the previous key version, then re-rotate with a 24-hour dual-key grace window.",
+    "postmortem": "A scheduled rotation replaced the signing key without a grace window, so the verifier rejected every token signed with the old key. On-call flushed all sessions, logging out 100% of users and flooding support. Arjun Mehta rolled back the key version and re-rotated with a 24-hour dual-key window. Outage: 1h10m.",
+    "runbookRef": "RB-auth step 3", "drillId": "DRILL-102",
+    "resolvedBy": [{ "accountId": "demo-arjun", "displayName": "Arjun Mehta (demo)" }],
+    "occurredAt": "2026-09-02T09:12:00Z", "isDemo": true
+  },
+  {
+    "id": "INC-231", "service": "webhook-worker",
+    "title": "Webhook queue backlog exhausting workers",
+    "symptoms": "webhook queue depth 48000 (normal under 500), workers 100% busy, partner-api timeouts 28s, notifications delayed",
+    "trap": "Scaling up database connections hit the primary-db connection limit and broke notifications.",
+    "verifiedFix": "Drain slow partner webhooks to the dead-letter queue and throttle non-critical hooks.",
+    "postmortem": "One partner endpoint started timing out after 28 seconds. Workers blocked on it and the queue grew to 48,000. On-call scaled database connections, which hit the primary-db limit of 500 and broke notification-service. Sara Thomas drained the slow partner to the dead-letter queue and throttled non-critical hooks; the queue cleared in 6 minutes. Outage: 1h35m.",
+    "runbookRef": "RB-webhooks step 2", "drillId": "DRILL-103",
+    "resolvedBy": [{ "accountId": "demo-sara", "displayName": "Sara Thomas (demo)" }],
+    "occurredAt": "2026-11-20T14:30:00Z", "isDemo": true
+  },
+  {
+    "id": "INC-251", "service": "checkout-api",
+    "title": "Checkout errors after cache config push",
+    "symptoms": "checkout-api 5xx 12%, cache hit rate 0%, primary-db read QPS 9x normal after config push CACHE_TTL_SECONDS=0",
+    "trap": "Rolling back the whole release took 40 minutes and did not include the config change.",
+    "verifiedFix": "Revert the single config key CACHE_TTL_SECONDS back to 300.",
+    "postmortem": "A config push set CACHE_TTL_SECONDS to 0, so every checkout request missed the cache and hit primary-db, which slowed to 9x normal read load and checkout returned 12% errors. On-call rolled back the whole release (40 minutes), but config lives outside releases so nothing improved. Kabir Rao spotted the TTL change in the config history and reverted that single key; errors stopped within a minute. Outage: 58m.",
+    "runbookRef": "RB-checkout step 6",
+    "resolvedBy": [{ "accountId": "demo-kabir", "displayName": "Kabir Rao (demo)" }],
+    "occurredAt": "2026-12-01T11:40:00Z", "isDemo": true
+  }
+]

@@ -1,0 +1,83 @@
+# Ticket board
+
+One row per ticket from BLUEPRINT section 23. Status: `todo` · `doing (<name>)` · `done (<commit>)` · `blocked (<why>)`.
+Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 to V15 live in BLUEPRINT section 30.
+
+**Milestones:** 13 Dec contracts working · 16 Dec minimum winning version on team site · 18 Dec Marketplace submitted + feature freeze · 20 Dec clean-site test + early Devpost submission · 22 Dec 8 PM IST final submission.
+
+## P1 Captain & integrator
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-001 | Repo scaffold; vitest runs a sample test | 10 Dec | done (initial setup) | `npm test` green: demo data + usage-guard tests |
+| FD-002 | `editions.json`, `build-manifest.mjs`, package scripts | 10 Dec | done (initial setup) | Both editions build; marketplace has no judge-only/Confluence lines. YAML still needs `forge lint` (V1). Script now creates `src/services/` on a fresh clone |
+| FD-003 | "Hello FireDrill" project page + issue panel on team site | 11 Dec | todo | Needs app IDs (`forge register` ×2) and team site first |
+| FD-004 | Day-1 proof: Graph query as user; Claude Code lists MCP tools | 11 Dec | todo | With P3/P4. Output: `docs/GRAPH_NOTES.md` |
+| FD-005 | Nightly integration: deploy:judge + smoke test (section 25) | daily | todo | |
+| FD-006 | Marketplace edition: production deploy + listing + submission | 18 Dec | todo | With P6. Save the review ticket link |
+| FD-007 | Judge install link + clean-site test | 19 Dec | todo | |
+| FD-008 | Devpost form complete | 22 Dec | todo | With P6 |
+| FD-009 | Early eligible Devpost submission | 20 Dec | todo | Swag is first come, first served |
+| FD-00A | Read Official Rules; record findings in section 2.1 | 11 Dec | todo | V14 |
+
+## P2 Drill engine & content
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-010 | `src/shared/types.ts` exactly as section 6 | 10 Dec | done (initial setup) | Copied verbatim. FROZEN |
+| FD-011 | `DRILL-101.json` + test that loads it | 11 Dec | done (initial setup) | `test/demo/demo-data.test.ts` |
+| FD-012 | `startState`, `applyChoice` + tests | 13 Dec | todo | Section 7. **Next up** |
+| FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | todo | Section 8 |
+| FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | todo | Section 9; DRILL-101/102/103 must pass |
+| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | todo | Section 12; V2 first |
+| FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | todo | `incidents.json` + `responders.json` already copied from section 21 |
+| FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | todo | |
+
+## P3 Incident memory & Graph
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | todo | Section 10 |
+| FD-021 | `readiness()` + tests | 14 Dec | todo | Section 11. Never sort by score |
+| FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | todo | Section 12 |
+| FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | todo | V7 first. Return `[]` on any error |
+| FD-024 | `confluence.ts` (judge edition) | 16 Dec | todo | |
+| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | todo | |
+
+## P4 Rovo, MCP & live mode
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-030 | `format.ts` text templates + tests | 13 Dec | todo | Section 13 |
+| FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | todo | V5 first |
+| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | todo | |
+| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | todo | V6 first |
+| FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | todo | `skills/incident-to-drill/SKILL.md` has the section 20 text; its two `<paste …>` placeholders still need filling |
+| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 |
+| FD-036 | Live-mode trigger | 17 Dec | todo | Section 15; V10 |
+| FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
+| FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | todo | V15 |
+
+## P5 War Room
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-040 | War Room drill player from DRILL-101 | 14 Dec | todo | Needs `static/main-ui` (FD-050) and engine (FD-012) |
+| FD-041 | Blast map: layered layout, colours, 1 s animation, legend | 15 Dec | todo | |
+| FD-042 | Debrief panel from `finishAttempt` | 16 Dec | todo | |
+| FD-043 | Drill picker + Preview entry from the Library | 16 Dec | todo | |
+| FD-044 | Realism polish | 19 Dec | todo | |
+
+## P6 Screens, demo & video
+
+| Ticket | Task | Due | Status | Notes |
+|---|---|---|---|---|
+| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | todo | `npm run ui:build` fails until this exists |
+| FD-051 | Drill Library | 16 Dec | todo | |
+| FD-052 | Readiness tab | 17 Dec | todo | |
+| FD-053 | Issue panel | 17 Dec | todo | V8 first |
+| FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | |
+| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` is referenced by the manifest |
+| FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
+| FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | Section 17 |
+| FD-058 | Impact research: 2–3 linked sources | 17 Dec | todo | No invented numbers |

@@ -1,0 +1,12 @@
+{
+  "judge": {
+    "appId": "ari:cloud:ecosystem::app/REPLACE-JUDGE-ID",
+    "rovoDescription": "Incident drills from Jira incidents and Confluence postmortems, plus MCP outage matching.",
+    "isJudgeEdition": true
+  },
+  "marketplace": {
+    "appId": "ari:cloud:ecosystem::app/REPLACE-MARKETPLACE-ID",
+    "rovoDescription": "Incident drills from Jira incidents, plus MCP outage matching and responder readiness.",
+    "isJudgeEdition": false
+  }
+}

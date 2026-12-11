@@ -1,0 +1,22 @@
+{
+  "name": "firedrill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FireDrill: playable outage drills inside Jira (Atlassian Forge app, Codegeist 2026)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "ui:build": "npm --prefix static/main-ui run build",
+    "build:judge": "node scripts/build-manifest.mjs --edition=judge",
+    "build:marketplace": "node scripts/build-manifest.mjs --edition=marketplace",
+    "deploy:judge": "npm test && npm run ui:build && npm run build:judge && forge lint && forge deploy",
+    "deploy:marketplace": "npm test && npm run ui:build && npm run build:marketplace && forge lint && forge deploy -e production"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

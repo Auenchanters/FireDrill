@@ -1,0 +1,5 @@
+# Same line endings on Windows and macOS/Linux, so diffs and rebases stay clean.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

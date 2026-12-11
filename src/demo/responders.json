@@ -1,0 +1,8 @@
+[
+  { "accountId": "demo-priya",  "displayName": "Priya Nair (demo)",   "services": ["checkout-api", "redis-cache"] },
+  { "accountId": "demo-arjun",  "displayName": "Arjun Mehta (demo)",  "services": ["auth-service", "api-gateway", "checkout-api"] },
+  { "accountId": "demo-sara",   "displayName": "Sara Thomas (demo)",  "services": ["webhook-worker", "message-queue"] },
+  { "accountId": "demo-kabir",  "displayName": "Kabir Rao (demo)",    "services": ["checkout-api", "orders-api"] },
+  { "accountId": "demo-meera",  "displayName": "Meera Iyer (demo)",   "services": ["checkout-api", "billing-worker", "auth-service"] },
+  { "accountId": "demo-dev",    "displayName": "Dev Kapoor (demo)",   "services": ["auth-service", "checkout-api", "webhook-worker"] }
+]

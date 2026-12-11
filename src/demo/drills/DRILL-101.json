@@ -1,0 +1,64 @@
+{
+  "drillId": "DRILL-101",
+  "title": "Checkout latency +400%",
+  "serviceName": "checkout-api",
+  "services": [
+    { "name": "checkout-api", "dependsOn": ["redis-cache", "primary-db", "auth-service"] },
+    { "name": "redis-cache", "dependsOn": [] },
+    { "name": "primary-db", "dependsOn": [] },
+    { "name": "auth-service", "dependsOn": [] },
+    { "name": "orders-api", "dependsOn": ["primary-db"] },
+    { "name": "billing-worker", "dependsOn": ["primary-db"] }
+  ],
+  "initialDegraded": ["checkout-api", "redis-cache"],
+  "alert": { "severity": "Sev-2", "time": "02:07", "text": "checkout-api p95 latency 2.1 s (normal 0.4 s). Error rate 3%." },
+  "sourceIncidentId": "INC-204",
+  "targetMttrMinutes": 10,
+  "startNodeId": "n1",
+  "nodes": {
+    "n1": {
+      "nodeId": "n1",
+      "prompt": "Checkout is slow and customers are complaining. What is your first move?",
+      "choices": [
+        { "id": "c1a", "label": "Check the checkout-api dashboards", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "[02:09] Latency spikes line up with RedisTimeoutError: 1,240 per minute since 02:05.", "affectedServices": [], "nextNodeId": "n2" },
+        { "id": "c1b", "label": "Restart the primary database", "outcomeType": "cascade_trap", "timeCostMinutes": 15,
+          "clueOrBlastMessage": "[02:11] primary-db RESTARTED. 400 in-flight orders dropped. orders-api and billing-worker return 503.", "affectedServices": ["primary-db", "orders-api", "billing-worker"], "nextNodeId": "n2" },
+        { "id": "c1c", "label": "Roll back the last deploy", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "[02:09] The last deploy was 3 days ago. Rolling back changes nothing.", "affectedServices": [], "nextNodeId": "n2" },
+        { "id": "c1d", "label": "Page the whole engineering team", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "[02:09] Five people join the call. Nobody has seen this before.", "affectedServices": [], "nextNodeId": "n2" }
+      ]
+    },
+    "n2": {
+      "nodeId": "n2",
+      "prompt": "Redis timeouts are spiking on checkout-api. What next?",
+      "choices": [
+        { "id": "c2a", "label": "Inspect the Redis connection pool", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "[02:13] redis-cache clients=812 (normal 120). Every client retries at exactly 100 ms: the retries are synchronised.", "affectedServices": [], "nextNodeId": "n3" },
+        { "id": "c2b", "label": "Flush the Redis cache", "outcomeType": "cascade_trap", "timeCostMinutes": 15,
+          "clueOrBlastMessage": "[02:20] Cache is cold. Every request hits primary-db: CPU 98%. orders-api is failing.", "affectedServices": ["redis-cache", "primary-db", "orders-api"], "nextNodeId": "n3" },
+        { "id": "c2c", "label": "Ask: who knows this service?", "outcomeType": "diagnostic", "timeCostMinutes": 2, "consultsKnowledge": true,
+          "clueOrBlastMessage": "Priya Nair fixed INC-204 in October: a Redis retry storm. Her note: never restart the DB; add retry jitter.", "affectedServices": [], "nextNodeId": "n3" }
+      ]
+    },
+    "n3": {
+      "nodeId": "n3",
+      "prompt": "The retries are synchronised and flooding Redis. How do you fix it?",
+      "choices": [
+        { "id": "c3a", "label": "Set RETRY_JITTER=true in checkout-api config", "outcomeType": "root_fix", "timeCostMinutes": 3,
+          "clueOrBlastMessage": "Retries spread out. Redis clients drop to 130. Latency is back to 0.4 s.", "affectedServices": [], "nextNodeId": null },
+        { "id": "c3b", "label": "Double the Redis memory", "outcomeType": "cascade_trap", "timeCostMinutes": 15,
+          "clueOrBlastMessage": "Memory was never the problem. The retry storm continues and the bill doubles.", "affectedServices": ["redis-cache"], "nextNodeId": "n3" },
+        { "id": "c3c", "label": "Restart the checkout-api pods", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "Latency drops for 2 minutes, then the storm returns.", "affectedServices": [], "nextNodeId": "n3" }
+      ]
+    }
+  },
+  "verifiedFixSummary": "Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out.",
+  "doNotRepeatWarning": "Do not restart the primary DB or flush Redis: it spreads the outage to orders-api and billing-worker.",
+  "runbookRef": "RB-checkout step 4",
+  "status": "published",
+  "createdBy": "demo",
+  "createdAt": "2026-12-10T00:00:00Z"
+}
