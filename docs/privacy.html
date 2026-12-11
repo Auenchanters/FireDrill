@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FireDrill — Privacy Policy</title>
+    <meta
+      name="description"
+      content="How FireDrill, an Atlassian Forge app for Jira, handles your data: what it stores, what it reads, and why nothing leaves Atlassian."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #172b4d;
+        --muted: #5e6c84;
+        --rule: #dfe1e6;
+        --accent: #de350b;
+        --card: #f4f5f7;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1d2125;
+          --fg: #dee4ea;
+          --muted: #9fadbc;
+          --rule: #38414a;
+          --accent: #ff7452;
+          --card: #22272b;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 48px 20px 96px;
+        background: var(--bg);
+        color: var(--fg);
+        font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      main { max-width: 760px; margin: 0 auto; }
+      h1 { font-size: 30px; line-height: 1.25; margin: 0 0 6px; }
+      h2 { font-size: 20px; margin: 40px 0 10px; }
+      p, ul { margin: 0 0 14px; }
+      ul { padding-left: 22px; }
+      li { margin-bottom: 6px; }
+      a { color: var(--accent); }
+      .meta { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 8px;
+        padding: 16px 20px;
+        margin: 0 0 28px;
+      }
+      .card p:last-child { margin-bottom: 0; }
+      table { border-collapse: collapse; width: 100%; margin: 0 0 14px; font-size: 15px; }
+      th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+      th { color: var(--muted); font-weight: 600; }
+      footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
+      code { background: var(--card); padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>FireDrill — Privacy Policy</h1>
+      <p class="meta">Last updated 11 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
+
+      <div class="card">
+        <p>
+          <strong>In short:</strong> FireDrill runs entirely on Atlassian Forge. Your drills, drill attempts and
+          incident notes are stored in Forge SQL inside Atlassian's cloud. The app sends no data to any server
+          outside Atlassian — there are no external services, no analytics and no tracking. The only personal
+          data it stores is Atlassian account IDs, so it can show who played a drill. Nothing is ever sold or
+          used for marketing.
+        </p>
+      </div>
+
+      <h2>What FireDrill stores</h2>
+      <p>All of it lives in Forge SQL and Forge app storage, provisioned by Atlassian for your site:</p>
+      <table>
+        <tr>
+          <th>Drills</th>
+          <td>Drill title, service name, the scenario itself (steps, choices, clues, blast effects), its status
+            (draft or published), the Atlassian account ID of whoever created it, and the ID of the incident it
+            came from.</td>
+        </tr>
+        <tr>
+          <th>Drill attempts</th>
+          <td>Which drill was played, the Atlassian account ID of the player, the choices made, the simulated
+            time taken, the score and band, and which mistakes were hit.</td>
+        </tr>
+        <tr>
+          <th>Incident memory</th>
+          <td>For each past incident: the Jira issue key, service, title, symptoms, the misstep to avoid, the
+            verified fix, an excerpt of the postmortem or a reference to the runbook, when it happened, and the
+            Atlassian account IDs of the people who resolved it.</td>
+        </tr>
+        <tr>
+          <th>Live-mode records</th>
+          <td>The issue keys FireDrill has already commented on, so it never comments twice.</td>
+        </tr>
+        <tr>
+          <th>Settings</th>
+          <td>Your choices for how an incident is recognised (issue type and label) and the match threshold for
+            live mode.</td>
+        </tr>
+      </table>
+      <p>
+        Content in drills and incident memory comes from Jira issues and pages that you or your teammates choose
+        to turn into drills. Please do not paste anything into an incident or a drill that you would not want
+        stored alongside your Jira data.
+      </p>
+
+      <h2>Personal data</h2>
+      <p>
+        FireDrill stores <strong>Atlassian account IDs only</strong> — an opaque identifier Atlassian already
+        uses across your site. It does not store names, email addresses, avatars or any other profile field. The
+        names you see in the app are read live from Jira and the Atlassian Teamwork Graph each time a screen
+        loads, and are not written to FireDrill's own storage.
+      </p>
+      <p>
+        FireDrill shows readiness <strong>per service</strong>: how many of a service's responders have passed
+        its drills. It does not rank, score or compare individual people, and it has no leaderboard.
+      </p>
+
+      <h2>What FireDrill reads</h2>
+      <ul>
+        <li><strong>Jira</strong> — issues, their fields and comments, and user display names, through Atlassian's
+          Jira REST API with the scopes shown when you install the app. FireDrill writes to Jira in exactly two
+          cases: the single live-mode comment on a matching incident, and the demo content you ask it to create.</li>
+        <li><strong>Atlassian Teamwork Graph</strong> — people who resolved a service's incidents, and linked
+          pages. These queries run <em>as you</em>, with your own permissions, from a screen you have open; they
+          never run in the background.</li>
+        <li><strong>Rovo</strong> — when you ask the FireDrill Incident Coach to turn an incident into a drill,
+          Rovo (Atlassian's own AI) reads that incident and writes a draft. FireDrill makes no AI calls of its
+          own and sends nothing to any AI service outside Atlassian. Whether a draft is legal is decided by a
+          deterministic validator in the app, not by a model, and a person has to publish it before anyone can
+          play it.</li>
+        <li><strong>Confluence</strong> — not used by the Marketplace edition of FireDrill. The hackathon judging
+          edition of the same app can additionally read Confluence pages for postmortems and runbooks, when an
+          admin has connected Confluence.</li>
+      </ul>
+
+      <h2>Nothing leaves Atlassian</h2>
+      <p>
+        FireDrill has no servers of its own. All code runs in Atlassian's Forge runtime and all data is stored by
+        Atlassian. The app makes no network requests to non-Atlassian hosts, and it contains no analytics,
+        telemetry, advertising or tracking of any kind. No data is sold, shared with third parties or used to
+        market anything to you.
+      </p>
+      <p>
+        Data residency, encryption in transit and at rest, and backups are handled by the Atlassian Forge
+        platform. See
+        <a href="https://www.atlassian.com/trust/privacy">Atlassian's Privacy Policy</a> and
+        <a href="https://www.atlassian.com/trust">Atlassian Trust Center</a>.
+      </p>
+
+      <h2>The MCP server</h2>
+      <p>
+        FireDrill can expose a read-only MCP server so a coding agent (for example Claude Code or Cursor) can ask
+        "has this error happened before?" and get the matching past incident, the misstep and the verified fix.
+        It is off until a site admin turns on external MCP access for the app, the tools it exposes are read-only,
+        and every request is made with the permissions of the Atlassian account that connected the agent.
+      </p>
+
+      <h2>Keeping and deleting data</h2>
+      <ul>
+        <li>FireDrill keeps drills, attempts and incident memory until you delete them or uninstall the app.</li>
+        <li><strong>Uninstalling</strong> FireDrill ends our access to your data and hands its deletion to the
+          Forge platform: Atlassian soft-deletes the app's storage, keeps a recoverable copy for a limited
+          period so an accidental uninstall can be reversed, and then destroys it. See
+          <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Data
+          lifecycle for Forge-hosted storage</a>.</li>
+        <li><strong>Clear demo data</strong>, in the app's Settings tab, removes everything the demo seeder
+          created, at any time.</li>
+        <li>Deleting FireDrill's copy of a drill or an incident record never changes the Jira issue it came
+          from.</li>
+        <li>To ask for specific records to be removed, contact us at the address below.</li>
+      </ul>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        If this policy changes we will update the date at the top of this page, and material changes will be
+        noted in the app's Marketplace release notes.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions about this policy or about your data: <strong>[TODO before submission: support email]</strong>.
+        Source code and issue tracker:
+        <a href="https://github.com/Auenchanters/FireDrill">github.com/Auenchanters/FireDrill</a>.
+      </p>
+
+      <footer>
+        FireDrill is built on Atlassian Forge. Atlassian, Jira, Confluence and Rovo are trademarks of Atlassian
+        Pty Ltd.
+      </footer>
+    </main>
+  </body>
+</html>
