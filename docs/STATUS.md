@@ -66,7 +66,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-041 | Blast map: layered layout, colours, 1 s animation, legend | 15 Dec | done (ecd7769) | `static/main-ui/src/warroom/BlastMap.tsx` layered from `dependsOn` with 1 s transitions |
 | FD-042 | Debrief panel from `finishAttempt` | 16 Dec | done (ecd7769) | `static/main-ui/src/warroom/DebriefPanel.tsx` score, band, deductions, skipped, who to ask, replay |
 | FD-043 | Drill picker + Preview entry from the Library | 16 Dec | done (ecd7769) | Picker cards + draft preview banner in `WarRoom.tsx` |
-| FD-044 | Realism polish | 19 Dec | todo | |
+| FD-044 | Realism polish | 19 Dec | doing (Apoorv) | Log styling, sparkline for numeric clues, trap shake/pulse |
 
 ## P6 Screens, demo & video
 
