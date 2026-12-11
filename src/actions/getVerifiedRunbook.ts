@@ -1,0 +1,81 @@
+import {
+  formatActionOutput,
+  formatRunbookSummary,
+} from '../shared/format';
+import { findConfluencePage } from '../services/confluence';
+import { listDrills } from '../services/db';
+import { isJudgeEdition } from '../services/editionFlags';
+import { listMergedIncidents } from '../services/incidents';
+
+interface RunbookPayload {
+  serviceName?: string;
+  inputs?: { serviceName?: string };
+}
+
+export async function handler(payload: RunbookPayload): Promise<string> {
+  try {
+    const serviceName = (
+      payload?.serviceName ??
+      payload?.inputs?.serviceName ??
+      ''
+    ).trim();
+    if (!serviceName) {
+      return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
+    }
+
+    const lower = serviceName.toLowerCase();
+    const [incidents, drills] = await Promise.all([
+      listMergedIncidents('asUser'),
+      listDrills({ status: 'published' }),
+    ]);
+
+    const matchingIncidents = incidents.filter(
+      (i) => i.service.toLowerCase() === lower,
+    );
+    const matchingDrills = drills.filter(
+      (d) => d.serviceName.toLowerCase() === lower,
+    );
+
+    const verifiedSteps = Array.from(
+      new Set([
+        ...matchingIncidents.map((i) => i.verifiedFix).filter(Boolean),
+        ...matchingDrills.map((d) => d.verifiedFixSummary).filter(Boolean),
+      ]),
+    );
+    const knownTraps = Array.from(
+      new Set([
+        ...matchingIncidents.map((i) => i.trap).filter(Boolean),
+        ...matchingDrills.map((d) => d.doNotRepeatWarning).filter(Boolean),
+      ]),
+    );
+    let runbookRef =
+      matchingDrills.find((d) => d.runbookRef)?.runbookRef ??
+      matchingIncidents.find((i) => i.runbookRef)?.runbookRef;
+
+    let confluenceExcerpt: string | undefined;
+    if (isJudgeEdition()) {
+      const page = await findConfluencePage(
+        runbookRef ?? `Runbook ${serviceName}`,
+        'asUser',
+      );
+      if (page) {
+        confluenceExcerpt = page.excerpt;
+        runbookRef = runbookRef ?? page.title;
+      }
+    }
+
+    const result = {
+      service: serviceName,
+      verifiedSteps,
+      knownTraps,
+      ...(runbookRef ? { runbookRef } : {}),
+      ...(confluenceExcerpt ? { confluenceExcerpt } : {}),
+    };
+
+    const text = formatRunbookSummary(result);
+    return formatActionOutput(text, result);
+  } catch (err) {
+    console.error('get-verified-runbook failed:', err);
+    return "FireDrill couldn't retrieve the verified runbook because of an internal error. Try again or open the Drill Library in Jira.";
+  }
+}

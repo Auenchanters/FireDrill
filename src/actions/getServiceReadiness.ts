@@ -1,0 +1,56 @@
+import {
+  formatActionOutput,
+  formatReadinessSummary,
+} from '../shared/format';
+import { readiness } from '../shared/readiness';
+import { listAttempts, listDrills } from '../services/db';
+import { getRespondersForService } from '../services/incidents';
+
+interface ServicePayload {
+  serviceName?: string;
+  inputs?: { serviceName?: string };
+  context?: { cloudId?: string };
+}
+
+export async function handler(
+  payload: ServicePayload,
+  context?: { cloudId?: string },
+): Promise<string> {
+  try {
+    const serviceName = (
+      payload?.serviceName ??
+      payload?.inputs?.serviceName ??
+      ''
+    ).trim();
+    if (!serviceName) {
+      return "FireDrill couldn't compute service readiness because no serviceName was provided. Try passing a service name.";
+    }
+
+    const [drills, responders] = await Promise.all([
+      listDrills({ status: 'published' }),
+      getRespondersForService(serviceName, {
+        allowGraph: true,
+        cloudId: context?.cloudId ?? payload?.context?.cloudId,
+      }),
+    ]);
+
+    const publishedIds = drills
+      .filter((d) => d.serviceName.toLowerCase() === serviceName.toLowerCase())
+      .map((d) => d.drillId);
+    const attempts =
+      publishedIds.length > 0 ? await listAttempts({ drillIds: publishedIds }) : [];
+
+    const result = readiness(
+      serviceName,
+      responders,
+      attempts,
+      drills,
+      new Date(),
+    );
+    const text = formatReadinessSummary(result);
+    return formatActionOutput(text, result);
+  } catch (err) {
+    console.error('get-service-readiness failed:', err);
+    return "FireDrill couldn't compute service readiness because of an internal error. Try opening the Readiness tab in Jira.";
+  }
+}
