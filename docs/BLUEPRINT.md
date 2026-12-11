@@ -1560,7 +1560,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | # | Check | Owner | Result |
 |---|---|---|---|
 | V1 | `forge lint` passes on the generated judge manifest | P1 | |
-| V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | |
+| V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | `@forge/sql` API verified: `sql.prepare<T>(q).bindParams(...).execute()` (`{ rows }`), `migrationRunner.enqueue(name, ddl).run()` (idempotent); `sql:` manifest block pending `forge lint` after `forge login` |
 | V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | |
 | V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | |
 | V5 | Action payload shape (inputs as top-level properties?) | P4 | |

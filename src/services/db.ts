@@ -1,0 +1,461 @@
+import sql, { migrationRunner } from '@forge/sql';
+import type {
+  Band,
+  DrillAttempt,
+  DrillScenario,
+  IncidentMemory,
+} from '../shared/types';
+
+export interface SettingsMap {
+  demoMode: boolean;
+  matchThreshold: number;
+  incidentIssueType: string;
+  incidentLabel: string;
+  onboarded: boolean;
+}
+
+export const DEFAULT_SETTINGS: SettingsMap = {
+  demoMode: false,
+  matchThreshold: 60,
+  incidentIssueType: 'Incident',
+  incidentLabel: 'incident',
+  onboarded: false,
+};
+
+let migrationsPromise: Promise<void> | null = null;
+
+export async function runMigrations(): Promise<void> {
+  if (!migrationsPromise) {
+    migrationsPromise = (async () => {
+      migrationRunner
+        .enqueue(
+          'v001_create_drills',
+          `CREATE TABLE IF NOT EXISTS drills (
+            drill_id      VARCHAR(16)  PRIMARY KEY,
+            title         VARCHAR(200) NOT NULL,
+            service       VARCHAR(100) NOT NULL,
+            source_id     VARCHAR(32)  NOT NULL,
+            status        VARCHAR(16)  NOT NULL,
+            created_by    VARCHAR(16)  NOT NULL,
+            json          LONGTEXT     NOT NULL,
+            updated_at    VARCHAR(32)  NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v002_create_attempts',
+          `CREATE TABLE IF NOT EXISTS attempts (
+            attempt_id    VARCHAR(40)  PRIMARY KEY,
+            drill_id      VARCHAR(16)  NOT NULL,
+            account_id    VARCHAR(128) NOT NULL,
+            path          TEXT         NOT NULL,
+            mttr          INT          NOT NULL,
+            score         INT          NOT NULL,
+            band          VARCHAR(16)  NOT NULL,
+            mistakes      TEXT         NOT NULL,
+            completed_at  VARCHAR(32)  NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v003_create_incidents',
+          `CREATE TABLE IF NOT EXISTS incidents (
+            id            VARCHAR(32)  PRIMARY KEY,
+            jira_key      VARCHAR(32),
+            service       VARCHAR(100) NOT NULL,
+            title         VARCHAR(300) NOT NULL,
+            symptoms      TEXT         NOT NULL,
+            trap          TEXT         NOT NULL,
+            fix           TEXT         NOT NULL,
+            postmortem    LONGTEXT,
+            runbook_ref   VARCHAR(200),
+            drill_id      VARCHAR(16),
+            resolved_by   TEXT         NOT NULL,
+            occurred_at   VARCHAR(32)  NOT NULL,
+            is_demo       BOOLEAN      NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v004_create_live_comments',
+          `CREATE TABLE IF NOT EXISTS live_comments (
+            issue_key     VARCHAR(32)  PRIMARY KEY,
+            incident_id   VARCHAR(32)  NOT NULL,
+            posted_at     VARCHAR(32)  NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v005_create_settings',
+          `CREATE TABLE IF NOT EXISTS settings (
+            k             VARCHAR(64)  PRIMARY KEY,
+            v             TEXT         NOT NULL
+          )`,
+        );
+      await migrationRunner.run();
+    })().catch((err) => {
+      migrationsPromise = null;
+      throw err;
+    });
+  }
+  await migrationsPromise;
+}
+
+interface DrillRow {
+  drill_id: string;
+  json: string;
+}
+
+interface AttemptRow {
+  attempt_id: string;
+  drill_id: string;
+  account_id: string;
+  path: string;
+  mttr: number;
+  score: number;
+  band: string;
+  mistakes: string;
+  completed_at: string;
+}
+
+interface IncidentRow {
+  id: string;
+  jira_key: string | null;
+  service: string;
+  title: string;
+  symptoms: string;
+  trap: string;
+  fix: string;
+  postmortem: string | null;
+  runbook_ref: string | null;
+  drill_id: string | null;
+  resolved_by: string;
+  occurred_at: string;
+  is_demo: number | boolean;
+}
+
+interface SettingRow {
+  k: string;
+  v: string;
+}
+
+function safeJsonParse<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function getDrill(id: string): Promise<DrillScenario | null> {
+  await runMigrations();
+  const res = await sql
+    .prepare<DrillRow>('SELECT drill_id, json FROM drills WHERE drill_id = ?')
+    .bindParams(id)
+    .execute();
+  if (res.rows.length === 0) return null;
+  return JSON.parse(res.rows[0].json) as DrillScenario;
+}
+
+export async function listDrills(filter?: {
+  status?: 'draft' | 'published';
+  service?: string;
+}): Promise<DrillScenario[]> {
+  await runMigrations();
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (filter?.status) {
+    clauses.push('status = ?');
+    params.push(filter.status);
+  }
+  if (filter?.service) {
+    clauses.push('service = ?');
+    params.push(filter.service);
+  }
+
+  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const stmt = sql.prepare<DrillRow>(
+    `SELECT drill_id, json FROM drills ${where} ORDER BY drill_id ASC`,
+  );
+  if (params.length > 0) stmt.bindParams(...params);
+  const res = await stmt.execute();
+  return res.rows.map((r) => JSON.parse(r.json) as DrillScenario);
+}
+
+export async function upsertDrill(s: DrillScenario): Promise<void> {
+  await runMigrations();
+  const updatedAt = new Date().toISOString();
+  await sql
+    .prepare(
+      `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         title = VALUES(title),
+         service = VALUES(service),
+         source_id = VALUES(source_id),
+         status = VALUES(status),
+         created_by = VALUES(created_by),
+         json = VALUES(json),
+         updated_at = VALUES(updated_at)`,
+    )
+    .bindParams(
+      s.drillId,
+      s.title.slice(0, 200),
+      s.serviceName.slice(0, 100),
+      s.sourceIncidentId.slice(0, 32),
+      s.status,
+      s.createdBy,
+      JSON.stringify(s),
+      updatedAt,
+    )
+    .execute();
+}
+
+export async function publishDrill(id: string): Promise<boolean> {
+  await runMigrations();
+  const existing = await getDrill(id);
+  if (!existing) return false;
+  const published: DrillScenario = { ...existing, status: 'published' };
+  await upsertDrill(published);
+  return true;
+}
+
+export async function nextDrillId(): Promise<string> {
+  await runMigrations();
+  const res = await sql
+    .prepare<{ drill_id: string }>('SELECT drill_id FROM drills')
+    .execute();
+  let maxNum = 103;
+  for (const row of res.rows) {
+    const match = /^DRILL-(\d+)$/.exec(row.drill_id);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `DRILL-${maxNum + 1}`;
+}
+
+export async function insertAttempt(a: DrillAttempt): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO attempts (attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         path = VALUES(path),
+         mttr = VALUES(mttr),
+         score = VALUES(score),
+         band = VALUES(band),
+         mistakes = VALUES(mistakes),
+         completed_at = VALUES(completed_at)`,
+    )
+    .bindParams(
+      a.attemptId.slice(0, 40),
+      a.drillId.slice(0, 16),
+      a.accountId.slice(0, 128),
+      JSON.stringify(a.path),
+      a.simulatedMttrMinutes,
+      a.score,
+      a.band,
+      JSON.stringify(a.mistakesMade),
+      a.completedAt,
+    )
+    .execute();
+}
+
+export async function listAttempts(filter?: {
+  drillIds?: string[];
+}): Promise<DrillAttempt[]> {
+  await runMigrations();
+  if (filter?.drillIds && filter.drillIds.length === 0) {
+    return [];
+  }
+
+  let query =
+    'SELECT attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at FROM attempts';
+  const params: unknown[] = [];
+
+  if (filter?.drillIds && filter.drillIds.length > 0) {
+    const placeholders = filter.drillIds.map(() => '?').join(', ');
+    query += ` WHERE drill_id IN (${placeholders})`;
+    params.push(...filter.drillIds);
+  }
+  query += ' ORDER BY completed_at DESC';
+
+  const stmt = sql.prepare<AttemptRow>(query);
+  if (params.length > 0) stmt.bindParams(...params);
+  const res = await stmt.execute();
+
+  return res.rows.map((r) => ({
+    attemptId: r.attempt_id,
+    drillId: r.drill_id,
+    accountId: r.account_id,
+    path: safeJsonParse<string[]>(r.path, []),
+    simulatedMttrMinutes: Number(r.mttr),
+    score: Number(r.score),
+    band: r.band as Band,
+    mistakesMade: safeJsonParse<string[]>(r.mistakes, []),
+    completedAt: r.completed_at,
+  }));
+}
+
+function mapIncidentRow(r: IncidentRow): IncidentMemory {
+  return {
+    id: r.id,
+    ...(r.jira_key ? { jiraIssueKey: r.jira_key } : {}),
+    service: r.service,
+    title: r.title,
+    symptoms: r.symptoms,
+    trap: r.trap,
+    verifiedFix: r.fix,
+    ...(r.postmortem ? { postmortem: r.postmortem } : {}),
+    ...(r.runbook_ref ? { runbookRef: r.runbook_ref } : {}),
+    ...(r.drill_id ? { drillId: r.drill_id } : {}),
+    resolvedBy: safeJsonParse<{ accountId: string; displayName: string }[]>(
+      r.resolved_by,
+      [],
+    ),
+    occurredAt: r.occurred_at,
+    isDemo: Boolean(r.is_demo),
+  };
+}
+
+export async function getIncident(id: string): Promise<IncidentMemory | null> {
+  await runMigrations();
+  const res = await sql
+    .prepare<IncidentRow>(
+      'SELECT id, jira_key, service, title, symptoms, trap, fix, postmortem, runbook_ref, drill_id, resolved_by, occurred_at, is_demo FROM incidents WHERE id = ? OR jira_key = ? LIMIT 1',
+    )
+    .bindParams(id, id)
+    .execute();
+  if (res.rows.length === 0) return null;
+  return mapIncidentRow(res.rows[0]);
+}
+
+export async function listIncidents(): Promise<IncidentMemory[]> {
+  await runMigrations();
+  const res = await sql
+    .prepare<IncidentRow>(
+      'SELECT id, jira_key, service, title, symptoms, trap, fix, postmortem, runbook_ref, drill_id, resolved_by, occurred_at, is_demo FROM incidents ORDER BY occurred_at DESC',
+    )
+    .execute();
+  return res.rows.map(mapIncidentRow);
+}
+
+export async function upsertIncident(i: IncidentMemory): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO incidents (id, jira_key, service, title, symptoms, trap, fix, postmortem, runbook_ref, drill_id, resolved_by, occurred_at, is_demo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         jira_key = VALUES(jira_key),
+         service = VALUES(service),
+         title = VALUES(title),
+         symptoms = VALUES(symptoms),
+         trap = VALUES(trap),
+         fix = VALUES(fix),
+         postmortem = VALUES(postmortem),
+         runbook_ref = VALUES(runbook_ref),
+         drill_id = VALUES(drill_id),
+         resolved_by = VALUES(resolved_by),
+         occurred_at = VALUES(occurred_at),
+         is_demo = VALUES(is_demo)`,
+    )
+    .bindParams(
+      i.id.slice(0, 32),
+      i.jiraIssueKey ? i.jiraIssueKey.slice(0, 32) : null,
+      i.service.slice(0, 100),
+      i.title.slice(0, 300),
+      i.symptoms,
+      i.trap,
+      i.verifiedFix,
+      i.postmortem ?? null,
+      i.runbookRef ? i.runbookRef.slice(0, 200) : null,
+      i.drillId ? i.drillId.slice(0, 16) : null,
+      JSON.stringify(i.resolvedBy ?? []),
+      i.occurredAt,
+      i.isDemo ? 1 : 0,
+    )
+    .execute();
+}
+
+export async function hasLiveComment(issueKey: string): Promise<boolean> {
+  await runMigrations();
+  const res = await sql
+    .prepare<{ issue_key: string }>(
+      'SELECT issue_key FROM live_comments WHERE issue_key = ? LIMIT 1',
+    )
+    .bindParams(issueKey)
+    .execute();
+  return res.rows.length > 0;
+}
+
+export async function recordLiveComment(
+  issueKey: string,
+  incidentId: string,
+): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO live_comments (issue_key, incident_id, posted_at)
+       VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE incident_id = VALUES(incident_id), posted_at = VALUES(posted_at)`,
+    )
+    .bindParams(
+      issueKey.slice(0, 32),
+      incidentId.slice(0, 32),
+      new Date().toISOString(),
+    )
+    .execute();
+}
+
+export async function getSetting(k: string): Promise<string | null> {
+  await runMigrations();
+  const res = await sql
+    .prepare<SettingRow>('SELECT k, v FROM settings WHERE k = ? LIMIT 1')
+    .bindParams(k)
+    .execute();
+  return res.rows.length > 0 ? res.rows[0].v : null;
+}
+
+export async function setSetting(k: string, v: string): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO settings (k, v) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE v = VALUES(v)`,
+    )
+    .bindParams(k.slice(0, 64), v)
+    .execute();
+}
+
+export async function getAllSettings(): Promise<SettingsMap> {
+  await runMigrations();
+  const res = await sql
+    .prepare<SettingRow>('SELECT k, v FROM settings')
+    .execute();
+  const map = new Map(res.rows.map((r) => [r.k, r.v]));
+
+  const parsedThreshold = Number(map.get('matchThreshold'));
+  return {
+    demoMode: map.get('demoMode') === 'true',
+    matchThreshold:
+      Number.isFinite(parsedThreshold) &&
+      parsedThreshold >= 40 &&
+      parsedThreshold <= 90
+        ? parsedThreshold
+        : DEFAULT_SETTINGS.matchThreshold,
+    incidentIssueType:
+      map.get('incidentIssueType') || DEFAULT_SETTINGS.incidentIssueType,
+    incidentLabel: map.get('incidentLabel') || DEFAULT_SETTINGS.incidentLabel,
+    onboarded: map.get('onboarded') === 'true',
+  };
+}
+
+export async function deleteDemoRows(): Promise<void> {
+  await runMigrations();
+  await sql.prepare("DELETE FROM drills WHERE created_by = 'demo'").execute();
+  await sql.prepare('DELETE FROM incidents WHERE is_demo = 1').execute();
+  await sql
+    .prepare("DELETE FROM attempts WHERE attempt_id LIKE 'demo-%'")
+    .execute();
+}
