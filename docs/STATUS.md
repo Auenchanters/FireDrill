@@ -77,7 +77,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-052 | Readiness tab | 17 Dec | todo | UI (`ReadinessTab.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
 | FD-053 | Issue panel | 17 Dec | todo | V8 verified; UI (`IssuePanel.tsx`) + resolvers (`f3cbb6d`) implemented — needs live Jira deploy & click-through |
 | FD-054 | Empty/loading/error states; light/dark | 18 Dec | todo | Base states + `view.theme.enable()` tokens wired; needs 1280px light/dark QA on live Jira |
-| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | todo | `static/icons/firedrill.svg` added (`84cd28d`); screenshots, descriptions & privacy page still pending |
+| FD-055 | Listing assets: icon, screenshots, descriptions, privacy page | 17 Dec | doing (Apoorv) | Copy + privacy page done (`2fe61f7`): `docs/LISTING.md` (all blocks inside the verified field limits, `node scripts/check-listing.mjs`) and `docs/privacy.html`. Left: 144×144 PNG logo, 1120×548 banner, 3 highlight + 5 extra screenshots (need a live deploy), support email, publish the page |
 | FD-056 | Video: first cut 20 Dec, final 21 Dec | 21 Dec | todo | Section 27 |
 | FD-057 | Onboarding + Settings tab + "New drill from an incident" | 17 Dec | todo | UI (`OnboardingBanner.tsx`, `SettingsTab.tsx`, picker) + resolvers (`f3cbb6d`) implemented — needs live Jira click-through |
-| FD-058 | Impact research: 2–3 linked sources | 17 Dec | todo | No invented numbers |
+| FD-058 | Impact research: 2–3 linked sources | 17 Dec | done (2fe61f7) | `docs/IMPACT.md`: Uptime Institute 2026 (57% of major outages cost >$100k; procedures are the leading human-error driver), Google SRE ch. 28 (Wheel of Misfortune), DORA documentation quality (SRE lift 79% → 343%). Video hook line ready; "how we do not use it" noted per source |
