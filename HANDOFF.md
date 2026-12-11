@@ -1,7 +1,8 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~17:32 IST. Updated by: Pratun (deployed Apoorv's `FD-044` polish to dev `v2.2.0` + production `v2.0.0` and enabled Judge sharing install link).
+- 11 Dec 2026, ~21:30 IST. Updated by: Apoorv (Forge CLI set up on the Windows box; privacy URL found dead). Before that, ~17:32 IST: Pratun (deployed Apoorv's `FD-044` polish to dev `v2.2.0` + production `v2.0.0` and enabled Judge sharing install link).
+- ⚠ **The privacy URL on the live app is a 404.** Developer Console points at `https://auenchanters.github.io/FireDrill/privacy.html`, but GitHub Pages is **not enabled** on the repo (`has_pages: false`, checked 11 Dec ~21:30 IST). Judges and the production install link see a dead privacy link until the repo owner turns Pages on (Settings → Pages → Source: `main`, folder `/docs`).
 - Last commit: see `git log -1` (pushed to `origin/main`).
 - Tests & builds: **green** — `npm test` (**85/85** across 12 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs`, `forge lint` (**0 errors / 0 warnings** on both judge & marketplace), and `forge deploy` (**dev `v2.2.0` + production `v2.0.0`, both Runs on Atlassian eligible**).
 
@@ -31,7 +32,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 2. **Teamwork Graph live proof (`FD-004`, `FD-023`, V7):** resolve a Jira incident assigned to a real user on `one-atlas-snol.atlassian.net`, verify `src/services/graph.ts` query via `forge logs`, record the working query in `docs/GRAPH_NOTES.md`.
 3. **No-demo "bring your own incident" test (`FD-034`):** Clear demo data → create a Bug labelled `incident` using BLUEPRINT section 21 text → Library "+ New drill from an incident" → Rovo draft → Publish → Play → verify Live Mode on a follow-up issue.
 4. **Confluence postmortem/runbook check (`FD-024`):** create space `OPS` with `Postmortem INC-204` / `Runbook RB-checkout` on `one-atlas-snol.atlassian.net` and verify `get-verified-runbook` & `get-incident-details`.
-5. **Finish FD-055:** redeploy so the War Room polish is on the live site, then capture the screenshots to the specs in `docs/LISTING.md` (1280px, light mode, no personal data on screen), export the logo PNG and make the banner; enable GitHub Pages (`/docs` → `https://auenchanters.github.io/FireDrill/privacy.html`) and fill the support email in `docs/privacy.html` (marked `[TODO before submission: support email]`) and `docs/LISTING.md`.
+5. **Finish FD-055:** the War Room polish is already live (dev `v2.2.0`), so capture the screenshots on `one-atlas-snol.atlassian.net` to the specs in `docs/LISTING.md` (1280px, light mode, no personal data on screen), export the logo PNG and make the banner. **Enable GitHub Pages first** (`main` → `/docs`), because the privacy URL already registered in Developer Console 404s until it is on; then fill the support email in `docs/privacy.html` (marked `[TODO before submission: support email]`) and `docs/LISTING.md` — the console uses `https://github.com/Auenchanters/FireDrill/issues` as support for now.
 6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
 
 ## 6. Decisions and facts learned
@@ -45,16 +46,22 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 ## 7. Waiting on a human
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** open the Judge production installation link (Developer Console → Distribution for `f3be7939-4a5e-4b32-a692-a221f60ea409`, shared in chat) as site admin to install FireDrill onto `chowdharyapoorv26txg.atlassian.net` (appears automatically in `My Software Team` / `KAN` once installed; no need to add Pratun to any team/group). Also enable Rovo on that site if using the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** — the rules pay the prize to that one person, who then allocates it — agree the split in writing, and pick **4 of 6** participation-swag names.
-- **P1:** support email for `docs/privacy.html` & `docs/LISTING.md`; enable GitHub Pages; add teammates to Developer Space `Auenchanters FireDrill`; decide whether to wire `scripts/check-listing.mjs` into `package.json` (P1 owns that file).
+- **Repo owner (`Auenchanters`), urgent:** enable **GitHub Pages** (Settings → Pages → `main`, `/docs`). The live app's privacy link 404s until then.
+- **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill`, so `forge deploy` / `forge logs` work from the Windows box too.
+- **P1:** support email for `docs/privacy.html` & `docs/LISTING.md`; add teammates to Developer Space `Auenchanters FireDrill`; decide whether to wire `scripts/check-listing.mjs` into `package.json` (P1 owns that file).
 - **P1 after 22 Dec:** keep the deployment and the install link alive until at least **3 Feb 2027** — judging runs 5 Jan to 3 Feb.
 - **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
-- Live deployed dev site: `https://one-atlas-snol.atlassian.net/jira` (Judge App ID `f3be7939-4a5e-4b32-a692-a221f60ea409`, v2.1.0, Jira + Confluence installed, Rovo enabled). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+- Live deployed dev site: `https://one-atlas-snol.atlassian.net/jira` (Judge App ID `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.2.0`, production `v2.0.0`, Jira + Confluence installed, Rovo enabled). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
 - **`static/main-ui` has its own `node_modules`.** A fresh clone needs `npm ci` there as well as at the root, or `npm run ui:build` falls back to the root TypeScript 7 and dies on `TS5102: Option 'baseUrl' has been removed`. The UI pins TypeScript ^5.8.2 on purpose.
 - **Local UI preview works without Forge:** `npm --prefix static/main-ui run dev` → `http://localhost:5173` runs the whole app against `lib/localPreview.ts` with the demo drills. `.claude/launch.json` starts the same server from Claude Code's preview pane. QA at 1280px.
-- Forge CLI `16.1.0` authenticated as `pratungamer@gmail.com` on Pratun's Mac. Apoorv's Windows 11 relay box (`C:\Users\Lenovo\FireDrill`, Node v26.13.1) has **no Forge CLI**; clone with a short path there, since a deep one fails with "Filename too long".
+- Forge CLI `16.1.0` authenticated as `pratungamer@gmail.com` on Pratun's Mac. Apoorv's Windows 11 relay box (`C:\Users\Lenovo\FireDrill`, clone with a short path — a deep one fails with "Filename too long") now has Forge CLI `16.1.0` on **Node v26.15.0**; `usage-analytics` is off. Its login is Apoorv's own account, which needs Developer Space access before it can deploy this app.
+- **Forge CLI 16.1.0 refuses Node below `^22.23.4 || ^24.22.1 || >=26.12.1`** ("Unsupported Node.js version"), then warns on 26.x but works. Node 26.7.0 was too old; upgraded with the official MSI (`nodejs.org/dist/v26.15.0`, SHA-256 checked).
+- **Never run `forge` from Git Bash on Windows — it deletes your login.** Forge stores credentials in `%LOCALAPPDATA%\Atlassian\Forge\credentials.json` and, on every read, runs `whoami.exe /user` then `icacls` to re-lock the file. In Git Bash, `whoami.exe` resolves to Git's own `whoami`, which rejects `/user`; Forge treats that as a security failure and **removes `credentials.json`**. Use PowerShell or cmd for every `forge` command (or put `C:\Windows\System32` first on `PATH`).
+- **Installing `@forge/cli` on a flaky connection:** downloads die mid-stream with `ECONNRESET`, which npm's retry flags do not cover. Loop the install with `--prefer-offline --maxsockets=3` — each attempt keeps what it finished in the npm cache (succeeded on attempt 4). A first-attempt `ETARGET` for `@babel/parser@^7.29.17` was stale registry metadata; `--prefer-online` once clears it.
+- **After a Node MSI upgrade, wait for setup to finish before testing npm.** `node -v` reports the new version while the installer is still copying npm's bundled modules, so an early `npm` shows `Cannot find module 'walk-up-path'`. It resolves itself once setup completes — no repair needed.
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes. `Pratun`'s `gh` token has no `workflow` scope, so do not touch `.github/workflows/*` without re-authing with `-s workflow`.
 
 ## 9. Usage at handoff
-Pratun: Antigravity session · Apoorv: 5-hour ~20%, weekly ~5%, context ~35%.
+Pratun: Antigravity session · Apoorv: 5-hour 13%, weekly 11%, context 39%.
