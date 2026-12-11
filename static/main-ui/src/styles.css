@@ -336,6 +336,56 @@ body {
   border-color: #ef4444;
 }
 
+/* A trap just fired (FD-044): the shell jolts once and the counter pulses, in step with
+   the blast map's own 1 s cascade. */
+.wr-trap-pill.pulse {
+  animation: wr-pill-pulse 0.56s ease-out;
+}
+
+@keyframes wr-pill-pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+  30% { transform: scale(1.12); box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.wr-jolt {
+  animation: wr-jolt 0.56s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.wr-jolt .wr-alert {
+  animation: wr-alert-flare 0.56s ease-out;
+}
+
+@keyframes wr-jolt {
+  0%, 100% { transform: translateX(0); }
+  12% { transform: translateX(-5px); }
+  28% { transform: translateX(4px); }
+  44% { transform: translateX(-3px); }
+  62% { transform: translateX(2px); }
+  80% { transform: translateX(-1px); }
+}
+
+@keyframes wr-alert-flare {
+  0% { border-color: #b91c1c; background: rgba(153, 27, 27, 0.28); }
+  25% { border-color: #f87171; background: rgba(220, 38, 38, 0.46); }
+  100% { border-color: #b91c1c; background: rgba(153, 27, 27, 0.28); }
+}
+
+/* Honour the reader's motion setting: keep the colour, drop the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .wr-jolt,
+  .wr-jolt .wr-alert,
+  .wr-trap-pill.pulse,
+  .wr-log-line.newest,
+  .bm-node-pulse {
+    animation: none;
+  }
+
+  .bm-node-rect {
+    transition: none;
+  }
+}
+
 .wr-preview-banner {
   background: #422006;
   border: 1px solid #d97706;
@@ -461,7 +511,14 @@ body {
 }
 
 .wr-log-line {
-  margin-bottom: 6px;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 3px 6px 3px 7px;
+  margin: 0 0 2px -7px;
+  border-left: 2px solid transparent;
+  border-radius: 0 4px 4px 0;
   color: #cbd5e1;
 }
 
@@ -469,13 +526,112 @@ body {
   margin-bottom: 0;
 }
 
+.wr-log-time {
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-log-glyph {
+  color: #475569;
+  font-weight: 700;
+}
+
+.wr-log-msg {
+  min-width: 0;
+}
+
 .wr-log-line.trap {
-  color: #f87171;
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.22);
+  border-left-color: #ef4444;
+}
+
+.wr-log-line.trap .wr-log-glyph {
+  color: #ef4444;
 }
 
 .wr-log-line.fix {
-  color: #34d399;
+  color: #6ee7b7;
   font-weight: 600;
+  background: rgba(6, 95, 70, 0.22);
+  border-left-color: #10b981;
+}
+
+.wr-log-line.fix .wr-log-glyph {
+  color: #10b981;
+}
+
+.wr-log-line.newest {
+  animation: wr-log-in 0.45s ease-out;
+}
+
+@keyframes wr-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Metric chips + sparkline (FD-044) */
+.wr-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.wr-metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.wr-metric-label {
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.wr-metric-value {
+  color: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wr-spark {
+  overflow: visible;
+}
+
+.wr-spark-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.wr-spark-dot {
+  fill: currentColor;
+}
+
+/* Direction only, with no claim that up or down is the good one: a falling queue is
+   a win, falling throughput is not, and the engine plays drills we have never seen. */
+.wr-metric-trend {
+  color: #94a3b8;
+  font-size: 10px;
 }
 
 /* Blast Map */

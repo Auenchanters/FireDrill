@@ -1,4 +1,3 @@
-import { invoke, rovo, view } from '@forge/bridge';
 import type {
   Debrief,
   DrillScenario,
@@ -22,6 +21,18 @@ function isRunningInForge(): boolean {
   }
 }
 
+/**
+ * `@forge/bridge` throws `BridgeAPIError` the moment it is evaluated outside a Forge iframe, so a
+ * top-level import takes the whole app down in local preview (`npm --prefix static/main-ui run dev`)
+ * before `localPreview.ts` is ever consulted. Load it on demand instead, and only on the Forge path.
+ */
+let bridgePromise: Promise<typeof import('@forge/bridge')> | null = null;
+
+function bridge(): Promise<typeof import('@forge/bridge')> {
+  if (!bridgePromise) bridgePromise = import('@forge/bridge');
+  return bridgePromise;
+}
+
 async function callResolver<T>(
   functionKey: string,
   payload?: Record<string, unknown>,
@@ -29,12 +40,14 @@ async function callResolver<T>(
   if (!isRunningInForge()) {
     return localInvoke<T>(functionKey, payload);
   }
+  const { invoke } = await bridge();
   return invoke<T>(functionKey, payload);
 }
 
 export async function enableJiraTheme(): Promise<void> {
   if (!isRunningInForge()) return;
   try {
+    const { view } = await bridge();
     await view.theme.enable();
   } catch {
     // Non-fatal: CSS fallbacks still render cleanly
@@ -49,6 +62,7 @@ export async function openRovoCoach(prompt: string): Promise<{ opened: boolean; 
     };
   }
   try {
+    const { rovo } = await bridge();
     const enabled = await rovo.isEnabled();
     if (!enabled) {
       return {

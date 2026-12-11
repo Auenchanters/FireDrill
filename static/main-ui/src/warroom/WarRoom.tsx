@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyChoice, startState } from '@shared/engine';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
 import { choose, finishAttempt, startAttempt } from '../lib/api';
 import { BlastMap } from './BlastMap';
 import { DebriefPanel } from './DebriefPanel';
+import { metricsForLog, stripClueTimestamp } from './metrics';
+import { Sparkline } from './Sparkline';
+
+/** Marker at the head of a log line, so the three kinds of move are scannable. */
+const LOG_GLYPH: Record<string, string> = {
+  cascade_trap: '✖',
+  root_fix: '✔',
+  diagnostic: '›',
+};
 
 interface WarRoomProps {
   drills: DrillScenario[];
@@ -32,11 +41,42 @@ export function WarRoom({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [revealedChoiceIds, setRevealedChoiceIds] = useState<Record<string, boolean>>({});
+  const [trapJolt, setTrapJolt] = useState(false);
+
+  const logRef = useRef<HTMLDivElement | null>(null);
+  const trapCountRef = useRef(0);
 
   const publishedDrills = useMemo(
     () => drills.filter((d) => d.status === 'published'),
     [drills],
   );
+
+  const logEntries = playState?.log ?? [];
+
+  /** Metric chips per log line, with the running series for each metric. */
+  const logMetrics = useMemo(
+    () => metricsForLog(logEntries.map((entry) => entry.message)),
+    [logEntries],
+  );
+
+  // Newest line last, so keep the log scrolled to the bottom as it fills.
+  useEffect(() => {
+    const el = logRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [logEntries.length]);
+
+  // One short jolt the moment a trap fires; the blast map pulses at the same time.
+  useEffect(() => {
+    const traps = playState?.trapsHit.length ?? 0;
+    if (traps > trapCountRef.current) {
+      setTrapJolt(true);
+      const timer = setTimeout(() => setTrapJolt(false), 560);
+      trapCountRef.current = traps;
+      return () => clearTimeout(timer);
+    }
+    trapCountRef.current = traps;
+    return undefined;
+  }, [playState?.trapsHit.length]);
 
   async function beginDrill(drill: DrillScenario) {
     setBusy(true);
@@ -198,7 +238,7 @@ export function WarRoom({
         </div>
       )}
 
-      <div className="wr-shell">
+      <div className={`wr-shell${trapJolt ? ' wr-jolt' : ''}`}>
         {selectedDrill.status === 'draft' && (
           <div className="wr-preview-banner">
             <span>
@@ -236,7 +276,8 @@ export function WarRoom({
             <span
               className={`wr-trap-pill${
                 (playState?.trapsHit.length ?? 0) > 0 ? ' has-traps' : ''
-              }`}
+              }${trapJolt ? ' pulse' : ''}`}
+              aria-live="polite"
             >
               {playState?.trapsHit.length ?? 0}{' '}
               {(playState?.trapsHit.length ?? 0) === 1 ? 'trap hit' : 'traps hit'}
@@ -304,26 +345,65 @@ export function WarRoom({
               </div>
             )}
 
-            <div className="wr-log" aria-label="Incident clue log">
-              {!playState || playState.log.length === 0 ? (
+            <div
+              className="wr-log"
+              aria-label="Incident clue log"
+              role="log"
+              aria-live="polite"
+              ref={logRef}
+            >
+              {!playState || logEntries.length === 0 ? (
                 <div className="wr-log-empty">
                   Clue log waiting for your first move…
                 </div>
               ) : (
-                playState.log.map((entry, idx) => (
-                  <div
-                    key={`${entry.choiceId}-${idx}`}
-                    className={`wr-log-line${
-                      entry.outcomeType === 'cascade_trap'
-                        ? ' trap'
-                        : entry.outcomeType === 'root_fix'
-                          ? ' fix'
-                          : ''
-                    }`}
-                  >
-                    [{formatClock(entry.clockAfter)}] {entry.message}
-                  </div>
-                ))
+                logEntries.map((entry, idx) => {
+                  const metrics = logMetrics[idx] ?? [];
+                  return (
+                    <div
+                      key={`${entry.choiceId}-${idx}`}
+                      className={`wr-log-line${
+                        entry.outcomeType === 'cascade_trap'
+                          ? ' trap'
+                          : entry.outcomeType === 'root_fix'
+                            ? ' fix'
+                            : ''
+                      }${idx === logEntries.length - 1 ? ' newest' : ''}`}
+                    >
+                      <span className="wr-log-time">[{formatClock(entry.clockAfter)}]</span>
+                      <span className="wr-log-glyph" aria-hidden="true">
+                        {LOG_GLYPH[entry.outcomeType] ?? '·'}
+                      </span>
+                      <span className="wr-log-msg">
+                        {stripClueTimestamp(entry.message)}
+                        {metrics.length > 0 && (
+                          <span className="wr-metrics">
+                            {metrics.map(({ metric, points }) => (
+                              <span className="wr-metric" key={metric.key}>
+                                <span className="wr-metric-label">{metric.label}</span>
+                                <span className="wr-metric-value">{metric.display}</span>
+                                <Sparkline
+                                  points={points}
+                                  label={metric.label}
+                                  display={metric.display}
+                                />
+                                {points.length > 1 && (
+                                  <span className="wr-metric-trend" aria-hidden="true">
+                                    {points[points.length - 1] < points[0]
+                                      ? '↓'
+                                      : points[points.length - 1] > points[0]
+                                        ? '↑'
+                                        : '→'}
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
