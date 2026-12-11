@@ -1,68 +1,48 @@
 # HANDOFF
 
 ## 1. Status
-- 11 Dec 2026, ~12:45 IST. Handed off by: Utkarsh (P1), initial repo setup.
-- Last commit: the initial setup commit on `main` (see `git log -1`).
-- Tests: **green**, 5 passing (`npm test`); `npm run typecheck` clean.
+- 11 Dec 2026, ~13:26 IST. Handed off by: Pratun.
+- Last commit: see `git log -1` (local `main` is ahead of `origin/main` because `PeelP50OP` has read-only access and `git push` returned 403).
+- Tests: **green**, 60 passing across 8 test files (`npm test`); `npm run typecheck` clean; `npm run build:judge` clean.
 
 ## 2. Goal right now
-Reach the **13 Dec milestone "contracts working"**: engine, score, validator and matcher pass their must-pass
-tests (BLUEPRINT sections 7 to 10). These are pure TypeScript in `src/shared/`: no Forge account needed.
-In parallel, humans finish the Forge setup so FD-003 ("Hello FireDrill" on the team site) can land.
+**13 Dec milestone "contracts working" (pure TypeScript in `src/shared/` + `src/demo/`) is now green.**
+Next up: scaffold `static/main-ui` (**FD-050**) so `npm run ui:build` works, and implement Forge backend services (**FD-015** `db.ts`, **FD-017** `demo.ts`, **FD-022..025**) + **FD-003** once app IDs exist.
 
 ## 3. Done this session
-- Repo scaffold (FD-001), editions + build script + package scripts (FD-002), `src/shared/types.ts` (FD-010),
-  `src/demo/drills/DRILL-101.json` + loading test (FD-011), `src/demo/incidents.json` + `responders.json` (part of FD-016).
-- Team rules: `AGENTS.md` (blueprint section 31 + relay, Pickup and Handoff protocols), `CLAUDE.md` (imports
-  AGENTS.md and this file), `docs/STATUS.md` ticket board, `README.md`.
-- Claude Code tooling in `.claude/`: status line (`statusline.mjs`) records 5h/weekly usage to `.claude/usage.json`;
-  hook `hooks/usage-guard.mjs` (UserPromptSubmit + PostToolBatch) tells Claude to hand off at 95%;
-  skills `/pickup` and `/handoff`.
-- `manifest.template.yml` (section 18), `skills/incident-to-drill/SKILL.md` (section 20 text, placeholders unfilled).
-- CI: `.github/workflows/ci.yml` runs typecheck + tests on every push to `main` and on PRs.
+- **FD-012** (`56afc6f`): `src/shared/engine.ts` (`startState`, `applyChoice`, `servicesAfter`) + `test/shared/engine.test.ts` (6 tests).
+- **FD-013** (`9ef747a`): `src/shared/score.ts` (`scoreAttempt`, `band`, `BAND_LABELS`) + `test/shared/score.test.ts` (6 tests including all 4 DRILL-101 must-pass paths).
+- **FD-014** (`75804b7`): `src/shared/validate.ts` (`validateScenario`) + `test/shared/validate.test.ts` (29 tests: DRILL-101 + pass/fail for all 14 rules).
+- **FD-020** (`2ea5dbd`): `src/shared/matcher.ts` (`normalise`, `matchIncidents`) + `test/shared/matcher.test.ts` (6 tests including all 4 must-pass queries).
+- **FD-021** (`5ad831c`): `src/shared/readiness.ts` (`readiness`) + `test/shared/readiness.test.ts` (2 tests; alphabetical sort only).
+- **FD-030** (`a98bbea`): `src/shared/format.ts` (action + live-mode text templates, fenced JSON wrapper) + `test/shared/format.test.ts` (5 tests).
+- **FD-016** (`a889dfe`): `src/demo/drills/DRILL-102.json`, `src/demo/drills/DRILL-103.json`, `src/demo/attempts.json` + expanded `test/demo/demo-data.test.ts` (validates all 3 drills and checks `2 of 5`, `0 of 3`, `2 of 2` readiness).
 
 ## 4. In progress
 Nothing half done.
 
 ## 5. Next steps, in order
-1. **FD-012** `src/shared/engine.ts`: `startState`, `applyChoice`, `servicesAfter` (section 7) with tests in
-   `test/shared/engine.test.ts`: state transitions, trap → services down, fix → all healthy, loops, both errors,
-   input never mutated.
-2. **FD-013** `src/shared/score.ts` (section 8) with the four DRILL-101 must-pass tests.
-3. **FD-014** `src/shared/validate.ts` (section 9): one pass + one fail test per rule (14 rules).
-4. **FD-020** `src/shared/matcher.ts` (section 10) with the must-pass tests on `src/demo/incidents.json`.
-5. **FD-030** `src/shared/format.ts` (section 13 templates), then **FD-021** readiness, then **FD-016**
-   (`DRILL-102.json`, `DRILL-103.json` from the section 21 tables; they must pass `validateScenario`).
-6. As soon as app IDs exist: **FD-003** + Day-1 checks V1 and V4 (`forge lint` on the generated judge manifest).
+1. **Push local commits to `origin/main`:** grant `PeelP50OP` write/push permission on `Auenchanters/FireDrill` (or push from a teammate account with write access).
+2. **FD-050** `static/main-ui`: React 18 + Vite + TypeScript + Atlaskit shell, `App.tsx` routing (`firedrill-war-room` vs `firedrill-issue-panel`), `lib/api.ts`, and `static/icons/firedrill.svg` (**FD-055** asset needed by manifest).
+3. **FD-015** `src/services/db.ts` (Forge SQL schema + helpers) & **FD-017** `src/services/demo.ts` (`loadDemo` / `clearDemo` using `DRILL-101..103`, `incidents.json`, `responders.json`, `attempts.json` with relative `daysAgo` dates). Confirm `@forge/sql` API with Forge MCP first (V2).
+4. **FD-022..FD-025** `src/services/{jira,graph,confluence}.ts` (V7 Graph proof first).
+5. **FD-031..FD-036** `src/actions/*`, `skills/incident-to-drill/SKILL.md` placeholders (**FD-034**), `src/triggers/liveMode.ts`.
+6. **FD-003** + Day-1 checks V1/V4 once `editions.json` has both registered app IDs.
 
 ## 6. Decisions and facts learned
-- **Relay on `main`** replaces the branch-per-role plan (BLUEPRINT section 5 updated).
-- `HANDOFF.md` lives at the repo root and **is committed**; it overrides anyone's personal `.claude/handoff.md` rule.
-- `manifest.yml` and `src/services/edition.generated.ts` are **gitignored** (generated; committing them would
-  flip editions between teammates). Run `npm run build:judge` after cloning.
-- `scripts/build-manifest.mjs` gained one line, `mkdirSync('src/services', …)`: the blueprint version crashed
-  on a fresh clone because that folder doesn't exist yet.
-- Vitest config is `vitest.config.mts` (not `.ts`) to avoid Vite's "ESM in CommonJS" warning without setting
-  `"type": "module"` in package.json (unverified how that would affect Forge bundling, so not done).
-- Usage guard threshold: 95% of the 5-hour **or** weekly limit. Claude Code only exposes these numbers to the
-  status line (`rate_limits.*.used_percentage`, claude.ai Pro/Max/Ultra only), never to hooks: hence the file.
-- Installed versions: TypeScript 7.0.2, vitest 5.1.2.
+- `tsconfig.json` targets `ES2022` without `"DOM"`, so `structuredClone` is not in the TS lib (use `JSON.parse(JSON.stringify(...))` or object spreads in pure tests).
+- `src/demo/attempts.json` stores `daysAgo` offsets so `FD-017` (`loadDemo`) can materialize `completedAt` timestamps relative to `new Date()`, keeping all seeded attempts inside the 90-day readiness window.
+- `validateScenario` checks `node.nodeId === key` in `nodes` in addition to the 14 blueprint rules.
 
 ## 7. Waiting on a human
-- **P1 (Utkarsh):** install the Forge CLI (`npm install -g @forge/cli@latest`; not on this machine yet), create
-  an API token, `forge login`, `forge register` **twice** → put both app IDs into `editions.json`.
-- **P1:** team developer site at go.atlassian.com/cloud-dev with Jira + Confluence, all six as admins; turn on
-  Rovo (V13); demo Jira content (section 21: project SHOP, Confluence space OPS).
-- **P1:** FD-00A read the Official Rules; draw lots for the 4 swag names.
-- **P4:** FD-038 watch the session recordings (fill section 2.7).
-- **Everyone:** BLUEPRINT section 22 setup (Node 22/24, Forge CLI, own dev site, Forge MCP for your agent).
+- **Repo admin / P1:** grant write access on `Auenchanters/FireDrill` to `PeelP50OP` so local commits can be pushed to `main`.
+- **P1 (Utkarsh):** Forge CLI install, `forge login`, `forge register` ×2 → `editions.json` app IDs, team dev site + Rovo (V13) + demo Jira/Confluence content, **FD-00A** Official Rules.
+- **P4:** **FD-038** watch the session recordings (fill section 2.7).
 
 ## 8. Environment notes
-- The GitHub repo is **public**: never commit tokens, `.env` or site passwords.
-- Usage guard works in the **terminal** Claude Code (needs a recent version: the hook uses `args` exec form).
-  Desktop app: Claude uses its `get_usage` tool. Other agents: say "handoff" yourself near 95%.
-- `npm run ui:build` and the `deploy:*` scripts fail until `static/main-ui` exists (FD-050).
-- Windows: `.gitattributes` forces LF line endings; leave it.
+- `npm test`, `npm run typecheck`, `npm run build:judge`, `npm run build:marketplace` all run cleanly locally.
+- `git push` currently fails with `403` (`Permission to Auenchanters/FireDrill.git denied to PeelP50OP`).
+- `npm run ui:build` and `deploy:*` still fail until `static/main-ui` exists (**FD-050**).
 
 ## 9. Usage at handoff
-5-hour 46% · weekly 40% (Pro plan).
+N/A (Antigravity session).

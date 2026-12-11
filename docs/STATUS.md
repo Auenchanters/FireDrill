@@ -26,19 +26,19 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-010 | `src/shared/types.ts` exactly as section 6 | 10 Dec | done (initial setup) | Copied verbatim. FROZEN |
 | FD-011 | `DRILL-101.json` + test that loads it | 11 Dec | done (initial setup) | `test/demo/demo-data.test.ts` |
-| FD-012 | `startState`, `applyChoice` + tests | 13 Dec | doing (Pratun) | Section 7. **Next up** |
-| FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | todo | Section 8 |
-| FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | todo | Section 9; DRILL-101/102/103 must pass |
+| FD-012 | `startState`, `applyChoice` + tests | 13 Dec | done (56afc6f) | Section 7 |
+| FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | done (9ef747a) | Section 8 |
+| FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | done (75804b7) | Section 9; DRILL-101/102/103 must pass |
 | FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | todo | Section 12; V2 first |
-| FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | todo | `incidents.json` + `responders.json` already copied from section 21 |
+| FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | done (a889dfe) | `incidents.json` + `responders.json` + `attempts.json` + DRILL-102/103 validated |
 | FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | todo | |
 
 ## P3 Incident memory & Graph
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | todo | Section 10 |
-| FD-021 | `readiness()` + tests | 14 Dec | todo | Section 11. Never sort by score |
+| FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | done (2ea5dbd) | Section 10 |
+| FD-021 | `readiness()` + tests | 14 Dec | done (5ad831c) | Section 11. Never sort by score |
 | FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | todo | Section 12 |
 | FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | todo | V7 first. Return `[]` on any error |
 | FD-024 | `confluence.ts` (judge edition) | 16 Dec | todo | |
@@ -48,7 +48,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-030 | `format.ts` text templates + tests | 13 Dec | todo | Section 13 |
+| FD-030 | `format.ts` text templates + tests | 13 Dec | done (a98bbea) | Section 13 |
 | FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | todo | V5 first |
 | FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | todo | |
 | FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | todo | V6 first |
