@@ -18,7 +18,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-007 | Judge install link + clean-site test | 19 Dec | todo | |
 | FD-008 | Devpost form complete | 22 Dec | todo | With P6 |
 | FD-009 | Early eligible Devpost submission | 20 Dec | todo | Swag is first come, first served |
-| FD-00A | Read Official Rules; record findings in section 2.1 | 11 Dec | todo | V14 |
+| FD-00A | Read Official Rules; record findings in section 2.1 | 11 Dec | doing (Apoorv) | V14 |
 
 ## P2 Drill engine & content
 
