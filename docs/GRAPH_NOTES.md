@@ -70,6 +70,6 @@ Checked through Forge MCP on 12 Dec 2026 against Atlassian's [direct object quer
 
 On 12 Dec 2026, Claude Code 2.1.346 authenticated to the Judge MCP endpoint and listed
 exactly four tools. The [redacted terminal report](evidence/fd-004-mcp.png) shows the tool list
-and [eight live calls](../README.md#rehearse-firedrill-in-claude-code-fd-035). Both responder
+and [eight live calls](MCP.md#rehearse-firedrill-in-claude-code-fd-035). Both responder
 tools returned the five demo responders. This verifies V9. V7 still requires resolver logs
 showing a real Graph result from a synthetic Jira issue on the development build.

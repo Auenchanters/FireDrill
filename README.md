@@ -1,11 +1,142 @@
+<div align="center">
+
+<img src="docs/listing/logo-144.png" alt="FireDrill logo" width="96" height="96">
+
 # FireDrill
 
-**A flight simulator for on-call engineers, inside Jira.** FireDrill turns a team's past incidents and runbooks
-into playable outage drills, and brings the verified fix back the moment a similar outage happens again:
-in Jira, in Rovo chat, and inside the developer's coding agent (MCP).
+### Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again.
 
-Atlassian Forge app for **Codegeist 2026**, category *Apps for Software Teams*. The full design is
-[docs/BLUEPRINT.md](docs/BLUEPRINT.md).
+[![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Software_Teams-0052CC?logo=atlassian&logoColor=white)](https://codegeist2026.devpost.com/)
+[![Atlassian Forge](https://img.shields.io/badge/Atlassian_Forge-Runs_on_Atlassian-0052CC?logo=atlassian&logoColor=white)](https://developer.atlassian.com/platform/forge/)
+[![Rovo agent + skill](https://img.shields.io/badge/Rovo-agent_%2B_skill-6554C0)](#four-ways-in-one-brain)
+[![MCP server](https://img.shields.io/badge/MCP-4_read--only_tools-111827)](docs/MCP.md)
+[![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
+<br>
+[![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
+[![tests](https://img.shields.io/badge/tests-154_passing-3FB950)](test/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
+[![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+**FireDrill is a flight simulator for on-call engineers, built into Jira.** It turns a team's own past incidents and runbooks into playable outage drills, then brings the verified fix back the moment a similar outage happens again: in Jira, in Rovo chat, and inside the developer's coding agent over MCP.
+
+<img src="docs/listing/banner-1120x548.png" alt="FireDrill: incident drills for Jira" width="820">
+
+</div>
+
+---
+
+## Table of contents
+
+- [The problem](#the-problem)
+- [What FireDrill does](#what-firedrill-does)
+- [Verified results](#verified-results)
+- [Screenshots](#screenshots)
+- [Four ways in, one brain](#four-ways-in-one-brain)
+- [Why it is different](#why-it-is-different)
+- [Judge walkthrough](#judge-walkthrough)
+- [Quickstart for developers](#quickstart-for-developers)
+- [Testing and quality](#testing-and-quality)
+- [Security and privacy](#security-and-privacy)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Team and license](#team-and-license)
+
+---
+
+## The problem
+
+Teams write postmortems and runbooks that nobody reads until production is down. At 2 AM an on-call engineer guesses (restart the database, flush the cache), and a five-minute glitch becomes a two-hour outage. Last October's fix sits on a page nobody remembers.
+
+The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of operators said their most recent major outage cost more than $100,000, and **failure to follow established procedures is the leading driver of human-error outages** ([sources](docs/IMPACT.md)). Google SRE has a name for the cure: *Disaster Role Playing*, or "Wheel of Misfortune". FireDrill makes that practice playable inside the tool where incidents already live.
+
+## What FireDrill does
+
+| | Feature | What happens | Where |
+|---|---|---|---|
+| 🔥 | **Playable drills** | A branching outage: an alert, three steps, three or four choices per step. Diagnostic moves cost time and reveal clues; traps spread the outage across a live **Blast Map**; the root fix stops the clock. Score and debrief at the end. | War Room (Jira project page) |
+| 🧠 | **Outage matcher (MCP)** | A coding agent sends an error string. FireDrill returns the matching past incident, the trap to avoid and the verified fix, *before* the agent restarts anything. | `rovo:mcp` → Claude Code, Cursor |
+| 🤖 | **Drill coach (Rovo)** | "Turn INC-251 into a FireDrill." Rovo reads the incident and postmortem and writes a drill; FireDrill's validator checks it; it is saved as a draft and a human publishes it. | `rovo:agent` + `rovo:skill` |
+| 👥 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph), next to who has passed its drill: readiness per service. Never a ranking of individuals. | Readiness tab |
+| ⚡ | **Live Mode** | When a new incident issue is filed, FireDrill posts one comment with the matching past incident, the trap and the fix. | Jira trigger |
+
+**The knowledge loop:** past incidents → Rovo builds drill drafts → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
+
+## Verified results
+
+Every number here comes from a test or a recorded live check. None is a projection.
+
+| Check | Result | Evidence |
+|---|---|---|
+| **Drill scoring**, DRILL-101 trap path → expert path | **55 → 100** (restart the primary DB costs −25 and −20 for time) | [`test/shared/score.test.ts`](test/shared/score.test.ts) |
+| **MCP matcher, live** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
+| **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
+| **Rovo drill authoring, live** | A valid `DRILL-104` draft on the first try from a ~3.5 KB scenario | [BLUEPRINT V5](docs/BLUEPRINT.md#30-day-1-verification-list) |
+| **Unit and integration tests** | **154 passing** across 19 files, in CI on every push | [CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml) |
+| **Fresh-site install** | All 12 scopes install cleanly; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
+
+## Screenshots
+
+**The War Room.** One wrong move, *restart the primary database*, and the Blast Map turns orders-api and billing-worker red while the clock runs.
+
+![FireDrill War Room with Blast Map](docs/listing/highlight-1-war-room.png)
+
+| | |
+|:---:|:---:|
+| ![Debrief](docs/listing/extra-1-debrief.png) **Debrief.** The score, every deduction explained, and what to ask next time. | ![Readiness](docs/listing/highlight-3-readiness.png) **Readiness.** Who has resolved each service's incidents, and who has drilled it. |
+| ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Demo drills, Rovo drafts and published drills; turn any resolved incident into a drill. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
+
+## Four ways in, one brain
+
+Four entry points share **one set of six actions**, one drill engine and one matcher, so a fix learned in a drill shows up in Jira, in Rovo and in the coding agent.
+
+```mermaid
+flowchart TB
+    subgraph In["Ways in"]
+        UI["Jira screens<br/>War Room · Library · Readiness · Issue panel"]
+        ROVO["Rovo agent + skill<br/>FireDrill Incident Coach"]
+        MCP["MCP server<br/>4 read-only tools"]
+        TRIG["Live Mode trigger<br/>avi:jira:created:issue"]
+    end
+    ACT["6 shared actions<br/>match · runbook · responders · readiness · incident details · save draft"]
+    subgraph Core["src/shared: pure TypeScript, fully unit-tested"]
+        ENG["Drill engine + scoring"]
+        VAL["Scenario validator"]
+        MAT["Incident matcher"]
+        RDY["Readiness"]
+    end
+    subgraph Data["Atlassian platform"]
+        SQL[("Forge SQL")]
+        JIRA["Jira"]
+        CONF["Confluence"]
+        TWG["Teamwork Graph<br/>(as the user)"]
+    end
+    UI -- resolvers --> ACT
+    ROVO --> ACT
+    MCP --> ACT
+    TRIG --> MAT
+    ACT --> ENG & VAL & MAT & RDY
+    ACT --> SQL & JIRA & CONF & TWG
+```
+
+**Design principles**
+
+- **AI proposes, code decides, a human publishes.** Rovo writes drill drafts; `validateScenario` enforces 14 rules (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
+- **Agents read, never write.** MCP exposes only the four read-only actions.
+- **Runs on Atlassian.** No external servers, no third-party fetches and no Forge LLM calls; Rovo supplies the AI, and data stays in Forge SQL.
+- **Permission-aware.** Incident text is returned only when the current user can see that Jira issue; Teamwork Graph is queried as the user and never from triggers.
+- **Two editions, one codebase.** `npm run build:judge` (Jira + Confluence + Graph) and `npm run build:marketplace` (free, Jira-only) generate the manifest from [`manifest.template.yml`](manifest.template.yml).
+
+## Why it is different
+
+Incident tools *manage* incidents, and game-day tools run *outside* the tracker. FireDrill turns **your own Jira incident history** into practice, and pushes the lessons into the places engineers act: the issue being filed, the Rovo chat and the coding agent about to touch the service.
+
+| Codegeist bonus | FireDrill module | Proof |
+|---|---|---|
+| Best Agents: Rovo | `rovo:agent` **FireDrill Incident Coach** + reusable `rovo:skill` **incident-to-drill** + 6 actions other agents can call | [Skill](skills/incident-to-drill/SKILL.md) · [manifest](manifest.template.yml) |
+| Best app with Atlassian MCP | `rovo:mcp` with 4 read-only tools, verified live from Claude Code | [MCP guide](docs/MCP.md) |
+| Best Teamwork Graph integration | Consumes the Graph (as the user) for responders per service | [Graph notes](docs/GRAPH_NOTES.md) |
+| Best Marketplace app | Free, Jira-only Marketplace edition | [Listing copy](docs/LISTING.md) · [Privacy](https://auenchanters.github.io/FireDrill/privacy.html) |
 
 ## Judge walkthrough
 
@@ -59,139 +190,83 @@ Services: search-api depends on search-index and product-db.
 Check for one FireDrill comment on the second Bug. It should name the first Bug's key and the
 new drill ID, warn about restarting search-api and suggest switching back to `products_v41`.
 
-## Start here (every teammate)
 
-1. Install Node.js 22 LTS or 24 LTS, Git, and your coding agent (Claude Code, Antigravity, Cursor...).
-2. Clone and install:
-   ```
-   git clone https://github.com/Auenchanters/FireDrill.git
-   cd FireDrill
-   npm install
-   npm test
-   ```
-3. Open your agent in the repo folder and type `/pickup` (Claude Code) or
-   "follow the Pickup protocol in AGENTS.md" (any other agent).
-4. Forge setup when your ticket needs it: BLUEPRINT section 22 (Forge CLI, API token, your own free
-   developer site at go.atlassian.com/cloud-dev, Forge MCP for your agent).
+**Connect a coding agent:** see the [MCP guide](docs/MCP.md) to add FireDrill to Claude Code and check the four tools.
 
-## How we build: the relay
+## Quickstart for developers
 
-One teammate builds until their AI usage runs low, then hands off; the next teammate pulls and carries on.
+Requires Node.js 22 or 24 LTS.
 
-| File | What it is |
-|---|---|
-| [HANDOFF.md](HANDOFF.md) | The baton: where things stand and the exact next steps. Read it first. |
-| [docs/STATUS.md](docs/STATUS.md) | Ticket board (FD-###): who is doing what, what is done. |
-| [AGENTS.md](AGENTS.md) | Rules for every coding agent, plus the Pickup and Handoff protocols. |
-| [CLAUDE.md](CLAUDE.md) | Claude Code entry point: loads AGENTS.md and HANDOFF.md, explains the usage guard. |
+```bash
+git clone https://github.com/Auenchanters/FireDrill.git
+cd FireDrill
+npm ci && npm ci --prefix static/main-ui
 
-- **Starting:** `git pull`, then `/pickup`.
-- **Stopping:** `/handoff` (or "follow the Handoff protocol in AGENTS.md"). It rewrites HANDOFF.md, updates the
-  board, runs the tests, commits and pushes to `main`.
-- **Automatic handoff in Claude Code (terminal):** the project status line shows your 5-hour and weekly usage.
-  When either reaches **95%**, a hook tells Claude to stop new work and run the handoff. In the Claude desktop
-  app Claude checks usage with its own tool instead. Other agents can't see usage: say "handoff" yourself
-  when you're close to your limit.
+npm test                              # 154 tests, no network (Forge APIs mocked)
+npm run typecheck                     # strict TypeScript, no output files
+npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
+```
 
-## Scripts
+Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](https://go.atlassian.com/cloud-dev)) with the [Forge CLI](https://developer.atlassian.com/platform/forge/getting-started/):
 
 | Command | Does |
 |---|---|
-| `npm test` | Unit tests (vitest) |
-| `npm run typecheck` | TypeScript check, no output files |
-| `npm run build:judge` | Generates `manifest.yml` + edition flag for the judge edition (day-to-day) |
-| `npm run build:marketplace` | Same for the free Jira-only Marketplace edition |
-| `npm run deploy:judge` | Build Judge → test → typecheck → UI build → Forge lint → deploy to the configured default environment |
-| `npm run deploy:marketplace` | Run the same checks for Marketplace and deploy that app to production |
+| `npm run build:judge` | Generates `manifest.yml` and the edition flag for the full edition (Jira, Confluence, Teamwork Graph) |
+| `npm run build:marketplace` | The same for the free, Jira-only Marketplace edition |
+| `npm run deploy:judge` | Build → test → typecheck → UI build → `forge lint` → `forge deploy`; any failure stops the chain |
+| `npm run deploy:marketplace` | The same checks, then deploy the Marketplace app to production |
 
-`manifest.yml` is generated and gitignored: edit `manifest.template.yml`, then run a `build:*` script.
-Both deploy commands regenerate the app ID and runtime flag before running checks. A failed step
-stops the chain. Check the Judge environment with `forge settings list` before deploying.
-To test switching editions offline, run `npm test -- test/tooling/deploy-editions.test.mjs`.
+`manifest.yml` is generated and gitignored: edit [`manifest.template.yml`](manifest.template.yml). On Windows, run `forge` from PowerShell or cmd, not Git Bash.
 
-## Rehearse FireDrill in Claude Code (FD-035)
+## Testing and quality
 
-**Verified 12 Dec 2026.** On the Judge test installation, Claude Code 2.1.346 listed only the
-four read-only tools below. All eight calls passed. Five independent searches for
-`RedisTimeoutError checkout-api` returned `INC-204` first at 86%, with `DRILL-101`.
-The runbook returned `RB-checkout step 4`. Both responder tools agreed on 2 of 5 drilled.
-The [redacted terminal report](docs/evidence/fd-004-mcp.png) shows the live results.
-A local test driver supplied the tool inputs to the authenticated client. This checked the
-MCP calls without asking a language model to choose a tool.
+- **154 tests across 19 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push and pull request.
+- `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
+- The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
+- Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
+- Tooling is tested too: edition switching and deploy order ([`test/tooling`](test/tooling)) and the judge walkthrough end to end ([`test/triggers/judge-walkthrough.test.mjs`](test/triggers/judge-walkthrough.test.mjs)).
+- Every screen designs its loading, empty, error and success states. Marketplace copy is length-checked by [`scripts/check-listing.mjs`](scripts/check-listing.mjs).
 
-Run `npm test -- test/actions/mcp.test.ts` for a separate offline check of the four handlers
-with local data.
+## Security and privacy
 
-### Connect the Judge installation
+- **Runs on Atlassian:** Forge hosting and Forge SQL only, no egress to non-Atlassian hosts, no Forge LLM calls.
+- **Least privilege:** 12 scopes, listed and explained in [`manifest.template.yml`](manifest.template.yml); the Marketplace edition drops every Confluence scope.
+- **User-scoped reads:** incident details and Teamwork Graph queries run as the signed-in user. The only write to Jira is a single Live Mode comment.
+- **Human in the loop:** AI output is validated and saved as a draft; nothing AI-written plays until a person publishes it.
+- [Privacy policy](https://auenchanters.github.io/FireDrill/privacy.html) · [Security policy](SECURITY.md)
 
-1. Use a free developer site with **only synthetic data**. In FireDrill, load the demo drills.
-   Open **Settings → MCP server for coding agents** and copy the URL. Confirm its UUID matches
-   the Judge app in [editions.json](editions.json). Local preview has a placeholder URL.
-2. In [Atlassian Administration](https://admin.atlassian.com/), a site admin expands **Apps → Sites**
-   in the sidebar and selects the test site. Under **Connected apps**, find **FireDrill** and
-   select **View app details → Tools**. Enable external access for the four tools below on that
-   installation. FireDrill displays its server URL even when external access is off.
-   [Atlassian setup guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/)
-3. From the project directory, replace the quoted placeholder with the copied URL and run
-   `claude mcp add --transport http firedrill "<copied URL>"`. Start Claude Code in the same
-   directory. Use `/mcp` to authenticate, choose the developer site and review the consent screen.
-   [Claude Code MCP guide](https://code.claude.com/docs/en/mcp)
-
-   On a remote terminal, run `claude mcp login firedrill --no-browser` if your CLI supports it.
-   Open the printed Atlassian sign-in link in the browser profile where you can open FireDrill
-   in Jira. If the site selector is empty, check that this account can open the War Room in the
-   test project and verify step 2 on that same site. No change to **App URLs** is needed.
-   If the browser cannot reach localhost after consent, copy the full address, including the
-   query string after `/callback?`, into the waiting login prompt only. Keep it out of chat,
-   screenshots and logs.
-   If login times out, start a new login and use the new link. Run `claude mcp get firedrill`
-   to check the connection.
-4. Inspect FireDrill's tools in `/mcp`. Expect exactly the four below. If either
-   `get-incident-details` or `save-drill-scenario` appears, stop and check the installation.
-
-**Using another email?** Ask the site admin to [invite that account](https://support.atlassian.com/user-management/docs/invite-a-user/)
-to Jira on the test site and grant it project access. Confirm the War Room opens in that account
-before starting OAuth.
-
-**Checking deployment access without the CLI?** Open [My apps](https://developer.atlassian.com/console/myapps/),
-select FireDrill and check **App ID** against the Judge entry in [editions.json](editions.json).
-Check **Your role** on Overview and the environment under [Monitor → Installations](https://developer.atlassian.com/platform/forge/view-app-installations/).
-For development deployment, the app admin can [add a Forge contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/)
-with the Developer role. This step is separate from MCP sign-in.
-
-### Verify the calls
-
-Ask Claude to call each named FireDrill tool with the input shown. Inspect the tool calls and
-their returned text and JSON. A response from the model alone does not establish that a tool ran.
-
-| Tool | Input | Expected with the original demo data |
-|---|---|---|
-| `match-past-incident` | `symptom` = `RedisTimeoutError checkout-api` | Checkout retry storm first, warning about restarting the primary DB, then the `RETRY_JITTER=true` fix and a drill ID |
-| `get-verified-runbook` | `serviceName` = `checkout-api` | Retry jitter, the known trap and the checkout runbook reference |
-| `find-service-responders` | `serviceName` = `checkout-api` | Five demo responders in alphabetical order, two marked drilled |
-| `get-service-readiness` | `serviceName` = `checkout-api` | Two of five drilled in the last 90 days, with the same responders and the published drill |
-
-Run the matcher **five times** with the exact symptom above. Confirm a fresh tool call each time.
-Compare the top incident and drill IDs with [the seed data](src/demo/incidents.json). Additional
-incidents can change the score. If the tools are missing, check the selected site, app UUID,
-admin setting and sign-in before retrying.
-
-Record the site, edition, date, four tool results, and number of successful matches in the
-[handoff](HANDOFF.md). Capture a redacted screenshot for FD-004 and FD-055. Update
-[V9](docs/BLUEPRINT.md#30-day-1-verification-list) after live verification. Keep tokens,
-account IDs and real incident text out of the evidence.
-
-## Layout
+## Project structure
 
 ```
-docs/BLUEPRINT.md        single source of truth for what we build
-src/shared/              pure TypeScript: types (frozen), engine, score, validator, matcher, readiness
-src/services/            Forge-facing data access (SQL, Jira, Confluence, Teamwork Graph)
-src/actions/             Rovo + MCP actions          src/resolvers/   screen backends
-src/triggers/            live-mode Jira trigger      src/demo/        demo drills, incidents, responders
-static/main-ui/          React + Vite + Atlaskit UI  skills/          Rovo skill (SKILL.md)
-scripts/                 build-manifest.mjs          test/            vitest
-.claude/                 team Claude Code tooling: status line, usage guard hook, /pickup and /handoff skills
+src/
+  shared/        pure TypeScript core: types (frozen contract), engine, score, validate, matcher, readiness, format
+  actions/       the 6 actions shared by Rovo, MCP and the screens
+  resolvers/     backends for the Jira screens
+  services/      Forge-facing data access: Forge SQL, Jira, Confluence, Teamwork Graph, demo data
+  triggers/      Live Mode (avi:jira:created:issue)
+  demo/          demo drills, incidents and responders (the only place demo IDs live)
+static/main-ui/  React + Vite UI: War Room, Blast Map, Debrief, Library, Readiness, Settings, issue panel
+skills/          Rovo skill: incident-to-drill
+scripts/         manifest and edition builder, listing checks
+test/            vitest suites mirroring src/, plus tooling and walkthrough tests
+docs/            blueprint, MCP guide, Graph notes, impact research, listing assets, privacy page
+manifest.template.yml · editions.json   one template, two editions
 ```
 
-Folders appear as their tickets land (BLUEPRINT section 5 has the full tree).
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [docs/BLUEPRINT.md](docs/BLUEPRINT.md) | The full design: contracts, engine, scoring and validator specs, data model, schedule, verification log |
+| [docs/MCP.md](docs/MCP.md) | Connecting a coding agent, plus the live verification record |
+| [docs/GRAPH_NOTES.md](docs/GRAPH_NOTES.md) | Teamwork Graph query, scopes and proof procedure |
+| [docs/IMPACT.md](docs/IMPACT.md) | Sourced research behind every number in the pitch |
+| [docs/LISTING.md](docs/LISTING.md) | Marketplace listing copy and image specs |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How the team builds: setup, relay handoffs, conventions |
+| [AGENTS.md](AGENTS.md) | Rules for every coding agent working in this repo |
+
+## Team and license
+
+Built for [Codegeist 2026](https://codegeist2026.devpost.com/) (*Apps for Software Teams*) by team **Auenchanters**, a six-person team that builds in relay with AI coding agents. The live baton is [HANDOFF.md](HANDOFF.md) and the ticket board is [docs/STATUS.md](docs/STATUS.md).
+
+[MIT](LICENSE) © 2026 Auenchanters

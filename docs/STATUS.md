@@ -53,7 +53,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
 | FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | blocked (Judge verification) | Satwik · `e018049` preserves existing links on draft save. `31b2f0c` uses reviewed guidance for visible sources. Local draft and replacement checks passed. Live checks also pending for `c0b462b`, `e8d51d9`, `9600685`. |
 | FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | doing (Pratun) | `INC-251` passed on 1st try live; still verify `INC-204` + 1 real Jira incident (no-demo bring-your-own test) |
-| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | done (63a0414) | Satwik · 12 Dec, Judge. [V9 verified](evidence/fd-004-mcp.png) with four tools and eight successful live calls. INC-204 at 86% on 5/5 matches. RB-checkout step 4 and 2/5 drilled. [Rehearsal](../README.md#rehearse-firedrill-in-claude-code-fd-035). |
+| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | done (63a0414) | Satwik · 12 Dec, Judge. [V9 verified](evidence/fd-004-mcp.png) with four tools and eight successful live calls. INC-204 at 86% on 5/5 matches. RB-checkout step 4 and 2/5 drilled. [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
 | FD-036 | Live-mode trigger | 17 Dec | done (f3cbb6d) | Verified live on `PLAT-33510` (Story + `incident` label → 1 automatic `INC-204` 89% comment, V10) |
 | FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
 | FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | todo | V15 |

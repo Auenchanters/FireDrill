@@ -2,7 +2,28 @@
   "name": "firedrill",
   "version": "0.1.0",
   "private": true,
-  "description": "FireDrill: playable outage drills inside Jira (Atlassian Forge app, Codegeist 2026)",
+  "description": "Playable outage drills inside Jira: turn past incidents into practice and surface the verified fix in Jira, Rovo and coding agents (MCP). Atlassian Forge app for Codegeist 2026.",
+  "license": "MIT",
+  "homepage": "https://github.com/Auenchanters/FireDrill#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Auenchanters/FireDrill.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Auenchanters/FireDrill/issues"
+  },
+  "keywords": [
+    "atlassian",
+    "forge",
+    "jira",
+    "rovo",
+    "mcp",
+    "teamwork-graph",
+    "incident-response",
+    "on-call",
+    "sre",
+    "codegeist"
+  ],
   "engines": {
     "node": ">=22"
   },
