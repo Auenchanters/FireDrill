@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler as details } from '../../src/actions/getIncidentDetails';
 import { handler as match } from '../../src/actions/matchPastIncident';
+import checkout from '../../src/demo/drills/DRILL-101.json';
 import demo from '../../src/demo/incidents.json';
 import { findConfluencePage } from '../../src/services/confluence';
 import { getAllSettings, getIncident, listDrills, listIncidents } from '../../src/services/db';
@@ -8,7 +9,7 @@ import { isJudgeEdition } from '../../src/services/editionFlags';
 import { findLinkedPagesViaGraph } from '../../src/services/graph';
 import { listMergedIncidents } from '../../src/services/incidents';
 import { textToAdf } from '../../src/services/jira';
-import type { IncidentMemory } from '../../src/shared/types';
+import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
 
 const { userJira, appJira } = vi.hoisted(() => ({ userJira: vi.fn(), appJira: vi.fn() }));
 vi.mock('@forge/api', () => ({
@@ -56,7 +57,7 @@ function allowed(path: string) {
 function unpack(output: string) {
   const json = output.split('```json\n')[1]?.split('\n```')[0];
   if (!json) throw new Error(`Expected incident details, got ${output}`);
-  return JSON.parse(json) as { incident: IncidentMemory; postmortem: string };
+  return JSON.parse(json) as { incident: IncidentMemory; postmortem: string; services: string[] };
 }
 
 describe('get-incident-details visibility (FD-033)', () => {
@@ -120,6 +121,21 @@ describe('get-incident-details visibility (FD-033)', () => {
       verifiedFix: 'Current fix', drillId: saved.drillId, isDemo: false,
     });
     expect(result.postmortem).toBe('Verified fix: Current fix');
+  });
+
+  it('does not reveal services from unrelated drafts when describing a visible issue', async () => {
+    userJira.mockImplementation(allowed);
+    const published = checkout as DrillScenario;
+    const draft: DrillScenario = {
+      ...published, sourceIncidentId: 'HIDDEN-1', status: 'draft',
+      services: [{ name: 'unreviewed-service', dependsOn: [] }],
+    };
+    vi.mocked(listDrills).mockImplementation(async (filter) =>
+      [draft, published].filter((drill) => !filter?.status || drill.status === filter.status));
+    const result = unpack(await details({ issueKey: saved.id }));
+    expect(result.services).toContain(saved.service);
+    expect(result.services).toContain(published.serviceName);
+    expect(result.services).not.toContain('unreviewed-service');
   });
 
   it('does not attach a different issue’s stored data when Jira resolves another key', async () => {

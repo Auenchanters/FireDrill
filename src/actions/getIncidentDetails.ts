@@ -72,7 +72,8 @@ export async function handler(
       }
     }
 
-    const drills = await listDrills();
+    // A draft from an unrelated issue can contain service names from its report.
+    const drills = await listDrills({ status: 'published' });
     const knownServices = Array.from(
       new Set([
         incident.service,
