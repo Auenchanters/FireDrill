@@ -12,7 +12,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-001 | Repo scaffold; vitest runs a sample test | 10 Dec | done (initial setup) | `npm test` green: demo data + usage-guard tests |
 | FD-002 | `editions.json`, `build-manifest.mjs`, package scripts | 10 Dec | done (initial setup) | Both editions build; marketplace has no judge-only/Confluence lines. YAML still needs `forge lint` (V1). Script now creates `src/services/` on a fresh clone |
 | FD-003 | "Hello FireDrill" project page + issue panel on team site | 11 Dec | done (live dev site) | Registered both App IDs in `editions.json`; deployed v2.1.0 (`f3be7939-...`) & verified War Room + Issue Panel live on `one-atlas-snol.atlassian.net` (Runs on Atlassian eligible) |
-| FD-004 | Day-1 proof: Graph query as user; Claude Code lists MCP tools | 11 Dec | todo | With P3/P4. Output: `docs/GRAPH_NOTES.md` |
+| FD-004 | Day-1 proof: Graph query as user; Claude Code lists MCP tools | 11 Dec | doing (Satwik) | With P3/P4. Output: `docs/GRAPH_NOTES.md` |
 | FD-005 | Nightly integration: deploy:judge + smoke test (section 25) | daily | todo | |
 | FD-006 | Marketplace edition: production deploy + listing + submission | 18 Dec | todo | With P6. Save the review ticket link |
 | FD-007 | Judge install link + clean-site test | 19 Dec | doing (Pratun) | Production `v2.0.0` deployed + Sharing with anyone enabled (`f3be7939-...`); install link generated (ready for Apoorv on `chowdharyapoorv26txg.atlassian.net` & clean-site QA) |
