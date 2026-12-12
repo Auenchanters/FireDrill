@@ -90,34 +90,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
 
 Four entry points share **one set of six actions**, one drill engine and one matcher, so a fix learned in a drill shows up in Jira, in Rovo and in the coding agent.
 
-```mermaid
-flowchart TB
-    subgraph In["Ways in"]
-        UI["Jira screens<br/>War Room · Library · Readiness · Issue panel"]
-        ROVO["Rovo agent + skill<br/>FireDrill Incident Coach"]
-        MCP["MCP server<br/>4 read-only tools"]
-        TRIG["Live Mode trigger<br/>avi:jira:created:issue"]
-    end
-    ACT["6 shared actions<br/>match · runbook · responders · readiness · incident details · save draft"]
-    subgraph Core["src/shared: pure TypeScript, fully unit-tested"]
-        ENG["Drill engine + scoring"]
-        VAL["Scenario validator"]
-        MAT["Incident matcher"]
-        RDY["Readiness"]
-    end
-    subgraph Data["Atlassian platform"]
-        SQL[("Forge SQL")]
-        JIRA["Jira"]
-        CONF["Confluence"]
-        TWG["Teamwork Graph<br/>(as the user)"]
-    end
-    UI -- resolvers --> ACT
-    ROVO --> ACT
-    MCP --> ACT
-    TRIG --> MAT
-    ACT --> ENG & VAL & MAT & RDY
-    ACT --> SQL & JIRA & CONF & TWG
-```
+![FireDrill architecture: four ways in, six shared actions, a pure TypeScript core, Atlassian platform](docs/img/architecture.svg)
 
 **Design principles**
 
@@ -249,7 +222,7 @@ static/main-ui/  React + Vite UI: War Room, Blast Map, Debrief, Library, Readine
 skills/          Rovo skill: incident-to-drill
 scripts/         manifest and edition builder, listing checks
 test/            vitest suites mirroring src/, plus tooling and walkthrough tests
-docs/            blueprint, MCP guide, Graph notes, impact research, listing assets, privacy page
+docs/            blueprint, MCP guide, Graph notes, impact research, diagrams, listing assets, privacy page
 manifest.template.yml · editions.json   one template, two editions
 ```
 

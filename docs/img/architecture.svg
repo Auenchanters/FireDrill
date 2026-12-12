@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580" role="img" aria-labelledby="t d">
+  <title id="t">FireDrill architecture</title>
+  <desc id="d">Jira screens, the Rovo agent and the MCP server call six shared actions. The actions and the Live Mode trigger use a pure TypeScript core (drill engine, validator, matcher, readiness), which reads Forge SQL, Jira, Confluence and the Teamwork Graph.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#94a3b8"/>
+    </marker>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c2d12"/>
+      <stop offset="1" stop-color="#9a3412"/>
+    </linearGradient>
+    <style>
+      text { font-family: "Segoe UI", -apple-system, Helvetica, Arial, sans-serif; fill: #f1f5f9; }
+      .h { font-size: 15px; font-weight: 700; }
+      .s { font-size: 12px; fill: #94a3b8; }
+      .k { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; fill: #fb923c; }
+      .m { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12px; fill: #cbd5e1; }
+      .box { fill: #161b22; stroke: #30363d; stroke-width: 1.5; }
+      .in { fill: #1c2128; stroke: #f97316; stroke-width: 1.5; }
+      .grp { fill: #0f141b; stroke: #30363d; stroke-width: 1.2; stroke-dasharray: 5 4; }
+      .ln { stroke: #94a3b8; stroke-width: 1.6; fill: none; }
+    </style>
+  </defs>
+
+  <rect width="960" height="580" rx="16" fill="#0d1117"/>
+
+  <!-- Row 1: ways in -->
+  <text x="40" y="44" class="k">FOUR WAYS IN</text>
+  <rect x="40" y="58" width="200" height="78" rx="10" class="in"/>
+  <text x="140" y="90" text-anchor="middle" class="h">Jira screens</text>
+  <text x="140" y="110" text-anchor="middle" class="s">War Room · Library</text>
+  <text x="140" y="125" text-anchor="middle" class="s">Readiness · Issue panel</text>
+
+  <rect x="267" y="58" width="200" height="78" rx="10" class="in"/>
+  <text x="367" y="90" text-anchor="middle" class="h">Rovo agent + skill</text>
+  <text x="367" y="110" text-anchor="middle" class="s">FireDrill Incident Coach</text>
+  <text x="367" y="125" text-anchor="middle" class="m">incident-to-drill</text>
+
+  <rect x="493" y="58" width="200" height="78" rx="10" class="in"/>
+  <text x="593" y="90" text-anchor="middle" class="h">MCP server</text>
+  <text x="593" y="110" text-anchor="middle" class="s">4 read-only tools</text>
+  <text x="593" y="125" text-anchor="middle" class="s">Claude Code · Cursor</text>
+
+  <rect x="720" y="58" width="200" height="78" rx="10" class="in"/>
+  <text x="820" y="90" text-anchor="middle" class="h">Live Mode trigger</text>
+  <text x="820" y="110" text-anchor="middle" class="m">avi:jira:created:issue</text>
+  <text x="820" y="125" text-anchor="middle" class="s">one comment per incident</text>
+
+  <!-- arrows into actions -->
+  <path d="M140 136V180" class="ln" marker-end="url(#a)"/>
+  <path d="M367 136V180" class="ln" marker-end="url(#a)"/>
+  <path d="M593 136V180" class="ln" marker-end="url(#a)"/>
+  <text x="148" y="163" class="m">resolvers</text>
+
+  <!-- Row 2: actions -->
+  <rect x="40" y="184" width="653" height="60" rx="10" fill="url(#g)" stroke="#f97316" stroke-width="1.5"/>
+  <text x="366" y="210" text-anchor="middle" class="h">6 shared actions</text>
+  <text x="366" y="231" text-anchor="middle" class="m" fill="#fed7aa">match · runbook · responders · readiness · incident details · save draft</text>
+
+  <!-- arrows into core -->
+  <path d="M366 244V286" class="ln" marker-end="url(#a)"/>
+  <path d="M820 136V286" class="ln" marker-end="url(#a)"/>
+
+  <!-- Row 3: core -->
+  <rect x="30" y="290" width="900" height="118" rx="12" class="grp"/>
+  <text x="44" y="314" class="k">SRC/SHARED · PURE TYPESCRIPT · NO FORGE IMPORTS · UNIT-TESTED</text>
+  <rect x="40" y="328" width="200" height="64" rx="10" class="box"/>
+  <text x="140" y="356" text-anchor="middle" class="h">Drill engine</text>
+  <text x="140" y="376" text-anchor="middle" class="s">clock · blast map · score</text>
+  <rect x="267" y="328" width="200" height="64" rx="10" class="box"/>
+  <text x="367" y="356" text-anchor="middle" class="h">Scenario validator</text>
+  <text x="367" y="376" text-anchor="middle" class="s">14 rules on Rovo output</text>
+  <rect x="493" y="328" width="200" height="64" rx="10" class="box"/>
+  <text x="593" y="356" text-anchor="middle" class="h">Incident matcher</text>
+  <text x="593" y="376" text-anchor="middle" class="s">symptom → past incident</text>
+  <rect x="720" y="328" width="200" height="64" rx="10" class="box"/>
+  <text x="820" y="356" text-anchor="middle" class="h">Readiness</text>
+  <text x="820" y="376" text-anchor="middle" class="s">responders vs drilled</text>
+
+  <!-- arrow into platform -->
+  <path d="M480 408V448" class="ln" marker-end="url(#a)"/>
+  <text x="490" y="433" class="m">services/</text>
+
+  <!-- Row 4: platform -->
+  <rect x="30" y="452" width="900" height="110" rx="12" class="grp"/>
+  <text x="44" y="476" class="k">ATLASSIAN PLATFORM · RUNS ON ATLASSIAN · NO EXTERNAL EGRESS</text>
+  <rect x="40" y="490" width="200" height="58" rx="10" class="box"/>
+  <text x="140" y="515" text-anchor="middle" class="h">Forge SQL</text>
+  <text x="140" y="534" text-anchor="middle" class="s">drills · incidents · attempts</text>
+  <rect x="267" y="490" width="200" height="58" rx="10" class="box"/>
+  <text x="367" y="515" text-anchor="middle" class="h">Jira</text>
+  <text x="367" y="534" text-anchor="middle" class="s">incidents · comments</text>
+  <rect x="493" y="490" width="200" height="58" rx="10" class="box"/>
+  <text x="593" y="515" text-anchor="middle" class="h">Confluence</text>
+  <text x="593" y="534" text-anchor="middle" class="s">postmortems · runbooks</text>
+  <rect x="720" y="490" width="200" height="58" rx="10" class="box"/>
+  <text x="820" y="515" text-anchor="middle" class="h">Teamwork Graph</text>
+  <text x="820" y="534" text-anchor="middle" class="s">queried as the user</text>
+</svg>
