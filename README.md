@@ -127,13 +127,19 @@ with local data. V9 requires an authenticated Claude Code session and actual too
    On a remote terminal, run `claude mcp login firedrill --no-browser` if your CLI supports it.
    Open the printed Atlassian sign-in link in the browser profile where you can open FireDrill
    in Jira. If the test site is missing, check the account and the site settings in step 2.
-   After consent, the browser may fail to
-   reach localhost. In that case, copy the full browser address, including the query string after
-   `/callback?`, into the waiting login prompt only. Keep it out of chat, screenshots and logs.
+   If the browser cannot reach localhost after consent, copy the full address, including the
+   query string after `/callback?`, into the waiting login prompt only. Keep it out of chat,
+   screenshots and logs.
    If login times out, start a new login and use the new link. Run `claude mcp get firedrill`
    to check the connection.
 4. Inspect FireDrill's tools in `/mcp`. Expect exactly the four below. If either
    `get-incident-details` or `save-drill-scenario` appears, stop and check the installation.
+
+**Using another email?** Ask the site admin to [invite that account](https://support.atlassian.com/user-management/docs/invite-a-user/)
+to Jira on the test site and grant it project access. Confirm the War Room opens in that account
+before starting OAuth. For development deployments, the app admin separately
+[adds a Forge contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/)
+on the Judge app with the Developer role.
 
 ### Verify the calls
 
