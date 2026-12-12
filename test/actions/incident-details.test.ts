@@ -1,19 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler as details } from '../../src/actions/getIncidentDetails';
+import { handler as match } from '../../src/actions/matchPastIncident';
 import demo from '../../src/demo/incidents.json';
 import { findConfluencePage } from '../../src/services/confluence';
-import { getAllSettings, getIncident, listDrills } from '../../src/services/db';
+import { getAllSettings, getIncident, listDrills, listIncidents } from '../../src/services/db';
 import { isJudgeEdition } from '../../src/services/editionFlags';
 import { findLinkedPagesViaGraph } from '../../src/services/graph';
-import { getJiraIssue, textToAdf } from '../../src/services/jira';
+import { listMergedIncidents } from '../../src/services/incidents';
+import { textToAdf } from '../../src/services/jira';
 import type { IncidentMemory } from '../../src/shared/types';
 
-vi.mock('../../src/services/db', () => ({
-  getAllSettings: vi.fn(), getIncident: vi.fn(), listDrills: vi.fn(),
+const { userJira, appJira } = vi.hoisted(() => ({ userJira: vi.fn(), appJira: vi.fn() }));
+vi.mock('@forge/api', () => ({
+  default: {
+    asUser: () => ({ requestJira: userJira }),
+    asApp: () => ({ requestJira: appJira }),
+  },
+  route: String.raw,
 }));
-vi.mock('../../src/services/jira', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../src/services/jira')>(),
-  getJiraIssue: vi.fn(),
+vi.mock('../../src/services/db', () => ({
+  getAllSettings: vi.fn(), getIncident: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() }));
 vi.mock('../../src/services/graph', () => ({ findLinkedPagesViaGraph: vi.fn() }));
@@ -36,6 +42,17 @@ const issue = {
   },
 };
 
+function ok(body: unknown) {
+  return { ok: true, json: async () => body };
+}
+
+function allowed(path: string) {
+  if (path.endsWith('/issuetype')) return ok([{ name: 'Bug' }]);
+  if (path.endsWith('/search/jql')) return ok({ issues: [issue] });
+  if (path.includes(`/issue/${issue.key}?`)) return ok(issue);
+  throw new Error('Unexpected Jira route');
+}
+
 function unpack(output: string) {
   const json = output.split('```json\n')[1]?.split('\n```')[0];
   if (!json) throw new Error(`Expected incident details, got ${output}`);
@@ -45,13 +62,31 @@ function unpack(output: string) {
 describe('get-incident-details visibility (FD-033)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(getAllSettings).mockResolvedValue(settings);
     vi.mocked(getIncident).mockResolvedValue(saved);
-    vi.mocked(getJiraIssue).mockResolvedValue(null);
+    vi.mocked(listIncidents).mockResolvedValue([saved]);
+    userJira.mockResolvedValue({ ok: false, status: 404 });
+    appJira.mockImplementation(allowed);
     vi.mocked(listDrills).mockResolvedValue([]);
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     vi.mocked(findLinkedPagesViaGraph).mockResolvedValue([]);
     vi.mocked(findConfluencePage).mockResolvedValue(null);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([401, 403, 404, 500])('never reuses app access after a user HTTP %i', async (status) => {
+    expect(await listMergedIncidents('asApp')).toMatchObject([{ id: issue.key }]);
+    appJira.mockClear();
+    userJira.mockResolvedValue({ ok: false, status });
+    expect(await details({ issueKey: issue.key })).toContain("couldn't find incident");
+    expect(await match({ symptom: 'Visible issue search-api' })).toContain('0 incidents in memory');
+    expect(appJira).not.toHaveBeenCalled();
+
+    userJira.mockImplementation(allowed);
+    expect(unpack(await details({ issueKey: issue.key })).incident.id).toBe(issue.key);
+    expect(await match({ symptom: 'Visible issue search-api' })).toContain(issue.key);
   });
 
   it.each([true, false])('treats an inaccessible real issue like a missing issue with demoMode=%s', async (demoMode) => {
@@ -62,7 +97,8 @@ describe('get-incident-details visibility (FD-033)', () => {
     expect(hidden).toEqual(await details(payload));
     expect(hidden).toContain("couldn't find incident");
     expect(hidden).not.toMatch(/Stored|DRILL-407|```json/);
-    expect(getJiraIssue).toHaveBeenCalledWith(saved.id, 'asUser');
+    expect(userJira).toHaveBeenCalledWith(expect.stringContaining(`/issue/${saved.id}?`), expect.anything());
+    expect(appJira).not.toHaveBeenCalled();
     expect(listDrills).not.toHaveBeenCalled();
     expect(findLinkedPagesViaGraph).not.toHaveBeenCalled();
     expect(findConfluencePage).not.toHaveBeenCalled();
@@ -77,7 +113,7 @@ describe('get-incident-details visibility (FD-033)', () => {
   });
 
   it('retains saved drill guidance on a visible issue and uses its current Jira text', async () => {
-    vi.mocked(getJiraIssue).mockResolvedValue(issue);
+    userJira.mockImplementation(allowed);
     const result = unpack(await details({ issueKey: saved.id }));
     expect(result.incident).toMatchObject({
       id: saved.id, title: issue.fields.summary, trap: saved.trap,
@@ -87,7 +123,7 @@ describe('get-incident-details visibility (FD-033)', () => {
   });
 
   it('does not attach a different issue’s stored data when Jira resolves another key', async () => {
-    vi.mocked(getJiraIssue).mockResolvedValue({ ...issue, key: 'NEW-2' });
+    userJira.mockResolvedValue(ok({ ...issue, key: 'NEW-2' }));
     const output = await details({ issueKey: saved.id });
     expect(unpack(output).incident.id).toBe('NEW-2');
     expect(output).not.toMatch(/Stored|DRILL-407/);
@@ -96,14 +132,14 @@ describe('get-incident-details visibility (FD-033)', () => {
   it('does not mix demo guidance into a visible Jira issue with the same key', async () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
     vi.mocked(getIncident).mockResolvedValue(demo[0]);
-    vi.mocked(getJiraIssue).mockResolvedValue({ ...issue, key: demo[0].id });
+    userJira.mockResolvedValue(ok({ ...issue, key: demo[0].id }));
     const result = unpack(await details({ issueKey: demo[0].id }));
     expect(result.incident).toMatchObject({ isDemo: false, trap: '', verifiedFix: 'Current fix' });
     expect(result.incident.drillId).toBeUndefined();
   });
 
   it('checks a linked page as the user instead of restoring deleted Jira text', async () => {
-    vi.mocked(getJiraIssue).mockResolvedValue({ ...issue, fields: { summary: 'Visible' } });
+    userJira.mockResolvedValue(ok({ ...issue, fields: { summary: 'Visible' } }));
     vi.mocked(findLinkedPagesViaGraph).mockResolvedValue([{ id: '8', title: 'Search report' }]);
     vi.mocked(findConfluencePage).mockResolvedValue({
       id: '8', title: 'Search report', excerpt: 'Current page', lastUpdated: null,
