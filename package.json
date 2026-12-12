@@ -12,8 +12,8 @@
     "ui:build": "npm --prefix static/main-ui run build",
     "build:judge": "node scripts/build-manifest.mjs --edition=judge",
     "build:marketplace": "node scripts/build-manifest.mjs --edition=marketplace",
-    "deploy:judge": "npm test && npm run ui:build && npm run build:judge && forge lint && forge deploy",
-    "deploy:marketplace": "npm test && npm run ui:build && npm run build:marketplace && forge lint && forge deploy -e production"
+    "deploy:judge": "npm run build:judge && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy",
+    "deploy:marketplace": "npm run build:marketplace && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy -e production"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
