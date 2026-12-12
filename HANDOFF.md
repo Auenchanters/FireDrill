@@ -1,9 +1,8 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, 22:12 IST · Satwik / Codex · latest code `c5724d9`. FD-004 responder wiring complete locally. V7 and V9 open.
-- Both editions passed typecheck and 111/111 tests in 15 files each. Judge restored. UI build and 13 listing checks green. Node 22.24.0 also passed the tests and typecheck. Generated GraphQL parsed locally with 1, 2, 15 and 50 input IDs (cap 15).
-- Temporary Forge CLI 16.1.0 on Node 22.24.0 stopped at `Not logged in` during `forge lint -e development`. No deployment, site walkthrough, Graph result or Claude Code tool listing this session.
+- 12 Dec 2026, 22:30 IST · Satwik / Codex · `e2cf2d0` FD-005, runtime `c5724d9`. Both editions generated, typechecked and passed 116/116 tests on Node 22.24.0. UI build and 13 listing checks green.
+- Forge CLI 16.1.0 authenticated but cannot list Judge development installations or lint. The app admin must give this account contributor access. No new deploy or live Graph proof. V7 and V9 remain open.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
 
@@ -11,19 +10,22 @@
 - 16 Dec minimum winning version. Demonstrate external MCP matching and a judge-created Jira incident becoming a playable drill. Graph and Confluence still need live proof.
 
 ## 3. Done this session
-- `8d9a049` FD-004 claim in `docs/STATUS.md`. FD-023 stays with Pratun.
-- `c5724d9` Reuse resolved component-filtered Jira search in `src/services/{jira,incidents,graph}.ts`. Query as user, fall back per issue to REST and avoid using cached real assignees for readiness. Updated `test/actions/mcp.test.ts` and added 13 tests in `test/services/graph-responders.test.ts`.
+- `914c2e2` FD-005 claim in `docs/STATUS.md`. `2742e91` added the incident sample and corrected the Live Mode instructions in README and BLUEPRINT. `e2cf2d0` added 5 tests in `test/triggers/judge-walkthrough.test.mjs`. No matcher changes.
+- Local rehearsal with an in-memory database and simulated Atlassian responses passed. Loaded demo twice, played 55/100 and 100/100, checked Blast Map state, readiness, the issue panel, four action handlers and five checkout matches. A hand-written search draft passed validation, preview, publish and play. The follow-up got one comment on sequential redelivery.
+- Rechecked Forge CLI access. Claude Code reached the Judge MCP endpoint but OAuth did not complete. No authenticated tool list or calls.
+- Existing responder implementation `c5724d9` reuses the resolved incident search and falls back to Jira per issue. Query and proof procedure in [Graph notes](docs/GRAPH_NOTES.md).
 
 ## 4. In progress
+- **FD-005 (Satwik)** Development deployment and section 25 live smoke tests still pending. Repeated Judge installation list and lint with the authenticated CLI. Both denied access, latest lint request ID `fa4e30466fc84317a4e841af60d30bc5`.
 - **FD-004 (Satwik)** pending authenticated developer deployment, signed-in resolver proof and Claude Code screenshot. See [Graph notes](docs/GRAPH_NOTES.md) for the candidate query, scopes and success criteria. Local tests use mocked platform responses.
 - **FD-035 (Satwik)** blocked on authenticated access. No live runs recorded. The offline fixture returns INC-204 at 86% for `RedisTimeoutError checkout-api`, RB-checkout step 4, and 2/5 drilled. Live scores vary with the corpus.
-- **FD-055** `doing (Apoorv)`: images done except the ones that only exist on a live site — **highlight 2** (FireDrill issue panel on an `incident`-labelled issue, e.g. text "RedisTimeoutError on checkout"; 1840×900 + 580×330 crop), **extra 3** (Rovo coach in Rovo chat) and **extra 4** (MCP in a coding agent, after FD-035). Also left: support email. Instructions are in `docs/LISTING.md` → Highlight 2 and Assets.
+- **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3), MCP after FD-035 (extra 4) and support email. See `docs/LISTING.md`.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
 1. **FD-035 / FD-031 / FD-032** Use a synthetic-data-only developer site for the rehearsal, due to the cached incident visibility issue below. Follow [README](README.md#rehearse-firedrill-in-claude-code-fd-035) with the Judge installation. Admin enables external MCP. Verify all four calls from Claude Code, repeat matcher five times and save redacted evidence. Record actual results in BLUEPRINT section 30 V9 and the board. No production deploy needed for these tests.
-2. **FD-004 (Satwik) / FD-023 (Pratun)** Deploy the Judge development build with an authorised account. Follow [the live check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record a positive Graph responder count from a resolver invocation in the notes and update V7. A populated screen alone may reflect REST fallback.
-3. **FD-034 / FD-007 (Pratun)** Test a new incident on an empty developer installation with the section 21 sample. Generate a draft, refresh the Library, publish, play, then create a new issue labelled `incident` at creation. Check the actual service name and threshold notes below.
+2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** After the Judge app admin grants contributor access, verify the development installation, deploy the Judge development build and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts and update V7. A populated screen alone may reflect REST fallback.
+3. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
 4. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
 5. **Finish FD-055:** fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
 6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
@@ -34,7 +36,7 @@
 - **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission. `saveDrillScenario.ts` also writes the draft ID and missing trap/fix into incident memory before publication, so matcher output can include unreviewed content.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
-- **P1/P3/P4.** With no component, the section 26 Redis example scores 51 on seed data. The section 25 follow-up scores 46 with only the sample incident stored as search-api. Both miss 60. Including the exact service gives 86 and 84 respectively. If a resolved Jira issue has no component, merging it can replace the stored service with `general`. README lacks the sample referenced by judge step 4.
+- **P3.** If a resolved Jira issue has no component, merging it can replace the stored service with `general`. The revised [walkthrough](README.md#judge-walkthrough) passes locally in this case. Checkout scores 86 on seed data, search scores 63 without a component and 93 with `search-api` on a clean installation. The default threshold remains 60.
 - **P2/P4/P5.** Concurrent saves can choose the same `nextDrillId` and upsert over each other. Live Mode checks before posting and records afterward, so concurrent events can double-post. If `choose` fails on the final move, War Room keeps the optimistic resolved state without a debrief retry.
 
 **FD-004 scope:** Forge MCP documented the direct `jiraWorkItem` field and assignee lookup. The Graph call uses the signed-in user and at most 15 unique numeric issue IDs per service. REST backs up each missing assignee. No scopes, dependencies, manifest or frozen contracts changed. Linked pages were outside this change.
