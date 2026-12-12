@@ -53,6 +53,48 @@ One teammate builds until their AI usage runs low, then hands off; the next team
 
 `manifest.yml` is generated and gitignored: edit `manifest.template.yml`, then run a `build:*` script.
 
+## Rehearse FireDrill in Claude Code (FD-035)
+
+Run `npm test -- test/actions/mcp.test.ts` for the offline check. It exercises the four handlers
+with local data. V9 requires an authenticated Claude Code session and actual tool calls.
+
+### Connect the Judge installation
+
+1. Use a free developer site with **only synthetic data**. In FireDrill, load the demo drills.
+   Open **Settings → MCP server for coding agents** and copy the URL. Confirm its UUID matches
+   the Judge app in [editions.json](editions.json). Local preview has a placeholder URL.
+2. A site admin opens **Atlassian Administration → Apps → Sites → your site → Connected apps**,
+   selects **FireDrill**, and enables external access for the four tools below.
+   [Atlassian setup guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/)
+3. From the project directory, replace the quoted placeholder with the copied URL and run
+   `claude mcp add --transport http firedrill "<copied URL>"`. Start Claude Code in the same
+   directory. Use `/mcp` to authenticate, choose the developer site and review the consent screen.
+   [Claude Code MCP guide](https://code.claude.com/docs/en/mcp)
+4. Inspect FireDrill's tools in `/mcp`. Expect exactly the four below. If either
+   `get-incident-details` or `save-drill-scenario` appears, stop and check the installation.
+
+### Verify the calls
+
+Ask Claude to call each named FireDrill tool with the input shown. Inspect the tool calls and
+their returned text and JSON. A response from the model alone does not establish that a tool ran.
+
+| Tool | Input | Expected with the original demo data |
+|---|---|---|
+| `match-past-incident` | `symptom` = `RedisTimeoutError checkout-api` | Checkout retry storm first, warning about restarting the primary DB, then the `RETRY_JITTER=true` fix and a drill ID |
+| `get-verified-runbook` | `serviceName` = `checkout-api` | Retry jitter, the known trap and the checkout runbook reference |
+| `find-service-responders` | `serviceName` = `checkout-api` | Five demo responders in alphabetical order, two marked drilled |
+| `get-service-readiness` | `serviceName` = `checkout-api` | Two of five drilled in the last 90 days, with the same responders and the published drill |
+
+Run the matcher **five times** with the exact symptom above. Confirm a fresh tool call each time.
+Compare the top incident and drill IDs with [the seed data](src/demo/incidents.json). Additional
+incidents can change the score. If the tools are missing, check the selected site, app UUID,
+admin setting and sign-in before retrying.
+
+Record the site, edition, date, four tool results, and number of successful matches in the
+[handoff](HANDOFF.md). Capture a redacted screenshot for FD-004 and FD-055. Update
+[V9](docs/BLUEPRINT.md#30-day-1-verification-list) after live verification. Keep tokens,
+account IDs and real incident text out of the evidence.
+
 ## Layout
 
 ```
