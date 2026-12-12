@@ -1,15 +1,19 @@
 # HANDOFF
 
 ## 1. Status
+- 13 Dec 2026 · Apoorv / Claude Code · repo audit and build plan (section 5). `main` was at `8210a7d` (CI green, **154/154** tests, typecheck clean) when this was written; nothing of Apoorv's was unpushed. **Schedule position: 3 days to the 16 Dec milestone, 5 to the 18 Dec feature freeze, 9 to submission.**
+- **Critical path is access, not code.** No one on the team has confirmed deploy rights to the Judge app from a second machine: Apoorv's Forge login works but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`), and Satwik hit the same. Site admin on a Jira site is not app contributor access.
 - 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. Both editions passed 154/154 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and 13 listing checks passed. Judge generated last.
 - **V9 verified live.** Judge MCP returned 8/8 expected results. **V7 open.** The Judge app is absent from Satwik’s My apps. Earlier Forge CLI 16.1.0 authentication succeeded but listing Judge development installations and lint were denied. No new deployment.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
 
 ## 2. Goal right now
-- 16 Dec minimum winning version. External MCP matching works. Next verify the new development build, including a judge-created Jira incident becoming a playable drill. Graph and Confluence need separate live proof.
+- 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
+- **Apoorv, 11–13 Dec:** FD-058 `docs/IMPACT.md` (`2fe61f7`); FD-00A Official Rules into BLUEPRINT 2.1/2.3/30 (`c3190e4`); FD-044 War Room polish (`0400c30`); FD-055 listing copy, `docs/listing/` images and `capture.mjs` (`a7abefd`). Forge CLI 16.1.0 installed and logged in on the Windows box.
+- **Apoorv, 13 Dec, privacy disclosure corrected.** `docs/privacy.html` and `docs/LISTING.md` said "account IDs only, no names". The code stores the Jira **display name** next to each responder's account ID (`incidents.resolved_by`, `jira.ts`), and `drills.created_by` is only `demo`/`rovo`/`human`, never an account ID. Both documents now say exactly that. If the team would rather stop storing names, change the code and revise the text back; do not leave them disagreeing.
 - `2104d6b` resumed FD-005. `7e48c3e` fixed the deployment order in `package.json` and added `test/tooling/deploy-editions.test.mjs`. Both commands now generate the intended app ID and flag before testing and typechecking. Kept the same targets. Both npm scripts passed an offline run with the opposite edition preselected and stand-ins for checks and Forge. Each stopped on simulated generation, test, typecheck, UI build and lint failures. No deployment.
 - `79bb599` / `947372d` resumed FD-025 / FD-033. `e018049` changed `src/actions/saveDrillScenario.ts` to preserve existing incident records and cache only a Jira snapshot for a new source.
 - `31b2f0c` updated `src/services/incidents.ts`, `src/actions/getIncidentDetails.ts` and `src/actions/getVerifiedRunbook.ts`. Reads select published drills by source, including on installations with old cached draft advice. Added 13 tests across `test/actions`, `test/services` and `test/triggers`. See BLUEPRINT sections 12, 13 and 25.
@@ -32,22 +36,43 @@
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
-Satwik requested offline work only. Defer the steps below that need sign-in. An existing contributor can perform the development checks when the team resumes live work.
+Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's weekday names are one day off for 2026; the dates are right.** Items marked *(proposed)* are Apoorv's additions, not blueprint rules.
 
-1. **FD-005 / FD-004** Use a Judge Developer contributor account. Confirm the Judge UUID in [My apps](https://developer.atlassian.com/console/myapps/) and the development installation under Monitor → Installations. Use the matching account for Forge CLI. The target must be a team-owned developer site with only synthetic data.
-2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** Confirm `forge whoami`, `forge settings list` and `forge install list -e development`. Generate Judge, test, typecheck, build the UI, lint, deploy explicitly to the verified development environment and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts for V7. REST and demo data can both populate Readiness.
-3. **FD-025 / FD-033 (Satwik)** Run the [draft visibility check](docs/BLUEPRINT.md#25-testing-and-qa) on the new development build, including replacement drafts. Compare a user who can read that issue with a test user who cannot. Check the matcher, issue panel and incident-details action. No source key, text or fix should come from incident history for the second user. Confirm demo fixtures still work with demo mode on.
-4. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
-5. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
-6. **FD-055 (Apoorv)** Fill the support email in `docs/privacy.html` and `docs/LISTING.md`. Capture highlight 2 and extras 3–4 to the specs in `docs/LISTING.md` and save them into `docs/listing/`. The FD-004 image is a redacted test report. Extra 4 still needs a live coding-agent UI capture.
-7. **FD-006** Marketplace production deployment and submission by 18 Dec.
+**Gate 0, today (Sun 13 Dec): deploy rights.** Every other step needs it.
+1. Judge app admin adds each deployer as a [Developer contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/): Apoorv (Windows box), Satwik, anyone else who will run `forge deploy`. Apoorv: sign in at the Developer Console and check whether Judge `f3be7939-…` is listed under your account. *Not yet checked: the console sign-in was not completed on 13 Dec.* Done when `forge lint -e development` passes from that machine, in PowerShell or cmd.
+
+**Sun 13 – Mon 14 Dec: prove the newest code on a development build** *(Satwik, Pratun)*
+2. Deploy to **development only**, explicitly (`npm run deploy:judge` regenerates the right edition first since `7e48c3e`). Run BLUEPRINT section 25.
+3. FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
+4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
+
+**Mon 14 – Tue 15 Dec: fix what the audit found, before the freeze** *(owners in section 6)*
+5. Must: none of the audit items blocks the minimum winning version. Should *(proposed)*: FD-032 readiness case mismatch (`CHECKOUT-API` shows 0/5, `checkout-api` shows 2/5, so the MCP answer can contradict the Readiness tab in the video); component-less Jira issue overwriting the stored service with `general`. Accept and document *(proposed)*: concurrent-save drill-ID race, Live Mode double-post on concurrent events, War Room keeping optimistic state when the last `choose` fails. Owners decide by Tue 15 Dec.
+
+**Wed 16 Dec: minimum winning version review** *(whole team, on the team site)*
+6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
+
+**Thu 17 Dec: listing and security review**
+7. FD-055 (Apoorv): support email into `docs/privacy.html` and `docs/LISTING.md`; capture highlight 2, extras 3 and 4 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
+8. Run the `forge-security-review` and `forge-app-review` skills (BLUEPRINT section 25) and fix findings. Re-check the privacy page against the code one more time, since it was wrong once.
+
+**Fri 18 Dec: Marketplace submission and feature freeze 11:59 PM IST** *(FD-006, P1 with P6)*
+9. `npm run deploy:marketplace` (App ID #2, production), complete the listing, submit, **save the review-ticket link** (the Marketplace bonus needs it). **Never share App ID #2 by install link.** After 11:59 PM: bug fixes only.
+
+**Sat 19 – Sun 20 Dec: install link and early submission**
+10. FD-007: Judge production deploy (App ID #1), install link from Developer Console → Distribution, tested on a **clean** site as site admin. A broken link outranks every feature. FD-009 early Devpost submission by Sun 20 Dec for the swag; the Rules allow edits until the deadline. FD-056 first video cut.
+
+**Mon 21 – Tue 22 Dec: video and final form**
+11. FD-056: record on the team site per BLUEPRINT section 27 (real computed scores, 1080p, under 5:00, public on YouTube, bonus names on screen). Use a **real issue** for the Rovo scene, not demo JSON. FD-008 Devpost form: category, four bonuses, install link and steps, review-ticket link, technology explanation, write-up, screenshots, all six members. **Internal deadline Tue 22 Dec 8:00 PM IST**; official 12:00 PM PT is 1:30 AM IST on 23 Dec.
+
+**Rule from Sat 19 Dec** *(proposed)*: any deploy to Judge production is followed by the clean-site test again. **After the deadline:** keep both apps and the install link alive until at least 3 Feb 2027.
 
 ## 6. Decisions and facts learned
 **FD-025 / FD-033** Incident reads preserve current Jira guidance. The highest numbered published drill for that source supplies a link and missing advice. This is creation order among published drills, since the schema has no publication timestamp. A draft can still be previewed in the Library.
 
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
 - **P3/P4, before using real data.** FD-025 excludes SQL-only real issues, including on search failure. The Jira search is capped at 100 resolved issues. FD-033 looks up a specific issue as the user. Live Mode uses the app's access and a destination issue's audience may differ from that of the matched issue. Review this before enabling it on mixed-access projects. Published drills remain separate shared content.
-- **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission.
+- **P2/P4/P6, resolved in docs 13 Dec.** `jira.ts` maps display names into `resolvedBy` and `db.ts` stores them; the privacy page and listing now say so (section 3). Open choice: keep storing names, or change the code to store account IDs only and look names up live.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
 - **P3.** If a resolved Jira issue has no component, merging it can replace the stored service with `general`. The revised [walkthrough](README.md#judge-walkthrough) passes locally in this case. Checkout scores 86 on seed data, search scores 63 without a component and 93 with `search-api` on a clean installation. The default threshold remains 60.
@@ -64,7 +89,8 @@ Satwik requested offline work only. Defer the steps below that need sign-in. An 
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **If Satwik resumes deployment work** The Judge app admin can add the Forge account as a [Developer contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/) on the Judge app via Contributors → Add contributors. Site access and app contributor access are separate. No production changes needed.
+- **Judge app admin (Pratun or the Developer Space owner), first:** add Apoorv and Satwik as Developer contributors (step 1). Nothing Forge-side runs from their machines until then.
+- **Apoorv:** sign in at the Developer Console and report whether Judge shows under your account; supply the support email; take the three live-site screenshots (step 7).
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
@@ -82,4 +108,4 @@ Satwik requested offline work only. Defer the steps below that need sign-in. An 
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
-Satwik / Codex: 5-hour and weekly percentages unavailable.
+Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.

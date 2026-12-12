@@ -167,9 +167,10 @@ Use these for the listing's data questions and the security self-assessment. The
 - **Does the app send data outside Atlassian?** No. No external servers, no third-party endpoints, no
   analytics, no tracking, no egress of any kind. The Marketplace edition makes no requests to non-Atlassian
   hosts.
-- **What personal data is stored?** Atlassian account IDs only — on a drill attempt (who played it), on a
-  saved drill (who created it) and on an incident record (who resolved it). No names, no email addresses, no
-  profile data. Names shown in the UI are read live from Jira and the Teamwork Graph, not stored.
+- **What personal data is stored?** Two things. On a drill attempt, the Atlassian account ID of the player.
+  On an incident record, the Atlassian account ID and Jira display name of each person who resolved it. No
+  email addresses, avatars or other profile data. A drill records only whether it came from the demo set, Rovo
+  or a person, not who.
 - **Is data sold or used for marketing?** No, never.
 - **Does the app use AI?** Rovo, Atlassian's own AI, writes drill drafts. The app makes no LLM calls of its
   own and sends nothing to any AI service outside Atlassian. A deterministic validator, not a model, decides

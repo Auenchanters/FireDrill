@@ -69,8 +69,8 @@
           <strong>In short:</strong> FireDrill runs entirely on Atlassian Forge. Your drills, drill attempts and
           incident notes are stored in Forge SQL inside Atlassian's cloud. The app sends no data to any server
           outside Atlassian — there are no external services, no analytics and no tracking. The only personal
-          data it stores is Atlassian account IDs, so it can show who played a drill. Nothing is ever sold or
-          used for marketing.
+          data it stores is Atlassian account IDs (who played a drill) and the display names of the people who
+          resolved past incidents. It stores no email addresses. Nothing is ever sold or used for marketing.
         </p>
       </div>
 
@@ -80,8 +80,8 @@
         <tr>
           <th>Drills</th>
           <td>Drill title, service name, the scenario itself (steps, choices, clues, blast effects), its status
-            (draft or published), the Atlassian account ID of whoever created it, and the ID of the incident it
-            came from.</td>
+            (draft or published), whether it came from the demo set, Rovo or a person (a label, not an identity),
+            and the ID of the incident it came from.</td>
         </tr>
         <tr>
           <th>Drill attempts</th>
@@ -92,7 +92,7 @@
           <th>Incident memory</th>
           <td>For each past incident: the Jira issue key, service, title, symptoms, the misstep to avoid, the
             verified fix, an excerpt of the postmortem or a reference to the runbook, when it happened, and the
-            Atlassian account IDs of the people who resolved it.</td>
+            Atlassian account ID and display name of each person who resolved it.</td>
         </tr>
         <tr>
           <th>Live-mode records</th>
@@ -112,10 +112,12 @@
 
       <h2>Personal data</h2>
       <p>
-        FireDrill stores <strong>Atlassian account IDs only</strong> — an opaque identifier Atlassian already
-        uses across your site. It does not store names, email addresses, avatars or any other profile field. The
-        names you see in the app are read live from Jira and the Atlassian Teamwork Graph each time a screen
-        loads, and are not written to FireDrill's own storage.
+        FireDrill stores two kinds of personal data. <strong>Drill attempts</strong> record the Atlassian account
+        ID of the person who played, an opaque identifier Atlassian already uses across your site.
+        <strong>Incident memory</strong> records, for each person who resolved a past incident, their Atlassian
+        account ID and the display name Jira shows for them, so the Readiness tab and the debrief can say who to
+        ask without a lookup on every screen. FireDrill does not store email addresses, avatars or any other
+        profile field.
       </p>
       <p>
         FireDrill shows readiness <strong>per service</strong>: how many of a service's responders have passed
