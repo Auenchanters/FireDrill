@@ -1,9 +1,9 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, 22:02 IST · Satwik / Codex · last implementation commit `f949b7e`. FD-035 local checks green. V9 still open.
-- Both editions generated, typechecked and passed `npm test` (98/98 in 14 files per edition). `npm run ui:build` and `node scripts/check-listing.mjs` passed (13/13). Judge manifest restored.
-- No runtime changes or deploy this session. Forge CLI, Claude Code and authenticated Atlassian MCP were unavailable here. No live client calls, Forge lint, deploy or site walkthrough this session.
+- 12 Dec 2026, 22:12 IST · Satwik / Codex · latest code `c5724d9`. FD-004 responder wiring complete locally. V7 and V9 open.
+- Both editions passed typecheck and 111/111 tests in 15 files each. Judge restored. UI build and 13 listing checks green. Node 22.24.0 also passed the tests and typecheck. Generated GraphQL parsed locally with 1, 2, 15 and 50 input IDs (cap 15).
+- Temporary Forge CLI 16.1.0 on Node 22.24.0 stopped at `Not logged in` during `forge lint -e development`. No deployment, site walkthrough, Graph result or Claude Code tool listing this session.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
 
@@ -11,18 +11,18 @@
 - 16 Dec minimum winning version. Demonstrate external MCP matching and a judge-created Jira incident becoming a playable drill. Graph and Confluence still need live proof.
 
 ## 3. Done this session
-- `4abeb5d` FD-035 claim in `docs/STATUS.md`.
-- `25d53f1` nine tests in `test/actions/mcp.test.ts` covering the four handlers, text and JSON, demo and Jira fixtures, edition behavior, empty inputs and failures. Platform and database calls mocked.
-- `f949b7e` live rehearsal in `README.md`. Both generated manifests list the same four GET tools as the README. No external tool discovery verified.
+- `8d9a049` FD-004 claim in `docs/STATUS.md`. FD-023 stays with Pratun.
+- `c5724d9` Reuse resolved component-filtered Jira search in `src/services/{jira,incidents,graph}.ts`. Query as user, fall back per issue to REST and avoid using cached real assignees for readiness. Updated `test/actions/mcp.test.ts` and added 13 tests in `test/services/graph-responders.test.ts`.
 
 ## 4. In progress
+- **FD-004 (Satwik)** pending authenticated developer deployment, signed-in resolver proof and Claude Code screenshot. See [Graph notes](docs/GRAPH_NOTES.md) for the candidate query, scopes and success criteria. Local tests use mocked platform responses.
 - **FD-035 (Satwik)** blocked on authenticated access. No live runs recorded. The offline fixture returns INC-204 at 86% for `RedisTimeoutError checkout-api`, RB-checkout step 4, and 2/5 drilled. Live scores vary with the corpus.
 - **FD-055** `doing (Apoorv)`: images done except the ones that only exist on a live site — **highlight 2** (FireDrill issue panel on an `incident`-labelled issue, e.g. text "RedisTimeoutError on checkout"; 1840×900 + 580×330 crop), **extra 3** (Rovo coach in Rovo chat) and **extra 4** (MCP in a coding agent, after FD-035). Also left: support email. Instructions are in `docs/LISTING.md` → Highlight 2 and Assets.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
 1. **FD-035 / FD-031 / FD-032** Use a synthetic-data-only developer site for the rehearsal, due to the cached incident visibility issue below. Follow [README](README.md#rehearse-firedrill-in-claude-code-fd-035) with the Judge installation. Admin enables external MCP. Verify all four calls from Claude Code, repeat matcher five times and save redacted evidence. Record actual results in BLUEPRINT section 30 V9 and the board. No production deploy needed for these tests.
-2. **FD-004 / FD-023 (Pratun)** Wire the resolved incident IDs into the responder call before testing V7. Verify Graph as the user, keep the REST fallback, and record a working query in `docs/GRAPH_NOTES.md`. Confirm platform details with Forge MCP.
+2. **FD-004 (Satwik) / FD-023 (Pratun)** Deploy the Judge development build with an authorised account. Follow [the live check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record a positive Graph responder count from a resolver invocation in the notes and update V7. A populated screen alone may reflect REST fallback.
 3. **FD-034 / FD-007 (Pratun)** Test a new incident on an empty developer installation with the section 21 sample. Generate a draft, refresh the Library, publish, play, then create a new issue labelled `incident` at creation. Check the actual service name and threshold notes below.
 4. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
 5. **Finish FD-055:** fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
@@ -30,12 +30,14 @@
 
 ## 6. Decisions and facts learned
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
-- **P3/P4, before using real data.** `src/services/incidents.ts` includes all cached real incidents and responders even when Jira returns no visible results. `getIncidentDetails.ts` also falls back to SQL when an issue is inaccessible. Check caller visibility before returning stored Jira data. Review the audience of Live Mode comments across projects.
+- **P3/P4, before using real data.** `src/services/incidents.ts` includes cached real incidents in matcher results even when Jira returns no visible results. `getIncidentDetails.ts` also falls back to SQL when an issue is inaccessible. Check caller visibility before returning stored Jira data. Review the audience of Live Mode comments across projects.
 - **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission. `saveDrillScenario.ts` also writes the draft ID and missing trap/fix into incident memory before publication, so matcher output can include unreviewed content.
-- **P3.** No caller of `getRespondersForService` passes `issueIds`, so the Graph responder branch is skipped. Existing readiness results cannot prove V7. Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
+- **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
 - **P1/P3/P4.** With no component, the section 26 Redis example scores 51 on seed data. The section 25 follow-up scores 46 with only the sample incident stored as search-api. Both miss 60. Including the exact service gives 86 and 84 respectively. If a resolved Jira issue has no component, merging it can replace the stored service with `general`. README lacks the sample referenced by judge step 4.
 - **P2/P4/P5.** Concurrent saves can choose the same `nextDrillId` and upsert over each other. Live Mode checks before posting and records afterward, so concurrent events can double-post. If `choose` fails on the final move, War Room keeps the optimistic resolved state without a debrief retry.
+
+**FD-004 scope:** Forge MCP documented the direct `jiraWorkItem` field and assignee lookup. The Graph call uses the signed-in user and at most 15 unique numeric issue IDs per service. REST backs up each missing assignee. No scopes, dependencies, manifest or frozen contracts changed. Linked pages were outside this change.
 
 **Previously verified team notes**
 - **V1–V4:** `forge lint` requires `sql: engine: mysql`, function keys ≤ 23 chars (`find-responders-fn`, `service-readiness-fn`), and every `rovo:skill` `dependencies.tools` item mentioned in `SKILL.md`. `app.rovo` (`tag: fdrill`) passes cleanly.
@@ -46,7 +48,7 @@
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Site admin / Satwik:** authenticated Judge-site access and Claude Code OAuth for the FD-035 live rehearsal.
+- **Site admin / Satwik:** Judge dev app contributor access for Forge lint, deploy and logs (FD-004). Claude Code OAuth and external MCP enablement for the FD-035 rehearsal.
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
