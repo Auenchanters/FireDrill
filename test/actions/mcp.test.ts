@@ -86,6 +86,19 @@ describe('read-only MCP actions (FD-035)', () => {
     expect(data).toEqual([]);
   });
 
+  it('excludes hidden Jira history from both matcher and runbook responses in demo mode', async () => {
+    vi.mocked(listIncidents).mockResolvedValue([...incidents, {
+      ...incidents[0], id: 'HIDDEN-1', jiraIssueKey: 'HIDDEN-1', isDemo: false,
+      service: 'private-cache', title: 'PrivateCacheError', symptoms: 'PrivateCacheError',
+      verifiedFix: 'Hidden recovery step', trap: 'Hidden warning',
+    }]);
+    const matches = await match({ symptom: 'PrivateCacheError private-cache' });
+    const advice = await getRunbook({ serviceName: 'private-cache' });
+    expect(matches).not.toMatch(/HIDDEN-1|Hidden recovery step|Hidden warning/);
+    expect(unpack(advice).data).toMatchObject({ verifiedSteps: [], knownTraps: [] });
+    expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
+  });
+
   it('limits runbook advice to the requested service and published drills', async () => {
     const { text, data } = unpack(await getRunbook({ serviceName: 'checkout-api' }));
     expect(listDrills).toHaveBeenCalledWith({ status: 'published' });

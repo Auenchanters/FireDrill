@@ -3,44 +3,55 @@ import { getAllSettings, listIncidents as listDbIncidents } from './db';
 import { getDemoRespondersForService } from './demo';
 import { findRespondersViaGraph } from './graph';
 import {
+  extractTrapAndFix,
   searchResolvedIncidents,
   searchResolvedServiceIssues,
   type AuthMode,
 } from './jira';
 
+// SQL can add drill guidance to a visible issue. Jira owns the current description
+// and assignee, including when the user can no longer see either field.
+export function enrichVisibleIncident(
+  current: IncidentMemory,
+  saved: IncidentMemory | null,
+): IncidentMemory {
+  if (
+    !saved || saved.isDemo || current.isDemo ||
+    (saved.jiraIssueKey ?? saved.id) !== (current.jiraIssueKey ?? current.id)
+  ) {
+    return current;
+  }
+  // Real rows snapshot the Jira description as postmortem. Only fall back to
+  // separately saved guidance, never a line since removed from that description.
+  const previous = saved.postmortem ? extractTrapAndFix(saved.postmortem) : null;
+  return {
+    ...current,
+    trap: current.trap || (saved.trap === previous?.trap ? '' : saved.trap),
+    verifiedFix: current.verifiedFix ||
+      (saved.verifiedFix === previous?.verifiedFix ? '' : saved.verifiedFix),
+    runbookRef: current.runbookRef ?? saved.runbookRef,
+    drillId: current.drillId ?? saved.drillId,
+  };
+}
+
 export async function listMergedIncidents(
   mode: AuthMode = 'asUser',
 ): Promise<IncidentMemory[]> {
   const settings = await getAllSettings();
-  const dbIncidents = await listDbIncidents();
-
-  const merged = new Map<string, IncidentMemory>();
-  for (const inc of dbIncidents) {
-    if (!settings.demoMode && inc.isDemo) continue;
-    merged.set(inc.id, inc);
-  }
-
-  // Real-mode incident memory: also read resolved Jira incidents (max 100)
+  // The current search defines visibility for this caller, even when it returns
+  // nothing after a permission change or a failed Jira request.
   const jiraIncidents = await searchResolvedIncidents(settings, mode);
-  for (const jiraInc of jiraIncidents) {
-    const existing = merged.get(jiraInc.id);
-    if (!existing) {
-      merged.set(jiraInc.id, jiraInc);
-    } else {
-      // Preserve enriched trap/fix/drillId saved in Forge SQL
-      merged.set(jiraInc.id, {
-        ...jiraInc,
-        trap: existing.trap || jiraInc.trap,
-        verifiedFix: existing.verifiedFix || jiraInc.verifiedFix,
-        postmortem: existing.postmortem || jiraInc.postmortem,
-        runbookRef: existing.runbookRef || jiraInc.runbookRef,
-        drillId: existing.drillId || jiraInc.drillId,
-        resolvedBy:
-          existing.resolvedBy.length > 0
-            ? existing.resolvedBy
-            : jiraInc.resolvedBy,
-      });
+  if (!jiraIncidents.length && !settings.demoMode) return [];
+
+  const merged = new Map(jiraIncidents.map((incident) => [incident.id, incident]));
+  for (const saved of await listDbIncidents()) {
+    if (saved.isDemo) {
+      if (settings.demoMode && !merged.has(saved.id)) merged.set(saved.id, saved);
+      continue;
     }
+    const key = saved.jiraIssueKey ?? saved.id;
+    const current = merged.get(key);
+    if (current) merged.set(key, enrichVisibleIncident(current, saved));
   }
 
   return Array.from(merged.values()).sort((a, b) =>
