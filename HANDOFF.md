@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, ~01:15 IST. Updated by: Pravardhan (added to Developer Space `Auenchanters FireDrill`; deployed `FD-054` to Judge dev `v2.3.0` and production `v2.1.0` and verified live on Apoorv's `chowdharyapoorv26txg.atlassian.net` / `My Software Team` `KAN`). Before that: 11 Dec ~21:30 IST Apoorv (Forge CLI on Windows box; privacy URL 404 found); ~17:32 IST Pratun (deployed dev `v2.2.0` + production `v2.0.0`, enabled shareable install link).
+- 12 Dec 2026, ~19:45 IST. Updated by: Apoorv (`FD-055` listing images: logo, banner, highlights 1 & 3, extras 1, 2, 5 in `docs/listing/`). Before that, ~01:15 IST: Pravardhan (added to Developer Space `Auenchanters FireDrill`; deployed `FD-054` to Judge dev `v2.3.0` and production `v2.1.0` and verified live on Apoorv's `chowdharyapoorv26txg.atlassian.net` / `My Software Team` `KAN`). Before that: 11 Dec ~21:30 IST Apoorv (Forge CLI on Windows box; privacy URL 404 found); ~17:32 IST Pratun (deployed dev `v2.2.0` + production `v2.0.0`, enabled shareable install link).
 - ⚠ **The privacy URL on the live app is still a 404.** Developer Console points at `https://auenchanters.github.io/FireDrill/privacy.html`, but GitHub Pages is **not enabled** on the repo (`has_pages: false`, re-checked 11 Dec ~22:55 IST). Only the repo owner (`Auenchanters`, admin) can turn Pages on (Settings → Pages → Source: `main`, folder `/docs`).
 - Last commit: see `git log -1` (pushed to `origin/main`).
 - Tests & builds: **green** — `npm test` (**89/89** across 13 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs` (13/13 blocks OK), `forge lint` (**0 errors / 0 warnings**), and `forge deploy` (**dev `v2.3.0` + production `v2.1.0`, both Runs on Atlassian eligible**).
@@ -11,6 +11,7 @@
 Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live proof (`FD-004`/`FD-023`, V7 → `docs/GRAPH_NOTES.md`)**, **bring-your-own-incident no-demo test (`FD-034`)**, **Confluence live test (`FD-024`)**, and **`FD-055` assets**.
 
 ## 3. Done this session (Pravardhan + Apoorv + Pratun)
+- **Apoorv, 12 Dec (`a7abefd`):** **FD-055** listing images in `docs/listing/` at exact Marketplace sizes — `logo-144.png`, `banner-1120x548.png`, `highlight-1-war-room` + crop, `highlight-3-readiness` + crop, `extra-1-debrief`, `extra-2-library`, `extra-5-first-run`. `docs/listing/capture.mjs` rebuilds them all by playing DRILL-101 through local preview in headless Chrome/Edge (DevTools protocol over Node's built-in WebSocket, no new dependencies) and fails if any PNG is the wrong size. Fixed the Highlight 1 caption (the trap spreads the outage from `primary-db`, not `checkout-api`) and the Library caption (no Rovo drafts on screen).
 - **Pravardhan (`2a497f5`, `11c2e0a`, `9521b3a`):**
   - Inspected FireDrill live on Apoorv's `chowdharyapoorv26txg.atlassian.net` (`My Software Team` / `KAN`), installed Forge CLI `16.1.0`, caught 3 live UI issues (Blast Map 9px horizontal node overlap, light skeleton bars in dark War Room, Readiness button wrapping).
   - **FD-054 (done, `11c2e0a`, deployed dev `v2.3.0` + production `v2.1.0`):** Extracted pure `static/main-ui/src/warroom/blastLayout.ts` (≥16px horizontal node gap, 24 SVG units on `DRILL-101`, dynamic SVG width for 4+ node rows, `<title>` hover tooltips) + 4 tests in `test/warroom/blast-map.test.ts`; fixed dark-cockpit War Room skeletons, emerald `"All services recovered."`, dark-mode `<select>`/`<input>` + fallback tokens, `SettingsTab` error/Retry state, `WarRoom` Retry Debrief + stale-start guard, error-over-empty suppression, `demoBusy` propagation, `white-space: nowrap` buttons + scrollable table wrapper, focus rings, and `prefers-reduced-motion` on `.fd-skeleton`. Verified live on `chowdharyapoorv26txg.atlassian.net` (`v2.1.0`, 1280px: 24px SVG BlastMap gaps, `CLIENTS 130` sparkline, green recovery note, `100 · On-call ready` debrief, single-line Readiness buttons, clean Settings).
@@ -18,7 +19,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 - **Pratun (`9a47cbe`, `57322f8`):** Created Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`), registered both App IDs in `editions.json`, deployed Judge dev `v2.2.0` + production `v2.0.0`, enabled **Sharing with anyone**, and recorded **V1–V6, V10, V11** in `docs/BLUEPRINT.md`.
 
 ## 4. In progress
-- **FD-055** `doing (Apoorv)`: assets & one address left — 3 highlight screenshots at 1840×900 + 580×330 crops + up to 5 extras (specs in `docs/LISTING.md`), 144×144 PNG logo, 1120×548 banner, support email, publish the privacy page.
+- **FD-055** `doing (Apoorv)`: images done except the ones that only exist on a live site — **highlight 2** (FireDrill issue panel on an `incident`-labelled issue, e.g. text "RedisTimeoutError on checkout"; 1840×900 + 580×330 crop), **extra 3** (Rovo coach in Rovo chat) and **extra 4** (MCP in a coding agent, after FD-035). Also left: support email, and GitHub Pages so the privacy URL stops 404ing. Instructions are in `docs/LISTING.md` → Highlight 2 and Assets.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 - **FD-004 / FD-023 (V7)** Teamwork Graph query proof (`docs/GRAPH_NOTES.md`), **FD-024** Confluence live test, **FD-031/032/035 (V9)** External MCP, **FD-034** bring-your-own-incident Rovo test.
 
@@ -27,7 +28,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 2. **Teamwork Graph live proof (`FD-004`, `FD-023`, V7):** resolve a Jira incident assigned to a real user on `one-atlas-snol.atlassian.net`, verify `src/services/graph.ts` query via `forge logs`, record the working query in `docs/GRAPH_NOTES.md`.
 3. **No-demo "bring your own incident" test (`FD-034`):** Clear demo data → create a Bug labelled `incident` using BLUEPRINT section 21 text → Library "+ New drill from an incident" → Rovo draft → Publish → Play → verify Live Mode on a follow-up issue.
 4. **Confluence postmortem/runbook check (`FD-024`):** create space `OPS` with `Postmortem INC-204` / `Runbook RB-checkout` on `one-atlas-snol.atlassian.net` and verify `get-verified-runbook` & `get-incident-details`.
-5. **Finish FD-055:** enable GitHub Pages (`main` → `/docs`) first so the registered privacy URL stops 404ing; fill support email in `docs/privacy.html` & `docs/LISTING.md`; capture 1840×900 + 580×330 screenshots (light mode, no PII) — `FD-054` (`v2.1.0` prod / `v2.3.0` dev) is now live; export 144×144 PNG logo and 1120×548 banner.
+5. **Finish FD-055:** enable GitHub Pages (`main` → `/docs`) so the registered privacy URL stops 404ing; fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
 6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
 
 ## 6. Decisions and facts learned
@@ -53,6 +54,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 - **Windows PowerShell note:** if execution policy blocks `npm.ps1`, invoke `npm.cmd`. Never run `forge` from Git Bash on Windows (Git's `whoami` causes Forge to delete `credentials.json`); use PowerShell or cmd.
 - Forge CLI `16.1.0` requires Node `^22.23.4 || ^24.22.1 || >=26.12.1` (Pravardhan's box has Node `v24.24.0`, `gh 2.106.1`, Forge CLI `16.1.0` authenticated as `pravardhan26@gmail.com`; Apoorv's box has Node `v26.15.0`, Forge CLI `16.1.0`; Pratun's Mac has Forge CLI `16.1.0`).
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes.
+- **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
-Pravardhan: Antigravity session (usage meter unavailable) · Pratun: Antigravity session · Apoorv: 5-hour 13%, weekly 11%, context 39%.
+Pravardhan: Antigravity session (usage meter unavailable) · Pratun: Antigravity session · Apoorv: 5-hour 22%, weekly 32%, context 51%.
