@@ -51,7 +51,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-030 | `format.ts` text templates + tests | 13 Dec | done (a98bbea) | Section 13 |
 | FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
 | FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
-| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | blocked (Judge verification) | Satwik · `c0b462b`, `e8d51d9`, `9600685` restrict stored incident details and service hints. 12 local tests. Live access check pending. Original Rovo save `f3cbb6d` verified (V5, V6). |
+| FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | doing (Satwik) | Keep draft saves from replacing published incident links and exposing proposed fixes before review. Earlier visibility changes `c0b462b`, `e8d51d9`, `9600685` need live checks. |
 | FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | doing (Pratun) | `INC-251` passed on 1st try live; still verify `INC-204` + 1 real Jira incident (no-demo bring-your-own test) |
 | FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | done (63a0414) | Satwik · 12 Dec, Judge. [V9 verified](evidence/fd-004-mcp.png) with four tools and eight successful live calls. INC-204 at 86% on 5/5 matches. RB-checkout step 4 and 2/5 drilled. [Rehearsal](../README.md#rehearse-firedrill-in-claude-code-fd-035). |
 | FD-036 | Live-mode trigger | 17 Dec | done (f3cbb6d) | Verified live on `PLAT-33510` (Story + `incident` label → 1 automatic `INC-204` 89% comment, V10) |
