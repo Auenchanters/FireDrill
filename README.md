@@ -115,9 +115,10 @@ with local data. V9 requires an authenticated Claude Code session and actual too
 1. Use a free developer site with **only synthetic data**. In FireDrill, load the demo drills.
    Open **Settings → MCP server for coding agents** and copy the URL. Confirm its UUID matches
    the Judge app in [editions.json](editions.json). Local preview has a placeholder URL.
-2. A site admin opens [Atlassian Administration](https://admin.atlassian.com/) → **Apps → Sites →
-   your site → Connected apps → FireDrill → Tools**. Enable external access to the four tools
-   below on that installation. FireDrill displays the URL even when external access is off.
+2. In [Atlassian Administration](https://admin.atlassian.com/), a site admin expands **Apps → Sites**
+   in the sidebar and selects the test site. Under **Connected apps**, find **FireDrill** and
+   select **View app details → Tools**. Enable external access for the four tools below on that
+   installation. FireDrill displays its server URL even when external access is off.
    [Atlassian setup guide](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/)
 3. From the project directory, replace the quoted placeholder with the copied URL and run
    `claude mcp add --transport http firedrill "<copied URL>"`. Start Claude Code in the same
@@ -126,7 +127,8 @@ with local data. V9 requires an authenticated Claude Code session and actual too
 
    On a remote terminal, run `claude mcp login firedrill --no-browser` if your CLI supports it.
    Open the printed Atlassian sign-in link in the browser profile where you can open FireDrill
-   in Jira. If the test site is missing, check the account and the site settings in step 2.
+   in Jira. If the site selector is empty, check that this account can open the War Room in the
+   test project and verify step 2 on that same site. No change to **App URLs** is needed.
    If the browser cannot reach localhost after consent, copy the full address, including the
    query string after `/callback?`, into the waiting login prompt only. Keep it out of chat,
    screenshots and logs.
