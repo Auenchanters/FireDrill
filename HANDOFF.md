@@ -2,7 +2,7 @@
 
 ## 1. Status
 - 12 Dec 2026, ~19:45 IST. Updated by: Apoorv (`FD-055` listing images: logo, banner, highlights 1 & 3, extras 1, 2, 5 in `docs/listing/`). Before that, ~01:15 IST: Pravardhan (added to Developer Space `Auenchanters FireDrill`; deployed `FD-054` to Judge dev `v2.3.0` and production `v2.1.0` and verified live on Apoorv's `chowdharyapoorv26txg.atlassian.net` / `My Software Team` `KAN`). Before that: 11 Dec ~21:30 IST Apoorv (Forge CLI on Windows box; privacy URL 404 found); ~17:32 IST Pratun (deployed dev `v2.2.0` + production `v2.0.0`, enabled shareable install link).
-- ⚠ **The privacy URL on the live app is still a 404.** Developer Console points at `https://auenchanters.github.io/FireDrill/privacy.html`, but GitHub Pages is **not enabled** on the repo (`has_pages: false`, re-checked 11 Dec ~22:55 IST). Only the repo owner (`Auenchanters`, admin) can turn Pages on (Settings → Pages → Source: `main`, folder `/docs`).
+- ✅ **Privacy URL is live.** GitHub Pages enabled by the repo owner on 12 Dec 2026 (source `main`, folder `/docs`); `https://auenchanters.github.io/FireDrill/privacy.html` returns 200.
 - Last commit: see `git log -1` (pushed to `origin/main`).
 - Tests & builds: **green** — `npm test` (**89/89** across 13 files), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs` (13/13 blocks OK), `forge lint` (**0 errors / 0 warnings**), and `forge deploy` (**dev `v2.3.0` + production `v2.1.0`, both Runs on Atlassian eligible**).
 
@@ -19,7 +19,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 - **Pratun (`9a47cbe`, `57322f8`):** Created Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`), registered both App IDs in `editions.json`, deployed Judge dev `v2.2.0` + production `v2.0.0`, enabled **Sharing with anyone**, and recorded **V1–V6, V10, V11** in `docs/BLUEPRINT.md`.
 
 ## 4. In progress
-- **FD-055** `doing (Apoorv)`: images done except the ones that only exist on a live site — **highlight 2** (FireDrill issue panel on an `incident`-labelled issue, e.g. text "RedisTimeoutError on checkout"; 1840×900 + 580×330 crop), **extra 3** (Rovo coach in Rovo chat) and **extra 4** (MCP in a coding agent, after FD-035). Also left: support email, and GitHub Pages so the privacy URL stops 404ing. Instructions are in `docs/LISTING.md` → Highlight 2 and Assets.
+- **FD-055** `doing (Apoorv)`: images done except the ones that only exist on a live site — **highlight 2** (FireDrill issue panel on an `incident`-labelled issue, e.g. text "RedisTimeoutError on checkout"; 1840×900 + 580×330 crop), **extra 3** (Rovo coach in Rovo chat) and **extra 4** (MCP in a coding agent, after FD-035). Also left: support email. Instructions are in `docs/LISTING.md` → Highlight 2 and Assets.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 - **FD-004 / FD-023 (V7)** Teamwork Graph query proof (`docs/GRAPH_NOTES.md`), **FD-024** Confluence live test, **FD-031/032/035 (V9)** External MCP, **FD-034** bring-your-own-incident Rovo test.
 
@@ -28,7 +28,7 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 2. **Teamwork Graph live proof (`FD-004`, `FD-023`, V7):** resolve a Jira incident assigned to a real user on `one-atlas-snol.atlassian.net`, verify `src/services/graph.ts` query via `forge logs`, record the working query in `docs/GRAPH_NOTES.md`.
 3. **No-demo "bring your own incident" test (`FD-034`):** Clear demo data → create a Bug labelled `incident` using BLUEPRINT section 21 text → Library "+ New drill from an incident" → Rovo draft → Publish → Play → verify Live Mode on a follow-up issue.
 4. **Confluence postmortem/runbook check (`FD-024`):** create space `OPS` with `Postmortem INC-204` / `Runbook RB-checkout` on `one-atlas-snol.atlassian.net` and verify `get-verified-runbook` & `get-incident-details`.
-5. **Finish FD-055:** enable GitHub Pages (`main` → `/docs`) so the registered privacy URL stops 404ing; fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
+5. **Finish FD-055:** fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
 6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
 
 ## 6. Decisions and facts learned
@@ -40,7 +40,6 @@ Remaining for 16 Dec: **External MCP (`FD-035`, V9)**, **Teamwork Graph live pro
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Repo owner (`Auenchanters`), urgent:** enable **GitHub Pages** (Settings → Pages → `main`, `/docs`). The live app's privacy link 404s until then.
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.

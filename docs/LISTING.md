@@ -153,7 +153,7 @@ The Readiness tab: for each service, how many of its responders have passed its 
 | Pricing | Free |
 | Category | *(P1 to pick in the form; "Reports & analytics" and "IT & helpdesk" both fit)* |
 | Partner name | Auenchanters |
-| Privacy policy URL | <https://auenchanters.github.io/FireDrill/privacy.html> — **404 until GitHub Pages is on**, see "Open items" |
+| Privacy policy URL | <https://auenchanters.github.io/FireDrill/privacy.html> (live; GitHub Pages from `main` `/docs`) |
 | Support email | **TODO (P1)** — Developer Console uses <https://github.com/Auenchanters/FireDrill/issues> for now |
 | Documentation URL | <https://github.com/Auenchanters/FireDrill> |
 
@@ -205,8 +205,5 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- **Publish the privacy page (repo owner).** [docs/privacy.html](privacy.html) is written and Developer Console
-  already points at `https://auenchanters.github.io/FireDrill/privacy.html`, which **404s** until GitHub Pages
-  is enabled (Settings → Pages → Source: `main`, folder `/docs`).
 - **Support email (P1).** Needed before submission; goes in the table above and in `docs/privacy.html`.
 - **Highlight 2 and extras 3–4** — capture on the live site, as described above.
