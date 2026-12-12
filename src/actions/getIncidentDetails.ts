@@ -4,9 +4,10 @@ import {
 } from '../shared/format';
 import type { IncidentMemory } from '../shared/types';
 import { findConfluencePage } from '../services/confluence';
-import { getIncident, listDrills } from '../services/db';
+import { getAllSettings, getIncident, listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
 import { findLinkedPagesViaGraph } from '../services/graph';
+import { enrichVisibleIncident } from '../services/incidents';
 import { getJiraIssue, mapJiraIssueToIncident } from '../services/jira';
 
 interface IncidentPayload {
@@ -32,23 +33,16 @@ export async function handler(
       return "FireDrill couldn't fetch incident details because no issueKey was provided. Try passing a Jira issue key or incident ID.";
     }
 
-    let incident: IncidentMemory | null = await getIncident(issueKey);
-    let jiraIssueId: string | undefined;
-
+    let incident: IncidentMemory | null = null;
     const jiraIssue = await getJiraIssue(issueKey, 'asUser');
     if (jiraIssue) {
-      jiraIssueId = jiraIssue.id;
       const mapped = mapJiraIssueToIncident(jiraIssue);
-      incident = incident
-        ? {
-            ...mapped,
-            trap: incident.trap || mapped.trap,
-            verifiedFix: incident.verifiedFix || mapped.verifiedFix,
-            postmortem: incident.postmortem || mapped.postmortem,
-            runbookRef: incident.runbookRef || mapped.runbookRef,
-            drillId: incident.drillId || mapped.drillId,
-          }
-        : mapped;
+      incident = enrichVisibleIncident(mapped, await getIncident(mapped.id));
+    } else if ((await getAllSettings()).demoMode) {
+      // A missing Jira response may mean access was revoked. Only the enabled
+      // synthetic fixtures may be read directly from incident memory.
+      const saved = await getIncident(issueKey);
+      if (saved?.isDemo && saved.id === issueKey) incident = saved;
     }
 
     if (!incident) {
@@ -57,6 +51,7 @@ export async function handler(
 
     let postmortem = incident.postmortem ?? '';
     const cloudId = context?.cloudId ?? payload?.context?.cloudId;
+    const jiraIssueId = jiraIssue?.id;
 
     if (isJudgeEdition()) {
       if (jiraIssueId && cloudId) {
