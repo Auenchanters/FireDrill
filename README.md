@@ -122,6 +122,11 @@ with local data. V9 requires an authenticated Claude Code session and actual too
    `claude mcp add --transport http firedrill "<copied URL>"`. Start Claude Code in the same
    directory. Use `/mcp` to authenticate, choose the developer site and review the consent screen.
    [Claude Code MCP guide](https://code.claude.com/docs/en/mcp)
+
+   On a remote terminal, run `claude mcp login firedrill --no-browser` if your CLI supports it.
+   Open the printed link. If your browser cannot reach localhost after consent, copy the entire
+   redirect URL into the waiting login prompt only. If login times out, start a new login and use
+   the new link. Run `claude mcp get firedrill` to check the connection.
 4. Inspect FireDrill's tools in `/mcp`. Expect exactly the four below. If either
    `get-incident-details` or `save-drill-scenario` appears, stop and check the installation.
 
