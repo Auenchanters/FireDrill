@@ -1105,17 +1105,22 @@ console.log(`manifest.yml built for ${edition}`);
 ```json
 {
   "scripts": {
-    "test": "vitest run",
+    "test": "node scripts/ensure-edition.mjs && vitest run",
+    "typecheck": "node scripts/ensure-edition.mjs && tsc --noEmit",
     "ui:build": "npm --prefix static/main-ui run build",
     "build:judge": "node scripts/build-manifest.mjs --edition=judge",
     "build:marketplace": "node scripts/build-manifest.mjs --edition=marketplace",
-    "deploy:judge": "npm test && npm run ui:build && npm run build:judge && forge lint && forge deploy",
-    "deploy:marketplace": "npm test && npm run ui:build && npm run build:marketplace && forge lint && forge deploy -e production"
+    "deploy:judge": "npm run build:judge && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy",
+    "deploy:marketplace": "npm run build:marketplace && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy -e production"
   }
 }
 ```
 
-⚠ Note: `forge deploy` uses the `app.id` in `manifest.yml`, so switching editions switches apps. Always run the right `build:*` right before deploying. Day-to-day development uses the **judge** edition.
+`forge deploy` uses the app ID in the generated manifest. Both deployment scripts generate
+the target manifest and runtime flag before tests, typechecking and the UI build. Each step
+must succeed before the next one runs. Judge uses the configured default Forge environment.
+Check it with `forge settings list` before deploying. Marketplace targets production.
+For an offline check, run `npm test -- test/tooling/deploy-editions.test.mjs`.
 
 ---
 

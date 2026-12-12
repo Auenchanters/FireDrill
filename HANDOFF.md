@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 13 Dec 2026, 00:01 IST · Satwik / Codex · `31b2f0c` FD-025, `e018049` FD-033. Both editions passed 150/150 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and all 13 listing checks passed. Judge generated last.
+- 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. Both editions passed 154/154 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and 13 listing checks passed. Judge generated last.
 - **V9 verified live.** Judge MCP returned 8/8 expected results. **V7 open.** The Judge app is absent from Satwik’s My apps. Earlier Forge CLI 16.1.0 authentication succeeded but listing Judge development installations and lint were denied. No new deployment.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
@@ -10,6 +10,7 @@
 - 16 Dec minimum winning version. External MCP matching works. Next verify the new development build, including a judge-created Jira incident becoming a playable drill. Graph and Confluence need separate live proof.
 
 ## 3. Done this session
+- `2104d6b` resumed FD-005. `7e48c3e` fixed the deployment order in `package.json` and added `test/tooling/deploy-editions.test.mjs`. Both commands now generate the intended app ID and flag before testing and typechecking. Kept the same targets. Both npm scripts passed an offline run with the opposite edition preselected and stand-ins for checks and Forge. Each stopped on simulated generation, test, typecheck, UI build and lint failures. No deployment.
 - `79bb599` / `947372d` resumed FD-025 / FD-033. `e018049` changed `src/actions/saveDrillScenario.ts` to preserve existing incident records and cache only a Jira snapshot for a new source.
 - `31b2f0c` updated `src/services/incidents.ts`, `src/actions/getIncidentDetails.ts` and `src/actions/getVerifiedRunbook.ts`. Reads select published drills by source, including on installations with old cached draft advice. Added 13 tests across `test/actions`, `test/services` and `test/triggers`. See BLUEPRINT sections 12, 13 and 25.
 - Reproduced proposed advice in matches, runbooks, incident details, the issue panel and a simulated Jira comment before the fix. Rechecked both editions with in-memory SQLite and simulated Atlassian responses. The first draft stayed out, publishing made it available, a pending replacement preserved the first published result, and publishing the replacement switched link and advice together. Also checked legacy rows, updated Jira text, revoked access, the seeded demo link and a new drill from INC-251.
@@ -31,8 +32,10 @@
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
-1. **FD-005 / FD-004** App admin adds Satwik to the Judge app as a Developer. Confirm the Judge UUID in [My apps](https://developer.atlassian.com/console/myapps/) and the development installation under Monitor → Installations. Use the matching account for Forge CLI. The target must be a team-owned developer site with only synthetic data.
-2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** Confirm `forge whoami` and `forge install list -e development`. Test, build the Judge edition and UI, lint, deploy explicitly to the verified development environment and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts for V7. REST and demo data can both populate Readiness.
+Satwik requested offline work only. Defer the steps below that need sign-in. An existing contributor can perform the development checks when the team resumes live work.
+
+1. **FD-005 / FD-004** Use a Judge Developer contributor account. Confirm the Judge UUID in [My apps](https://developer.atlassian.com/console/myapps/) and the development installation under Monitor → Installations. Use the matching account for Forge CLI. The target must be a team-owned developer site with only synthetic data.
+2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** Confirm `forge whoami`, `forge settings list` and `forge install list -e development`. Generate Judge, test, typecheck, build the UI, lint, deploy explicitly to the verified development environment and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts for V7. REST and demo data can both populate Readiness.
 3. **FD-025 / FD-033 (Satwik)** Run the [draft visibility check](docs/BLUEPRINT.md#25-testing-and-qa) on the new development build, including replacement drafts. Compare a user who can read that issue with a test user who cannot. Check the matcher, issue panel and incident-details action. No source key, text or fix should come from incident history for the second user. Confirm demo fixtures still work with demo mode on.
 4. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
 5. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
@@ -61,7 +64,7 @@
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Judge app admin** Add Satwik’s Forge account as a [Developer contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/) on the Judge app via Contributors → Add contributors. Site access and app contributor access are separate. No production changes needed.
+- **If Satwik resumes deployment work** The Judge app admin can add the Forge account as a [Developer contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/) on the Judge app via Contributors → Add contributors. Site access and app contributor access are separate. No production changes needed.
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.

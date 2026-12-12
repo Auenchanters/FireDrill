@@ -101,9 +101,13 @@ One teammate builds until their AI usage runs low, then hands off; the next team
 | `npm run typecheck` | TypeScript check, no output files |
 | `npm run build:judge` | Generates `manifest.yml` + edition flag for the judge edition (day-to-day) |
 | `npm run build:marketplace` | Same for the free Jira-only Marketplace edition |
-| `npm run deploy:judge` | test → UI build → manifest → `forge lint` → `forge deploy` |
+| `npm run deploy:judge` | Build Judge → test → typecheck → UI build → Forge lint → deploy to the configured default environment |
+| `npm run deploy:marketplace` | Run the same checks for Marketplace and deploy that app to production |
 
 `manifest.yml` is generated and gitignored: edit `manifest.template.yml`, then run a `build:*` script.
+Both deploy commands regenerate the app ID and runtime flag before running checks. A failed step
+stops the chain. Check the Judge environment with `forge settings list` before deploying.
+To test switching editions offline, run `npm test -- test/tooling/deploy-editions.test.mjs`.
 
 ## Rehearse FireDrill in Claude Code (FD-035)
 
