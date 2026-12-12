@@ -42,7 +42,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (`issuetype` detection, `isIncident` label fallback on `PLAT-33510`, ADF comment posted) |
 | FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` deployed (graceful `[]` fallback verified); V7 live query proof → `docs/GRAPH_NOTES.md` still pending |
 | FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` deployed & Confluence installed; needs test against a real Confluence postmortem/runbook page |
-| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | blocked (Judge verification) | Satwik · `970705b` restricts real memory to the current Jira search. 9 new local tests. Needs live visibility check after deployment. Original merge `62ab4e5` verified on `one-atlas-snol.atlassian.net`. |
+| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | doing (Satwik) | Keep unreviewed drill guidance out of incident reads. Preserve current Jira guidance, prior published drills and demo data. Jira visibility fix `970705b` needs live checks. |
 
 ## P4 Rovo, MCP & live mode
 
