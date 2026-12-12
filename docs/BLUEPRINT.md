@@ -1343,7 +1343,7 @@ Fix summary: "Drain slow partner webhooks to the dead-letter queue and throttle 
 Summary: `Search results empty after index rebuild`
 Description:
 ```
-What happened: After the nightly rebuild, search-api returned 0 results for 35 minutes. Error rate stayed 0% because empty results are valid responses.
+What happened: After the nightly rebuild, search-api returned 0 results for 35 minutes. The indexer logged EmptyIndexError. Error rate stayed 0% because empty results are valid responses.
 Wrong move: On-call restarted search-api twice; the index was still empty and the restart dropped the query cache.
 Verified fix: Point the search alias back to the previous index (products_v41), then re-run the rebuild with validation on.
 Services: search-api depends on search-index and product-db.
@@ -1427,7 +1427,7 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 - **FD-033** Actions `get-incident-details`, `save-drill-scenario` (validator loop, draft only, `nextDrillId`).
 - **FD-034** SKILL.md with schema + DRILL-101 example; agent prompt tuning. *Done:* Rovo turns INC-251, INC-204 and one real SHOP incident into drafts that pass validation (≤ 1 retry).
 - **FD-035** External MCP on; Claude Code demo rehearsed 5× (RedisTimeoutError → INC-204).
-- **FD-036** Live-mode trigger (section 15). *Done:* new SHOP Incident "RedisTimeoutError on checkout" gets exactly one comment, and a Bug with label `incident` also gets one.
+- **FD-036** Live-mode trigger (section 15). *Done:* new SHOP Incident "RedisTimeoutError on checkout-api" gets exactly one comment, and a Bug with label `incident` also gets one.
 - **FD-037** (stretch, only if V12 = yes) Assignable agent: assigning an incident to "FireDrill Incident Coach" builds a draft drill and comments the draft ID. Never at the cost of FD-031–036.
 - **FD-038** Watch the "Build AI workflows with Forge and Rovo" recording (and the Remote Agents one if available); fill section 2.7. **Day 1.**
 
@@ -1480,12 +1480,16 @@ Daily: 10:00 standup (10 min) · PRs by 20:00 · P1 deploy + smoke test 21:00.
 - [ ] Blast map turns orders-api + billing-worker red after c1b
 - [ ] Rovo: "Turn INC-251 into a FireDrill drill" → valid draft appears in Library → Publish works
 - [ ] Claude Code: match "RedisTimeoutError checkout-api" → INC-204
-- [ ] New SHOP Incident with "RedisTimeoutError" → exactly one comment
+- [ ] With demo drills loaded, create a Bug labelled `incident` with summary `RedisTimeoutError on checkout-api`, no component or description → exactly one comment naming INC-204 and DRILL-101
 - [ ] Readiness shows checkout-api with responders
 
 **Clean-site test (19–20 Dec, by someone who didn't build it):** install from the link as site admin on a **fresh Jira Software site with no Incident issue type**; follow Devpost judge steps word for word; play a drill within 30 s; try to break it (no drills, unknown service, empty symptom, invalid JSON, non-incident issue); light/dark; 1280 px.
 
-**No-demo test ("not a hardcoded demo path"):** Clear demo data → create a Bug with label `incident` using the sample text in section 21 → Library → New drill from an incident → Rovo draft passes validation → Publish → play to the end → create a second issue with "search results empty after index rebuild" → live-mode comment names the new incident and drill. Must pass before the early submission.
+**No-demo test** (required before early submission). Follow the [README walkthrough](../README.md#turn-your-own-incident-into-a-drill) on a fresh developer installation with Rovo enabled. Apply the `incident` label to each Bug at creation and leave components empty.
+
+1. Choose **Use my own incidents**, create a Bug with the section 21 sample and move it to Done.
+2. Generate a draft in the Drill Library, refresh, preview, publish and play to the end.
+3. Create a second Bug with summary `search-api: Search results empty after index rebuild (EmptyIndexError)` and an empty description. Expect one Live Mode comment naming the first Bug, its fix and the new drill.
 
 **Criteria review (17 Dec, whole team, 30 min):** score our own build 1–5 on each of the five criteria in section 2.3 and fix the lowest first.
 
@@ -1505,8 +1509,8 @@ Daily: 10:00 standup (10 min) · PRs by 20:00 · P1 deploy + smoke test 21:00.
 1. Install FireDrill on Jira with the install link **as a site admin** (Rovo must be on for the site). Open any project → "FireDrill War Room" → **Try the demo drills** → play DRILL-101 (try "Restart the primary database").
 2. Optional: connect Confluence in Atlassian Administration.
 3. Rovo chat → "FireDrill Incident Coach" → "Turn INC-251 into a FireDrill drill" or "What happened last time checkout-api was slow?"
-4. **Try it with your own incident:** create any issue (a Bug is fine) with the label `incident`, describing what happened, the wrong move and the fix (sample text in the README). Drill Library → **New drill from an incident** → pick it → Rovo writes a draft → Publish → play it.
-5. Live mode: create another issue with the label `incident` (add the label while creating) and the text "RedisTimeoutError on checkout" → a FireDrill comment appears with the matching past incident.
+4. **Try it with your own incident.** Create a Bug labelled `incident` with the [README sample](../README.md#turn-your-own-incident-into-a-drill) and move it to Done. In **Drill Library → + New drill from an incident**, choose **Turn into drill** and send the Rovo prompt. After Rovo saves the draft, refresh the Library, preview, publish and play it.
+5. **Live Mode.** With demo drills loaded, create a Bug with summary `RedisTimeoutError on checkout-api` and an empty description. Add the label `incident` while creating it. Expect one FireDrill comment with the matching checkout incident and drill. With demo data off, use the search follow-up in the README instead.
 6. Optional MCP: admin enables external MCP for FireDrill (Administration → Apps → Sites → Connected apps); add `https://mcp.atlassian.com/forge/<appId>` to Claude Code or Cursor (Settings tab has a Copy button); ask it to match "RedisTimeoutError checkout-api".
 
 **Explanation of the technology requirement (Devpost template, P1 + P4):**

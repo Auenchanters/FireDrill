@@ -7,6 +7,58 @@ in Jira, in Rovo chat, and inside the developer's coding agent (MCP).
 Atlassian Forge app for **Codegeist 2026**, category *Apps for Software Teams*. The full design is
 [docs/BLUEPRINT.md](docs/BLUEPRINT.md).
 
+## Judge walkthrough
+
+Use a free Jira developer site with synthetic data and the Judge edition installed. Open
+**FireDrill War Room** in a project. Both examples use the default 60% Live Mode threshold.
+Create each Bug with the label `incident` **before clicking Create**. Adding the label later
+doesn't fire the issue-created trigger. No Incident issue type or Jira component is required.
+
+### Try the demo drills
+
+Choose **Try the demo drills** and play **Checkout latency +400%**.
+
+1. Restart the primary database. Watch orders-api and billing-worker turn red on the Blast
+   Map. Inspect the Redis connection pool, then set `RETRY_JITTER=true`. Expect 55/100.
+2. Choose **Replay drill**, check the checkout-api dashboards, ask who knows this service,
+   then set the same flag. Expect 100/100.
+
+Create a labelled Bug with this summary and an empty description.
+
+**Checkout summary** `RedisTimeoutError on checkout-api`
+
+Look for one FireDrill comment naming the checkout retry storm, warning about restarting the
+primary database and recommending `RETRY_JITTER=true`. It should include the drill ID.
+
+### Turn your own incident into a drill
+
+This path needs Rovo. It also works without demo data. To test it in isolation, choose
+**Use my own incidents** on a fresh installation. Create a labelled Bug with these fields.
+
+**Search summary** `Search results empty after index rebuild`
+
+**Search description**
+
+```text
+What happened: After the nightly rebuild, search-api returned 0 results for 35 minutes. The indexer logged EmptyIndexError. Error rate stayed 0% because empty results are valid responses.
+Wrong move: On-call restarted search-api twice; the index was still empty and the restart dropped the query cache.
+Verified fix: Point the search alias back to the previous index (products_v41), then re-run the rebuild with validation on.
+Services: search-api depends on search-index and product-db.
+```
+
+1. Move this issue to **Done**. Note its Jira key.
+2. In **Drill Library → + New drill from an incident**, find that key, choose **Turn into drill**
+   and send the suggested prompt to FireDrill Incident Coach.
+3. Once Rovo saves the draft, click **Refresh** in the Library. Check the source key and
+   choose **Preview**. Return to the Library, **Publish** the drill and **Play** it to the
+   end. Note the drill ID.
+4. Create a second Bug with the `incident` label, this summary and an empty description.
+
+**Search follow-up** `search-api: Search results empty after index rebuild (EmptyIndexError)`
+
+Check for one FireDrill comment on the second Bug. It should name the first Bug's key and the
+new drill ID, warn about restarting search-api and suggest switching back to `products_v41`.
+
 ## Start here (every teammate)
 
 1. Install Node.js 22 LTS or 24 LTS, Git, and your coding agent (Claude Code, Antigravity, Cursor...).
