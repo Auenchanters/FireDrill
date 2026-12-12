@@ -65,5 +65,11 @@ Checked through Forge MCP on 12 Dec 2026 against Atlassian's [direct object quer
    resolver again after any change. Avoid logging response bodies or personal data.
 6. Record the date, deployed version, confirmed query, scopes and redacted counts here.
    Update [V7](BLUEPRINT.md#30-day-1-verification-list) and the [board](STATUS.md).
-   FD-004 also requires the [Claude Code tool list](../README.md#rehearse-firedrill-in-claude-code-fd-035)
-   and a redacted screenshot. V9 remains a separate live check.
+
+## Separate MCP check for FD-004
+
+On 12 Dec 2026, Claude Code 2.1.346 authenticated to the Judge MCP endpoint and listed
+exactly four tools. The [redacted terminal report](evidence/fd-004-mcp.png) shows the tool list
+and [eight live calls](../README.md#rehearse-firedrill-in-claude-code-fd-035). Both responder
+tools returned the five demo responders. This verifies V9. V7 still requires resolver logs
+showing a real Graph result from a synthetic Jira issue on the development build.

@@ -107,8 +107,16 @@ One teammate builds until their AI usage runs low, then hands off; the next team
 
 ## Rehearse FireDrill in Claude Code (FD-035)
 
-Run `npm test -- test/actions/mcp.test.ts` for the offline check. It exercises the four handlers
-with local data. V9 requires an authenticated Claude Code session and actual tool calls.
+**Verified 12 Dec 2026.** On the Judge test installation, Claude Code 2.1.346 listed only the
+four read-only tools below. All eight calls passed. Five independent searches for
+`RedisTimeoutError checkout-api` returned `INC-204` first at 86%, with `DRILL-101`.
+The runbook returned `RB-checkout step 4`. Both responder tools agreed on 2 of 5 drilled.
+The [redacted terminal report](docs/evidence/fd-004-mcp.png) shows the live results.
+A local test driver supplied the tool inputs to the authenticated client. This checked the
+MCP calls without asking a language model to choose a tool.
+
+Run `npm test -- test/actions/mcp.test.ts` for a separate offline check of the four handlers
+with local data.
 
 ### Connect the Judge installation
 
@@ -139,9 +147,13 @@ with local data. V9 requires an authenticated Claude Code session and actual too
 
 **Using another email?** Ask the site admin to [invite that account](https://support.atlassian.com/user-management/docs/invite-a-user/)
 to Jira on the test site and grant it project access. Confirm the War Room opens in that account
-before starting OAuth. For development deployments, the app admin separately
-[adds a Forge contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/)
-on the Judge app with the Developer role.
+before starting OAuth.
+
+**Checking deployment access without the CLI?** Open [My apps](https://developer.atlassian.com/console/myapps/),
+select FireDrill and check **App ID** against the Judge entry in [editions.json](editions.json).
+Check **Your role** on Overview and the environment under [Monitor → Installations](https://developer.atlassian.com/platform/forge/view-app-installations/).
+For development deployment, the app admin can [add a Forge contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/)
+with the Developer role. This step is separate from MCP sign-in.
 
 ### Verify the calls
 
