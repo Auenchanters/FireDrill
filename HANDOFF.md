@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, 22:35 IST · Satwik / Codex · `970705b` FD-025. Judge typecheck and 125/125 tests green on Node 22.24.0. FD-033 direct lookup still in progress.
+- 12 Dec 2026, 22:42 IST · Satwik / Codex · `9600685` FD-033. Both editions generated, typechecked and passed 137/137 tests on Node 22.24.0. UI build and all 13 listing checks passed.
 - Forge CLI 16.1.0 authenticated but cannot list Judge development installations or lint. The app admin must give this account contributor access. No new deploy or live Graph proof. V7 and V9 remain open.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
@@ -11,30 +11,33 @@
 
 ## 3. Done this session
 - `cfa8645` / `4f41b72` reopened FD-025 and FD-033. `970705b` restricted `src/services/incidents.ts` to real results visible in the current Jira search, plus enabled demo fixtures. Nine added tests across `test/services/incidents.test.ts` and `test/actions/mcp.test.ts`.
+- `c0b462b` restricted `src/actions/getIncidentDetails.ts` to the user-visible Jira issue or an enabled synthetic fixture. `e8d51d9` covered HTTP 401, 403, 404 and 500 when the app can still see the same issue. `9600685` limits service hints to the current incident and published drills. Twelve tests in `test/actions/incident-details.test.ts`.
+- The local rehearsal no longer returned hidden issue text or posted a new comment after the source issue was removed from simulated Jira.
 - `914c2e2` FD-005 claim in `docs/STATUS.md`. `2742e91` added the incident sample and corrected the Live Mode instructions in README and BLUEPRINT. `e2cf2d0` added 5 tests in `test/triggers/judge-walkthrough.test.mjs`. No matcher changes.
 - Local rehearsal with an in-memory database and simulated Atlassian responses passed. Loaded demo twice, played 55/100 and 100/100, checked Blast Map state, readiness, the issue panel, four action handlers and five checkout matches. A hand-written search draft passed validation, preview, publish and play. The follow-up got one comment on sequential redelivery.
-- Rechecked Forge CLI access. Claude Code reached the Judge MCP endpoint but OAuth did not complete. No authenticated tool list or calls.
+- Rechecked Forge CLI access. Site admin enablement of external MCP reported by Satwik. Claude Code reached the Judge MCP endpoint and requested OAuth. No authenticated tool list or calls yet.
 - Existing responder implementation `c5724d9` reuses the resolved incident search and falls back to Jira per issue. Query and proof procedure in [Graph notes](docs/GRAPH_NOTES.md).
 
 ## 4. In progress
-- **FD-033 (Satwik)** Apply the same visibility check to `src/actions/getIncidentDetails.ts`. The action still returns stored real issue details when the user lookup fails. Test that case and demo mode. FD-025 and FD-033 need a live verification pass.
-- **FD-005 (Satwik)** Development deployment and section 25 live smoke tests still pending. Repeated Judge installation list and lint with the authenticated CLI. Both denied access, latest lint request ID `fa4e30466fc84317a4e841af60d30bc5`.
+- **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
+- **FD-005 (Satwik)** Development deployment and section 25 live smoke tests still pending. Repeated Judge installation list and lint with the authenticated CLI. Both denied access, latest lint request ID `1fb97882fdcf437dbbafbad6ee727915`.
 - **FD-004 (Satwik)** pending authenticated developer deployment, signed-in resolver proof and Claude Code screenshot. See [Graph notes](docs/GRAPH_NOTES.md) for the candidate query, scopes and success criteria. Local tests use mocked platform responses.
 - **FD-035 (Satwik)** blocked on authenticated access. No live runs recorded. The offline fixture returns INC-204 at 86% for `RedisTimeoutError checkout-api`, RB-checkout step 4, and 2/5 drilled. Live scores vary with the corpus.
 - **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3), MCP after FD-035 (extra 4) and support email. See `docs/LISTING.md`.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
-1. **FD-035 / FD-031 / FD-032** Use a synthetic-data-only developer site for the rehearsal, due to the cached incident visibility issue below. Follow [README](README.md#rehearse-firedrill-in-claude-code-fd-035) with the Judge installation. Admin enables external MCP. Verify all four calls from Claude Code, repeat matcher five times and save redacted evidence. Record actual results in BLUEPRINT section 30 V9 and the board. No production deploy needed for these tests.
+1. **FD-035 / FD-031 / FD-032** Use a synthetic-data-only developer site. The deployed builds predate the visibility fixes. Follow [README](README.md#rehearse-firedrill-in-claude-code-fd-035) with the Judge installation. Verify all four calls from Claude Code, repeat matcher five times and save redacted evidence. Record actual results in BLUEPRINT section 30 V9 and the board. No production deploy needed.
 2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** After the Judge app admin grants contributor access, verify the development installation, deploy the Judge development build and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts and update V7. A populated screen alone may reflect REST fallback.
-3. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
-4. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
-5. **Finish FD-055:** fill the support email in `docs/privacy.html` & `docs/LISTING.md`; capture **highlight 2** (issue panel) and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`. Everything else is already in `docs/listing/`; after any UI change, re-run `node docs/listing/capture.mjs` with the local preview up instead of editing images.
-6. **Marketplace edition (`FD-006`):** `npm run deploy:marketplace` to `production` and submit for listing by 18 Dec.
+3. **FD-025 / FD-033 (Satwik)** On the new development build, cache a synthetic source by generating a draft. Compare a user who can read that issue with a test user who cannot. Check the matcher, issue panel and incident-details action. No source key, text or fix should come from incident history for the second user. Confirm demo fixtures still work with demo mode on.
+4. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
+5. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
+6. **FD-055 (Apoorv)** Fill the support email in `docs/privacy.html` and `docs/LISTING.md`. Capture highlight 2 and extras 3–4 on the live site to the specs in `docs/LISTING.md` and save them into `docs/listing/`.
+7. **FD-006** Marketplace production deployment and submission by 18 Dec.
 
 ## 6. Decisions and facts learned
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
-- **P3/P4, before using real data.** FD-025 no longer returns SQL-only real issues on an empty search. The active Jira search is capped at 100 resolved issues. Check the separate direct action in FD-033. Live Mode runs as the app and a destination issue's audience may differ from that of the matched issue. Review this before enabling it on mixed-access projects.
+- **P3/P4, before using real data.** FD-025 excludes SQL-only real issues, including on search failure. The Jira search is capped at 100 resolved issues. FD-033 looks up a specific issue as the user. Live Mode uses the app's access and a destination issue's audience may differ from that of the matched issue. Review this before enabling it on mixed-access projects. Published drills remain separate shared content.
 - **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission. `saveDrillScenario.ts` also writes the draft ID and missing trap/fix into incident memory before publication, so matcher output can include unreviewed content.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
@@ -52,7 +55,7 @@
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Site admin / Satwik:** Judge dev app contributor access for Forge lint, deploy and logs (FD-004). Claude Code OAuth and external MCP enablement for the FD-035 rehearsal.
+- **Judge app admin / Satwik** Grant contributor access to the Judge app for development lint, deployment and logs. Complete Claude Code OAuth for the FD-035 rehearsal.
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
