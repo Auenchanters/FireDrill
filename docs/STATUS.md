@@ -53,7 +53,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
 | FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | done (f3cbb6d) | Verified live via Rovo on `one-atlas-snol.atlassian.net`: `INC-251` → valid draft `DRILL-104` saved on 1st try (V5, V6) |
 | FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | doing (Pratun) | `INC-251` passed on 1st try live; still verify `INC-204` + 1 real Jira incident (no-demo bring-your-own test) |
-| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | todo | V9 (`https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`) |
+| FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | doing (Satwik) | V9 (`https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`) |
 | FD-036 | Live-mode trigger | 17 Dec | done (f3cbb6d) | Verified live on `PLAT-33510` (Story + `incident` label → 1 automatic `INC-204` 89% comment, V10) |
 | FD-037 | (stretch) Assignable agent | – | todo | Only if V12 = yes |
 | FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | todo | V15 |
