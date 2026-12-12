@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, 23:50 IST · Satwik / Codex · `63a0414` FD-035, runtime `9600685`. Judge rechecked on Node 22.24.0. All 137 tests, typecheck, UI build and 13 listing checks passed. Marketplace previously passed 137/137 and typecheck.
+- 13 Dec 2026, 00:01 IST · Satwik / Codex · `31b2f0c` FD-025, `e018049` FD-033. Both editions passed 150/150 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and all 13 listing checks passed. Judge generated last.
 - **V9 verified live.** Judge MCP returned 8/8 expected results. **V7 open.** The Judge app is absent from Satwik’s My apps. Earlier Forge CLI 16.1.0 authentication succeeded but listing Judge development installations and lint were denied. No new deployment.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
@@ -10,6 +10,9 @@
 - 16 Dec minimum winning version. External MCP matching works. Next verify the new development build, including a judge-created Jira incident becoming a playable drill. Graph and Confluence need separate live proof.
 
 ## 3. Done this session
+- `79bb599` / `947372d` resumed FD-025 / FD-033. `e018049` changed `src/actions/saveDrillScenario.ts` to preserve existing incident records and cache only a Jira snapshot for a new source.
+- `31b2f0c` updated `src/services/incidents.ts`, `src/actions/getIncidentDetails.ts` and `src/actions/getVerifiedRunbook.ts`. Reads select published drills by source, including on installations with old cached draft advice. Added 13 tests across `test/actions`, `test/services` and `test/triggers`. See BLUEPRINT sections 12, 13 and 25.
+- Reproduced proposed advice in matches, runbooks, incident details, the issue panel and a simulated Jira comment before the fix. Rechecked both editions with in-memory SQLite and simulated Atlassian responses. The first draft stayed out, publishing made it available, a pending replacement preserved the first published result, and publishing the replacement switched link and advice together. Also checked legacy rows, updated Jira text, revoked access, the seeded demo link and a new drill from INC-251.
 - **FD-035 / V9** · `45bf0ea` clarified [Connected apps](README.md#connect-the-judge-installation). `63a0414` recorded the [redacted terminal report](docs/evidence/fd-004-mcp.png) in README, BLUEPRINT and GRAPH_NOTES. Satwik confirmed War Room access and enabled tools for the Judge rehearsal on `chowdharyapoorv26txg` (KAN).
 - **12 Dec, 23:46 IST** · Claude Code 2.1.346 authenticated to Judge via OAuth. Exactly four read-only tools. Five separate `match-past-incident` calls with `RedisTimeoutError checkout-api` returned INC-204 at 86%, the primary DB warning, `RETRY_JITTER=true` and DRILL-101. `get-verified-runbook` returned RB-checkout step 4. `find-service-responders` and `get-service-readiness` agreed on 2 of 5 demo responders drilled.
 - A temporary local driver supplied fixed tool requests without model inference. Claude Code executed all eight calls against Atlassian. Logged the client out, verified it required authentication and removed the temporary installation. The rehearsal covers the existing deployed app. It does not prove the newer local visibility fixes or Graph.
@@ -22,7 +25,7 @@
 
 ## 4. In progress
 - **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
-- **FD-005 (Satwik)** Development deployment and section 25 live smoke tests still pending. Repeated Judge installation list and lint with the authenticated CLI. Both denied access, latest lint request ID `1fb97882fdcf437dbbafbad6ee727915`.
+- **FD-005 (Satwik)** Development deployment and section 25 smoke tests still pending. Latest `forge lint -e development` requires login. Previous authenticated Judge installation list and lint were denied, lint request ID `1fb97882fdcf437dbbafbad6ee727915`.
 - **FD-004 (Satwik)** MCP tool list captured. Awaiting development deployment and signed-in resolver proof. See [Graph notes](docs/GRAPH_NOTES.md) for the query, scopes and success criteria. Local tests use mocked platform responses.
 - **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3), a coding-agent screenshot for the listing (extra 4) and support email. See `docs/LISTING.md`.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
@@ -30,16 +33,18 @@
 ## 5. Next steps, in order
 1. **FD-005 / FD-004** App admin adds Satwik to the Judge app as a Developer. Confirm the Judge UUID in [My apps](https://developer.atlassian.com/console/myapps/) and the development installation under Monitor → Installations. Use the matching account for Forge CLI. The target must be a team-owned developer site with only synthetic data.
 2. **FD-005 / FD-004 (Satwik) / FD-023 (Pratun)** Confirm `forge whoami` and `forge install list -e development`. Test, build the Judge edition and UI, lint, deploy explicitly to the verified development environment and run [section 25](docs/BLUEPRINT.md#25-testing-and-qa). Follow [the Graph check](docs/GRAPH_NOTES.md#live-check-on-the-judge-developer-site). Record positive Graph responder counts for V7. REST and demo data can both populate Readiness.
-3. **FD-025 / FD-033 (Satwik)** On the new development build, cache a synthetic source by generating a draft. Compare a user who can read that issue with a test user who cannot. Check the matcher, issue panel and incident-details action. No source key, text or fix should come from incident history for the second user. Confirm demo fixtures still work with demo mode on.
+3. **FD-025 / FD-033 (Satwik)** Run the [draft visibility check](docs/BLUEPRINT.md#25-testing-and-qa) on the new development build, including replacement drafts. Compare a user who can read that issue with a test user who cannot. Check the matcher, issue panel and incident-details action. No source key, text or fix should come from incident history for the second user. Confirm demo fixtures still work with demo mode on.
 4. **FD-034 / FD-007 (Pratun)** Follow [the no-demo walkthrough](README.md#turn-your-own-incident-into-a-drill) on an empty developer installation. Record the actual source issue, drill ID and Live Mode comment.
 5. **FD-024 (Pratun)** Test the OPS runbook and postmortem with a fixture that actually invokes Confluence. Confirm from evidence that the page excerpt came from Confluence.
 6. **FD-055 (Apoorv)** Fill the support email in `docs/privacy.html` and `docs/LISTING.md`. Capture highlight 2 and extras 3–4 to the specs in `docs/LISTING.md` and save them into `docs/listing/`. The FD-004 image is a redacted test report. Extra 4 still needs a live coding-agent UI capture.
 7. **FD-006** Marketplace production deployment and submission by 18 Dec.
 
 ## 6. Decisions and facts learned
+**FD-025 / FD-033** Incident reads preserve current Jira guidance. The highest numbered published drill for that source supplies a link and missing advice. This is creation order among published drills, since the schema has no publication timestamp. A draft can still be previewed in the Library.
+
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
 - **P3/P4, before using real data.** FD-025 excludes SQL-only real issues, including on search failure. The Jira search is capped at 100 resolved issues. FD-033 looks up a specific issue as the user. Live Mode uses the app's access and a destination issue's audience may differ from that of the matched issue. Review this before enabling it on mixed-access projects. Published drills remain separate shared content.
-- **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission. `saveDrillScenario.ts` also writes the draft ID and missing trap/fix into incident memory before publication, so matcher output can include unreviewed content.
+- **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
 - **P3.** If a resolved Jira issue has no component, merging it can replace the stored service with `general`. The revised [walkthrough](README.md#judge-walkthrough) passes locally in this case. Checkout scores 86 on seed data, search scores 63 without a component and 93 with `search-api` on a clean installation. The default threshold remains 60.

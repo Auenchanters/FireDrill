@@ -684,7 +684,20 @@ Settings keys: `demoMode` (`"true"`/`"false"`), `matchThreshold` (`"60"`), `inci
 
 **What counts as an incident (important for judges):** a judge's fresh Jira Software site usually has **no "Incident" issue type** (that type comes with Jira Service Management). So an issue is an incident if its type is `incidentIssueType` **or** it has the label `incidentLabel`. Build JQL dynamically: include `issuetype = "<type>"` **only if that type exists** on the site (check `GET /rest/api/3/issuetype` once and cache), because JQL with an unknown issue type returns an error. Always include `labels = "<label>"`. Shared helper: `isIncident(issue, settings)` in `src/services/jira.ts`.
 
-**Real-mode incident memory:** on `listIncidents()` in real mode, also read resolved incident issues (JQL `(<type clause if the type exists> OR labels = "incident") AND statusCategory = Done ORDER BY resolved DESC`, max 100) and map them: `id` = Jira key, `symptoms` = summary + description text, `trap`/`verifiedFix` = lines starting with `Trap:` and `Fix:` in the description or postmortem if present, otherwise empty strings. When Rovo saves a drill for an incident, also upsert the incident with the drill's `doNotRepeatWarning` and `verifiedFixSummary`.
+**Real-mode incident memory.** `listMergedIncidents()` starts with the caller's current Jira search
+(`(<type clause if the type exists> OR labels = "incident") AND statusCategory = Done ORDER BY resolved DESC`, max 100).
+Use the Jira key as `id`, the summary and description as `symptoms`, and the current `Trap:` and `Fix:` lines
+for guidance. An empty or failed search excludes all cached real incidents. Demo mode can still add
+the seeded incidents. A visible Jira issue takes precedence if its key matches a demo ID.
+
+**Draft review.** A Rovo save stores a draft. For a new Jira source, cache only the issue snapshot
+visible to the user. Leave existing incident records intact. For matches, details, runbooks and
+Live Mode, resolve drill links and missing guidance from published scenarios for that source.
+Ignore cached links and proposed fixes from older draft saves. If several drills qualify, link the
+highest numbered published drill. IDs increase on creation and the schema has no publication
+timestamp. Preserve the source's own guidance and suppress lines removed from Jira. A pending
+replacement leaves the earlier published drill in place. Runbooks can also include other published
+drills for the service.
 
 ---
 
@@ -703,7 +716,7 @@ Owner P4 (`src/actions/*`). Each handler:
 | `find-service-responders` | GET | `serviceName` | Graph (as user) or demo responders → `readiness()` | `ServiceReadiness` | agent, **MCP** |
 | `get-service-readiness` | GET | `serviceName` | same data, summary-first wording | `ServiceReadiness` | agent, **MCP** |
 | `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Confluence in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
-| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if ok `upsertDrill` + update incident | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
+| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, save the draft and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
 
 **Text templates** (in `src/shared/format.ts`):
 
@@ -1490,6 +1503,13 @@ Daily: 10:00 standup (10 min) · PRs by 20:00 · P1 deploy + smoke test 21:00.
 1. Choose **Use my own incidents**, create a Bug with the section 21 sample and move it to Done.
 2. Generate a draft in the Drill Library, refresh, preview, publish and play to the end.
 3. Create a second Bug with summary `search-api: Search results empty after index rebuild (EmptyIndexError)` and an empty description. Expect one Live Mode comment naming the first Bug, its fix and the new drill.
+
+**Draft visibility check** (FD-025 / FD-033). On a developer installation, use a separate synthetic
+resolved incident with no explicit fix. Save a draft that proposes a distinctive fix. Check the
+matcher, incident details, issue panel, runbook and a new Live Mode comment before publication.
+The proposed fix and draft link must be absent. Publish and repeat with a fresh follow-up issue.
+The published guidance should appear. Save a replacement draft and confirm the earlier published
+link and fix remain paired until the replacement is published.
 
 **Criteria review (17 Dec, whole team, 30 min):** score our own build 1–5 on each of the five criteria in section 2.3 and fix the lowest first.
 
