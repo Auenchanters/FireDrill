@@ -113,6 +113,44 @@ describe('read-only MCP actions (FD-035)', () => {
     });
   });
 
+  it('withholds a proposed fix from matches and runbooks until its source drill is published', async () => {
+    const issue = {
+      id: 'OPS-17', jiraIssueKey: 'OPS-17', service: 'search-api', title: 'Empty search results',
+      symptoms: 'EmptyIndexError', trap: '', verifiedFix: '', resolvedBy: [], isDemo: false,
+      occurredAt: '2026-12-01T00:00:00Z',
+    };
+    const draft: DrillScenario = {
+      ...checkout as DrillScenario, drillId: 'DRILL-404', createdBy: 'rovo', status: 'draft',
+      sourceIncidentId: issue.id, serviceName: issue.service, verifiedFixSummary: 'Move the index alias',
+      doNotRepeatWarning: 'Avoid rebuilding', runbookRef: 'Search manual',
+    };
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([issue]);
+    // An older installation may already have copied all the draft fields to SQL.
+    vi.mocked(listIncidents).mockResolvedValue([{
+      ...issue, drillId: draft.drillId, trap: draft.doNotRepeatWarning, verifiedFix: draft.verifiedFixSummary,
+    }]);
+    vi.mocked(listDrills).mockImplementation(async (filter) =>
+      !filter?.status || filter.status === draft.status ? [draft] : []);
+    const symptom = 'EmptyIndexError search-api';
+    const serviceName = issue.service;
+    const before = await match({ symptom });
+    expect(before).toContain(issue.id);
+    expect(before).not.toMatch(/DRILL-404|Move the index alias|Avoid rebuilding|Search manual/);
+    expect(unpack(await getRunbook({ serviceName })).data).toEqual({
+      service: serviceName, verifiedSteps: [], knownTraps: [],
+    });
+    draft.status = 'published';
+    expect(unpack(await match({ symptom })).data).toMatchObject([{
+      drillId: draft.drillId, trap: draft.doNotRepeatWarning, verifiedFix: draft.verifiedFixSummary,
+    }]);
+    expect(unpack(await getRunbook({ serviceName })).data).toEqual({
+      service: serviceName, verifiedSteps: [draft.verifiedFixSummary],
+      knownTraps: [draft.doNotRepeatWarning], runbookRef: draft.runbookRef,
+    });
+    expect(listDrills).toHaveBeenCalledTimes(4); // One published snapshot per action.
+  });
+
   it('adds the Confluence excerpt as the user in the judge edition', async () => {
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     vi.mocked(findConfluencePage).mockResolvedValue({

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import checkout from '../../src/demo/drills/DRILL-101.json';
 import demo from '../../src/demo/incidents.json';
-import { getAllSettings, listIncidents } from '../../src/services/db';
+import { getAllSettings, listDrills, listIncidents } from '../../src/services/db';
 import { listMergedIncidents } from '../../src/services/incidents';
 import { searchResolvedIncidents } from '../../src/services/jira';
-import type { IncidentMemory } from '../../src/shared/types';
+import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
 
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(),
+  listDrills: vi.fn(),
   listIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/jira', async (importOriginal) => ({
@@ -30,12 +32,18 @@ const saved: IncidentMemory = {
   trap: 'Restart search', verifiedFix: 'Restore the alias',
   drillId: 'DRILL-407', runbookRef: 'Search recovery',
 };
+const reviewed: DrillScenario = {
+  ...checkout as DrillScenario,
+  sourceIncidentId: visible.id, drillId: 'DRILL-407', createdBy: 'rovo', serviceName: visible.service,
+  doNotRepeatWarning: saved.trap, verifiedFixSummary: saved.verifiedFix, runbookRef: saved.runbookRef,
+};
 
 describe('Jira visibility in incident memory (FD-025)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(getAllSettings).mockResolvedValue(settings);
     vi.mocked(listIncidents).mockResolvedValue([saved, demo[0]]);
+    vi.mocked(listDrills).mockResolvedValue([reviewed, checkout as DrillScenario]);
     vi.mocked(searchResolvedIncidents).mockResolvedValue([]);
   });
 
@@ -86,6 +94,7 @@ describe('Jira visibility in incident memory (FD-025)', () => {
 
   it('never attaches stored data from a different Jira key to a visible issue', async () => {
     vi.mocked(listIncidents).mockResolvedValue([{ ...saved, jiraIssueKey: 'PRIVATE-1' }]);
+    vi.mocked(listDrills).mockResolvedValue([{ ...reviewed, sourceIncidentId: 'PRIVATE-1' }]);
     vi.mocked(searchResolvedIncidents).mockResolvedValue([visible]);
     expect(await listMergedIncidents()).toEqual([visible]);
   });
@@ -95,5 +104,48 @@ describe('Jira visibility in incident memory (FD-025)', () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
     vi.mocked(searchResolvedIncidents).mockResolvedValue([real]);
     expect(await listMergedIncidents()).toEqual([real]);
+  });
+
+  it.each(['asUser', 'asApp'] as const)('ignores legacy draft advice for %s, even if the drill ID exists for another source', async (mode) => {
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([visible]);
+    vi.mocked(listDrills).mockResolvedValue([{ ...reviewed, sourceIncidentId: 'OTHER-1' }]);
+    expect(await listMergedIncidents(mode)).toEqual([visible]);
+    expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
+  });
+
+  it('chooses the highest numbered published drill for the visible source, even with a newer draft in memory', async () => {
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([visible]);
+    vi.mocked(listIncidents).mockResolvedValue([{ ...saved, drillId: 'DRILL-1001', verifiedFix: 'Unreviewed' }]);
+    vi.mocked(listDrills).mockResolvedValue([
+      { ...reviewed, drillId: 'DRILL-1000', sourceIncidentId: 'ops-7', verifiedFixSummary: 'Reviewed' },
+      { ...reviewed, drillId: 'DRILL-999' },
+    ]);
+    expect(await listMergedIncidents()).toMatchObject([{ drillId: 'DRILL-1000', verifiedFix: 'Reviewed' }]);
+  });
+
+  it('uses a published drill even when no incident snapshot was created', async () => {
+    vi.mocked(listIncidents).mockResolvedValue([]);
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([visible]);
+    expect(await listMergedIncidents()).toMatchObject([{
+      id: visible.id, drillId: reviewed.drillId, trap: reviewed.doNotRepeatWarning,
+      verifiedFix: reviewed.verifiedFixSummary, runbookRef: reviewed.runbookRef,
+    }]);
+  });
+
+  it('restores the published demo link after a legacy save and removes draft-only links', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
+    vi.mocked(listIncidents).mockResolvedValue([
+      { ...demo[0], drillId: 'DRILL-408' }, { ...demo[3], drillId: 'DRILL-409' },
+    ]);
+    expect(await listMergedIncidents()).toEqual([demo[3], demo[0]]);
+  });
+
+  it('links a newly published demo drill without replacing the seeded incident’s own guidance', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
+    vi.mocked(listIncidents).mockResolvedValue([demo[3]]);
+    vi.mocked(listDrills).mockResolvedValue([{
+      ...reviewed, sourceIncidentId: demo[3].id, serviceName: demo[3].service,
+    }]);
+    expect(await listMergedIncidents()).toEqual([{ ...demo[3], drillId: reviewed.drillId }]);
   });
 });

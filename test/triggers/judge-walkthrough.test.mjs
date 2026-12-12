@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import demoIncidents from '../../src/demo/incidents.json';
+import checkoutDrill from '../../src/demo/drills/DRILL-101.json';
 import {
   DEFAULT_SETTINGS,
   getAllSettings,
   hasLiveComment,
+  listDrills,
   listIncidents,
   recordLiveComment,
 } from '../../src/services/db';
@@ -21,6 +23,7 @@ import { handler } from '../../src/triggers/liveMode';
 vi.mock('../../src/services/db', async (importOriginal) => ({
   DEFAULT_SETTINGS: (await importOriginal()).DEFAULT_SETTINGS,
   getAllSettings: vi.fn(),
+  listDrills: vi.fn(),
   listIncidents: vi.fn(),
   hasLiveComment: vi.fn(),
   recordLiveComment: vi.fn(),
@@ -83,6 +86,7 @@ async function expectOneComment(summary, incidentId, drillId) {
 describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    listDrills.mockResolvedValue([checkoutDrill]);
     const recorded = new Set();
     hasLiveComment.mockImplementation(async (key) => recorded.has(key));
     recordLiveComment.mockImplementation(async (key) => { recorded.add(key); });
@@ -118,9 +122,13 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     ['with a Jira component', [{ name: 'search-api' }]],
   ])('matches the new drill with demo off, %s', async (_, components) => {
     const resolved = resolvedSearch(components);
-    // The saved drill supplies its ID. Jira supplies the resolved issue's current service.
+    // The published drill supplies its ID. Jira supplies the resolved issue's current service.
     const saved = { ...resolved, service: 'search-api', drillId: 'DRILL-407' };
     getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
+    listDrills.mockResolvedValue([{
+      ...checkoutDrill, sourceIncidentId: resolved.id, drillId: saved.drillId,
+      createdBy: 'rovo', serviceName: saved.service, runbookRef: undefined,
+    }]);
     listIncidents.mockResolvedValue([saved]);
     searchResolvedIncidents.mockResolvedValue([resolved]);
 
@@ -128,5 +136,21 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp');
     expect(text).toContain('DO NOT: On-call restarted search-api twice');
     expect(text).toContain('VERIFIED FIX: Point the search alias back to the previous index (products_v41)');
+  });
+
+  it('posts current Jira guidance without a cached draft link or proposed fix', async () => {
+    const resolved = mapJiraIssueToIncident(labelledBug('OPS-41', search, {
+      description: textToAdf(description.replace(/^Verified fix:.*$/m, '')),
+    }));
+    getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
+    searchResolvedIncidents.mockResolvedValue([resolved]);
+    listIncidents.mockResolvedValue([{ ...resolved, drillId: 'DRILL-407', verifiedFix: 'Unreviewed fix' }]);
+    listDrills.mockResolvedValue([]);
+    getJiraIssue.mockResolvedValue(labelledBug('OPS-42', followUp));
+    await handler({ issueKey: 'OPS-42' });
+    expect(postJiraComment).toHaveBeenCalledTimes(1);
+    const text = postJiraComment.mock.calls[0][1];
+    expect(text).toContain('DO NOT: On-call restarted search-api twice');
+    expect(text).not.toMatch(/DRILL-407|Unreviewed fix/);
   });
 });

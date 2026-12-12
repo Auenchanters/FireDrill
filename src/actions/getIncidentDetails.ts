@@ -7,7 +7,7 @@ import { findConfluencePage } from '../services/confluence';
 import { getAllSettings, getIncident, listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
 import { findLinkedPagesViaGraph } from '../services/graph';
-import { enrichVisibleIncident } from '../services/incidents';
+import { enrichVisibleIncident, publishedDrillsBySource } from '../services/incidents';
 import { getJiraIssue, mapJiraIssueToIncident } from '../services/jira';
 
 interface IncidentPayload {
@@ -33,22 +33,26 @@ export async function handler(
       return "FireDrill couldn't fetch incident details because no issueKey was provided. Try passing a Jira issue key or incident ID.";
     }
 
-    let incident: IncidentMemory | null = null;
+    let source: IncidentMemory | undefined;
     const jiraIssue = await getJiraIssue(issueKey, 'asUser');
     if (jiraIssue) {
-      const mapped = mapJiraIssueToIncident(jiraIssue);
-      incident = enrichVisibleIncident(mapped, await getIncident(mapped.id));
+      source = mapJiraIssueToIncident(jiraIssue);
     } else if ((await getAllSettings()).demoMode) {
       // A missing Jira response may mean access was revoked. Only the enabled
       // synthetic fixtures may be read directly from incident memory.
       const saved = await getIncident(issueKey);
-      if (saved?.isDemo && saved.id === issueKey) incident = saved;
+      if (saved?.isDemo && saved.id === issueKey) source = saved;
     }
 
-    if (!incident) {
+    if (!source) {
       return `FireDrill couldn't find incident "${issueKey}" because it is not in incident memory or accessible in Jira. Try checking the issue key or loading demo drills.`;
     }
 
+    const [drills, saved] = await Promise.all([
+      listDrills({ status: 'published' }),
+      source.isDemo ? null : getIncident(source.id),
+    ]);
+    const incident = enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
     let postmortem = incident.postmortem ?? '';
     const cloudId = context?.cloudId ?? payload?.context?.cloudId;
     const jiraIssueId = jiraIssue?.id;
@@ -73,7 +77,6 @@ export async function handler(
     }
 
     // A draft from an unrelated issue can contain service names from its report.
-    const drills = await listDrills({ status: 'published' });
     const knownServices = Array.from(
       new Set([
         incident.service,

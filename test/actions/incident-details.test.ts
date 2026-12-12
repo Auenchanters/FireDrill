@@ -107,6 +107,7 @@ describe('get-incident-details visibility (FD-033)', () => {
 
   it('returns a stored demo incident only while demo mode is enabled', async () => {
     vi.mocked(getIncident).mockResolvedValue(demo[0]);
+    vi.mocked(listDrills).mockResolvedValue([checkout as DrillScenario]);
     const payload = { issueKey: demo[0].id };
     expect(await details(payload)).toContain("couldn't find incident");
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
@@ -115,12 +116,29 @@ describe('get-incident-details visibility (FD-033)', () => {
 
   it('retains saved drill guidance on a visible issue and uses its current Jira text', async () => {
     userJira.mockImplementation(allowed);
+    vi.mocked(listDrills).mockResolvedValue([{
+      ...checkout as DrillScenario, drillId: 'DRILL-407', sourceIncidentId: issue.key,
+      createdBy: 'rovo', doNotRepeatWarning: saved.trap, verifiedFixSummary: 'Published fix',
+    }]);
     const result = unpack(await details({ issueKey: saved.id }));
     expect(result.incident).toMatchObject({
       id: saved.id, title: issue.fields.summary, trap: saved.trap,
       verifiedFix: 'Current fix', drillId: saved.drillId, isDemo: false,
     });
     expect(result.postmortem).toBe('Verified fix: Current fix');
+  });
+
+  it('omits cached draft links and proposals while retaining Jira guidance', async () => {
+    userJira.mockImplementation(allowed);
+    const result = unpack(await details({ issueKey: saved.id }));
+    expect(result.incident).toMatchObject({ id: saved.id, verifiedFix: 'Current fix', trap: '' });
+    expect(result.incident.drillId).toBeUndefined();
+  });
+
+  it('does not show a draft link on a demo source that has never had a published drill', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
+    vi.mocked(getIncident).mockResolvedValue({ ...demo[3], drillId: 'DRILL-407' });
+    expect(unpack(await details({ issueKey: demo[3].id })).incident).toEqual(demo[3]);
   });
 
   it('does not reveal services from unrelated drafts when describing a visible issue', async () => {
@@ -148,6 +166,7 @@ describe('get-incident-details visibility (FD-033)', () => {
   it('does not mix demo guidance into a visible Jira issue with the same key', async () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
     vi.mocked(getIncident).mockResolvedValue(demo[0]);
+    vi.mocked(listDrills).mockResolvedValue([checkout as DrillScenario]);
     userJira.mockResolvedValue(ok({ ...issue, key: demo[0].id }));
     const result = unpack(await details({ issueKey: demo[0].id }));
     expect(result.incident).toMatchObject({ isDemo: false, trap: '', verifiedFix: 'Current fix' });

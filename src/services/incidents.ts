@@ -1,5 +1,5 @@
-import type { IncidentMemory } from '../shared/types';
-import { getAllSettings, listIncidents as listDbIncidents } from './db';
+import type { DrillScenario, IncidentMemory } from '../shared/types';
+import { getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
 import { getDemoRespondersForService } from './demo';
 import { findRespondersViaGraph } from './graph';
 import {
@@ -9,33 +9,51 @@ import {
   type AuthMode,
 } from './jira';
 
-// SQL can add drill guidance to a visible issue. Jira owns the current description
-// and assignee, including when the user can no longer see either field.
+// Older saves copied proposed advice and a draft ID into incident memory. Resolve
+// the link from published scenarios instead, including when a replacement is pending.
+export function publishedDrillsBySource(drills: readonly DrillScenario[]): Map<string, DrillScenario> {
+  const bySource = new Map<string, DrillScenario>();
+  for (const drill of drills) {
+    if (drill.status !== 'published') continue;
+    const key = drill.sourceIncidentId.trim().toUpperCase();
+    const previous = bySource.get(key);
+    // nextDrillId assigns increasing numbers, including across the four-digit boundary.
+    if (!previous || drill.drillId.localeCompare(previous.drillId, 'en', { numeric: true }) > 0) {
+      bySource.set(key, drill);
+    }
+  }
+  return bySource;
+}
+
 export function enrichVisibleIncident(
   current: IncidentMemory,
-  saved: IncidentMemory | null,
+  saved: IncidentMemory | null | undefined,
+  published: ReadonlyMap<string, DrillScenario>,
 ): IncidentMemory {
-  if (
-    !saved || saved.isDemo || current.isDemo ||
-    (saved.jiraIssueKey ?? saved.id) !== (current.jiraIssueKey ?? current.id)
-  ) {
-    return current;
-  }
-  // Real rows snapshot the Jira description as postmortem. Only fall back to
-  // separately saved guidance, never a line since removed from that description.
-  const previous = saved.postmortem ? extractTrapAndFix(saved.postmortem) : null;
+  const key = current.jiraIssueKey ?? current.id;
+  const drill = published.get(key.toUpperCase());
+  const { drillId: _cachedLink, ...source } = current;
+  if (!drill || (!current.isDemo && drill.createdBy === 'demo')) return source;
+
+  // Jira owns the current description and assignee. A saved snapshot can only
+  // tell us to suppress a line that someone has since removed from Jira.
+  const sameIssue = saved && !saved.isDemo && (saved.jiraIssueKey ?? saved.id) === key;
+  const previous = !current.isDemo && sameIssue && saved.postmortem
+    ? extractTrapAndFix(saved.postmortem)
+    : undefined;
   return {
-    ...current,
-    trap: current.trap || (saved.trap === previous?.trap ? '' : saved.trap),
-    verifiedFix: current.verifiedFix ||
-      (saved.verifiedFix === previous?.verifiedFix ? '' : saved.verifiedFix),
-    runbookRef: current.runbookRef ?? saved.runbookRef,
-    drillId: current.drillId ?? saved.drillId,
+    ...source,
+    trap: source.trap || (drill.doNotRepeatWarning === previous?.trap ? '' : drill.doNotRepeatWarning),
+    verifiedFix: source.verifiedFix ||
+      (drill.verifiedFixSummary === previous?.verifiedFix ? '' : drill.verifiedFixSummary),
+    runbookRef: source.runbookRef ?? drill.runbookRef,
+    drillId: drill.drillId,
   };
 }
 
 export async function listMergedIncidents(
   mode: AuthMode = 'asUser',
+  publishedDrills?: readonly DrillScenario[],
 ): Promise<IncidentMemory[]> {
   const settings = await getAllSettings();
   // The current search defines visibility for this caller, even when it returns
@@ -43,20 +61,25 @@ export async function listMergedIncidents(
   const jiraIncidents = await searchResolvedIncidents(settings, mode);
   if (!jiraIncidents.length && !settings.demoMode) return [];
 
-  const merged = new Map(jiraIncidents.map((incident) => [incident.id, incident]));
-  for (const saved of await listDbIncidents()) {
+  const [snapshots, drills] = await Promise.all([
+    listDbIncidents(),
+    publishedDrills ?? listDrills({ status: 'published' }),
+  ]);
+  const published = publishedDrillsBySource(drills);
+  const visible = new Map(jiraIncidents.map((incident) => [incident.id, incident]));
+  const previous = new Map<string, IncidentMemory>();
+  for (const saved of snapshots) {
     if (saved.isDemo) {
-      if (settings.demoMode && !merged.has(saved.id)) merged.set(saved.id, saved);
-      continue;
+      if (settings.demoMode && !visible.has(saved.id)) visible.set(saved.id, saved);
+    } else {
+      const key = saved.jiraIssueKey ?? saved.id;
+      if (visible.has(key)) previous.set(key, saved);
     }
-    const key = saved.jiraIssueKey ?? saved.id;
-    const current = merged.get(key);
-    if (current) merged.set(key, enrichVisibleIncident(current, saved));
   }
 
-  return Array.from(merged.values()).sort((a, b) =>
-    b.occurredAt.localeCompare(a.occurredAt),
-  );
+  return Array.from(visible.values(), (incident) =>
+    enrichVisibleIncident(incident, previous.get(incident.id), published),
+  ).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
 export async function getRespondersForService(

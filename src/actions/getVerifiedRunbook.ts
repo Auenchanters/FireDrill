@@ -24,10 +24,8 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     }
 
     const lower = serviceName.toLowerCase();
-    const [incidents, drills] = await Promise.all([
-      listMergedIncidents('asUser'),
-      listDrills({ status: 'published' }),
-    ]);
+    const drills = await listDrills({ status: 'published' });
+    const incidents = await listMergedIncidents('asUser', drills);
 
     const matchingIncidents = incidents.filter(
       (i) => i.service.toLowerCase() === lower,
