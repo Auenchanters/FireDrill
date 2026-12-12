@@ -16,7 +16,6 @@
 [![tests](https://img.shields.io/badge/tests-154_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **FireDrill is a flight simulator for on-call engineers, built into Jira.** It turns a team's own past incidents and runbooks into playable outage drills, then brings the verified fix back the moment a similar outage happens again: in Jira, in Rovo chat, and inside the developer's coding agent over MCP.
 
@@ -40,7 +39,7 @@
 - [Security and privacy](#security-and-privacy)
 - [Project structure](#project-structure)
 - [Documentation](#documentation)
-- [Team and license](#team-and-license)
+- [Team](#team)
 
 ---
 
@@ -238,8 +237,6 @@ manifest.template.yml · editions.json   one template, two editions
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How the team builds: setup, relay handoffs, conventions |
 | [AGENTS.md](AGENTS.md) | Rules for every coding agent working in this repo |
 
-## Team and license
+## Team
 
 Built for [Codegeist 2026](https://codegeist2026.devpost.com/) (*Apps for Software Teams*) by team **Auenchanters**, a six-person team that builds in relay with AI coding agents. The live baton is [HANDOFF.md](HANDOFF.md) and the ticket board is [docs/STATUS.md](docs/STATUS.md).
-
-[MIT](LICENSE) © 2026 Auenchanters

@@ -3,7 +3,6 @@
   "version": "0.1.0",
   "private": true,
   "description": "Playable outage drills inside Jira: turn past incidents into practice and surface the verified fix in Jira, Rovo and coding agents (MCP). Atlassian Forge app for Codegeist 2026.",
-  "license": "MIT",
   "homepage": "https://github.com/Auenchanters/FireDrill#readme",
   "repository": {
     "type": "git",
