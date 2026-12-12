@@ -1,0 +1,132 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import demoIncidents from '../../src/demo/incidents.json';
+import {
+  DEFAULT_SETTINGS,
+  getAllSettings,
+  hasLiveComment,
+  listIncidents,
+  recordLiveComment,
+} from '../../src/services/db';
+import {
+  getJiraIssue,
+  mapJiraIssueToIncident,
+  postJiraComment,
+  searchResolvedIncidents,
+  textToAdf,
+} from '../../src/services/jira';
+import { handler } from '../../src/triggers/liveMode';
+
+// Keep Jira field mapping, incident merging, scoring and comment formatting real.
+vi.mock('../../src/services/db', async (importOriginal) => ({
+  DEFAULT_SETTINGS: (await importOriginal()).DEFAULT_SETTINGS,
+  getAllSettings: vi.fn(),
+  listIncidents: vi.fn(),
+  hasLiveComment: vi.fn(),
+  recordLiveComment: vi.fn(),
+}));
+
+vi.mock('../../src/services/jira', async (importOriginal) => ({
+  ...await importOriginal(),
+  getJiraIssue: vi.fn(),
+  searchResolvedIncidents: vi.fn(),
+  postJiraComment: vi.fn(),
+}));
+
+function markdown(path) {
+  return readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+}
+
+const readme = markdown('../../README.md');
+const blueprint = markdown('../../docs/BLUEPRINT.md');
+
+function example(pattern) {
+  const text = readme.match(pattern)?.[1];
+  if (!text) throw new Error(`Missing judge example in README.md: ${pattern}`);
+  return text;
+}
+
+const checkout = example(/\*\*Checkout summary\*\* `([^`]+)`/);
+const search = example(/\*\*Search summary\*\* `([^`]+)`/);
+const description = example(/\*\*Search description\*\*\s+```text\n([\s\S]+?)\n```/);
+const followUp = example(/\*\*Search follow-up\*\* `([^`]+)`/);
+
+function labelledBug(key, summary, fields = {}) {
+  return { key, fields: { summary, labels: ['incident'], issuetype: { name: 'Bug' }, ...fields } };
+}
+
+function resolvedSearch(components = []) {
+  return mapJiraIssueToIncident(labelledBug('OPS-41', search, {
+    description: textToAdf(description),
+    components,
+    status: { statusCategory: { key: 'done' } },
+  }));
+}
+
+async function expectOneComment(summary, incidentId, drillId) {
+  const issue = labelledBug('OPS-42', summary);
+  getJiraIssue.mockResolvedValue(issue);
+  const event = { issue: { key: issue.key } };
+  await handler(event);
+  await handler(event); // Sequential redelivery should see the recorded comment.
+
+  expect(postJiraComment).toHaveBeenCalledTimes(1);
+  expect(postJiraComment).toHaveBeenCalledWith(issue.key, expect.any(String), 'asApp');
+  expect(recordLiveComment).toHaveBeenCalledTimes(1);
+  expect(recordLiveComment).toHaveBeenCalledWith(issue.key, incidentId);
+  const text = postJiraComment.mock.calls[0][1];
+  expect(text).toContain(`Best match: ${incidentId} (`);
+  expect(text).toContain(`Practise it: ${drillId}`);
+  return text;
+}
+
+describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    const recorded = new Set();
+    hasLiveComment.mockImplementation(async (key) => recorded.has(key));
+    recordLiveComment.mockImplementation(async (key) => { recorded.add(key); });
+    postJiraComment.mockResolvedValue(true);
+  });
+
+  it('uses the same issue text in the blueprint sample, smoke test and judge steps', () => {
+    const sample = blueprint.match(/### Sample incident text[\s\S]+?(?=\n---)/)?.[0];
+    expect(sample).toContain(`Summary: \`${search}\``);
+    expect(sample).toContain(description);
+    const smoke = blueprint.match(/## 25\. Testing and QA[\s\S]+?(?=\n## 26\.)/)?.[0];
+    expect(smoke).toContain(checkout);
+    expect(smoke).toContain(followUp);
+    const steps = blueprint.match(/\*\*Judge steps[^\n]+\n[\s\S]+?(?=\n\n)/)?.[0];
+    expect(steps).toContain(checkout);
+  });
+
+  it.each([
+    ['with only demo drills', []],
+    ['after adding the judge’s own search incident', [resolvedSearch()]],
+  ])('matches the checkout summary %s', async (_, resolved) => {
+    getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, demoMode: true });
+    listIncidents.mockResolvedValue(demoIncidents);
+    searchResolvedIncidents.mockResolvedValue(resolved);
+
+    const text = await expectOneComment(checkout, 'INC-204', 'DRILL-101');
+    expect(text).toContain('DO NOT: Restarting the primary DB');
+    expect(text).toContain('VERIFIED FIX: Set RETRY_JITTER=true');
+  });
+
+  it.each([
+    ['without a Jira component', []],
+    ['with a Jira component', [{ name: 'search-api' }]],
+  ])('matches the new drill with demo off, %s', async (_, components) => {
+    const resolved = resolvedSearch(components);
+    // The saved drill supplies its ID. Jira supplies the resolved issue's current service.
+    const saved = { ...resolved, service: 'search-api', drillId: 'DRILL-407' };
+    getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
+    listIncidents.mockResolvedValue([saved]);
+    searchResolvedIncidents.mockResolvedValue([resolved]);
+
+    const text = await expectOneComment(followUp, resolved.id, saved.drillId);
+    expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp');
+    expect(text).toContain('DO NOT: On-call restarted search-api twice');
+    expect(text).toContain('VERIFIED FIX: Point the search alias back to the previous index (products_v41)');
+  });
+});
