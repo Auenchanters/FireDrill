@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { handler as findResponders } from '../../src/actions/findServiceResponders';
+import { handler as getReadiness } from '../../src/actions/getServiceReadiness';
+import { handler as getRunbook } from '../../src/actions/getVerifiedRunbook';
+import { handler as match } from '../../src/actions/matchPastIncident';
+import attempts from '../../src/demo/attempts.json';
+import checkout from '../../src/demo/drills/DRILL-101.json';
+import incidents from '../../src/demo/incidents.json';
+import { findConfluencePage } from '../../src/services/confluence';
+import { getAllSettings, listAttempts, listDrills, listIncidents } from '../../src/services/db';
+import { isJudgeEdition } from '../../src/services/editionFlags';
+import { getJiraRespondersForService, searchResolvedIncidents } from '../../src/services/jira';
+import type { DrillAttempt, DrillScenario, MatchResult } from '../../src/shared/types';
+
+// Keep the incident merge, demo responder lookup, matcher, readiness and formatters real.
+// Only read operations are available at the storage and platform boundaries.
+vi.mock('../../src/services/db', () => ({
+  getAllSettings: vi.fn(), listAttempts: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
+}));
+vi.mock('../../src/services/jira', () => ({
+  getJiraRespondersForService: vi.fn(), searchResolvedIncidents: vi.fn(),
+}));
+vi.mock('../../src/services/graph', () => ({ findRespondersViaGraph: vi.fn() }));
+vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() }));
+vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
+
+const settings = {
+  demoMode: true, matchThreshold: 60, incidentIssueType: 'Incident',
+  incidentLabel: 'incident', onboarded: true,
+};
+
+function unpack(output: string) {
+  const parts = /^(.+)\n\n```json\n(.+)\n```$/s.exec(output);
+  if (!parts) throw new Error(`Expected a summary followed by fenced JSON, got ${output}`);
+  return { text: parts[1], data: JSON.parse(parts[2]) as unknown };
+}
+
+describe('read-only MCP actions (FD-035)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(getAllSettings).mockResolvedValue(settings);
+    vi.mocked(listIncidents).mockResolvedValue(incidents);
+    vi.mocked(listDrills).mockResolvedValue([checkout as DrillScenario]);
+    vi.mocked(listAttempts).mockResolvedValue(attempts.map(({ daysAgo, ...attempt }) => ({
+      ...attempt,
+      band: attempt.band as DrillAttempt['band'],
+      completedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    })));
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([]);
+    vi.mocked(getJiraRespondersForService).mockResolvedValue([]);
+    vi.mocked(isJudgeEdition).mockReturnValue(false);
+  });
+
+  it('matches the rehearsal symptom and gives the trap before the verified fix', async () => {
+    const { text, data } = unpack(await match({ symptom: 'RedisTimeoutError checkout-api' }));
+    expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
+    expect(text).toMatch(/^Best match: INC-204 .*\nDO NOT: .+\nVERIFIED FIX: .*RETRY_JITTER=true/);
+    expect(text).toContain('Practise it: DRILL-101');
+    const results = data as MatchResult[];
+    expect(results.length).toBeLessThanOrEqual(3);
+    expect(results[0]).toMatchObject({
+      incidentId: 'INC-204', service: 'checkout-api', drillId: 'DRILL-101',
+      trap: expect.stringContaining('primary DB'),
+      verifiedFix: expect.stringContaining('RETRY_JITTER=true'),
+    });
+    expect(results[0].score).toBeGreaterThanOrEqual(60);
+  });
+
+  it('uses a caller-visible Jira incident with demo mode off', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([{
+      id: 'OPS-17', service: 'search-api', title: 'Empty search results',
+      symptoms: 'Empty search results after index rebuild', trap: 'Restarting the API',
+      verifiedFix: 'Restore the alias', resolvedBy: [], isDemo: false,
+      occurredAt: '2026-12-01T00:00:00Z',
+    }]);
+    const result = unpack(await match({ inputs: { symptom: 'Empty search results search-api' } }));
+    expect(result.data).toEqual([expect.objectContaining({ incidentId: 'OPS-17' })]);
+    expect(result.text).toContain('Restore the alias');
+  });
+
+  it('returns no suggestions when demo mode is off and Jira has no matches', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
+    const { text, data } = unpack(await match({ symptom: 'RedisTimeoutError checkout-api' }));
+    expect(text).toContain('No past incident matches');
+    expect(data).toEqual([]);
+  });
+
+  it('limits runbook advice to the requested service and published drills', async () => {
+    const { text, data } = unpack(await getRunbook({ serviceName: 'checkout-api' }));
+    expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
+    expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
+    expect(findConfluencePage).not.toHaveBeenCalled();
+    expect(text).toContain('RETRY_JITTER=true');
+    expect(text).not.toContain('grace window');
+    expect(data).toMatchObject({
+      service: 'checkout-api', runbookRef: checkout.runbookRef,
+      verifiedSteps: expect.arrayContaining([checkout.verifiedFixSummary]),
+      knownTraps: expect.arrayContaining([checkout.doNotRepeatWarning]),
+    });
+  });
+
+  it('adds the Confluence excerpt as the user in the judge edition', async () => {
+    vi.mocked(isJudgeEdition).mockReturnValue(true);
+    vi.mocked(findConfluencePage).mockResolvedValue({
+      id: '42', title: 'Runbook RB-checkout', excerpt: 'Check retries.', lastUpdated: null,
+    });
+    const result = unpack(await getRunbook({ inputs: { serviceName: 'checkout-api' } }));
+    expect(findConfluencePage).toHaveBeenCalledWith(checkout.runbookRef, 'asUser');
+    expect(result.data).toMatchObject({ confluenceExcerpt: 'Check retries.' });
+  });
+
+  it('returns the same readiness data with responder-first and count-first summaries', async () => {
+    const people = unpack(await findResponders({ serviceName: 'checkout-api' }));
+    const summary = unpack(await getReadiness({ inputs: { serviceName: 'checkout-api' } }));
+    expect(getJiraRespondersForService).toHaveBeenCalledWith('checkout-api', settings, 'asUser');
+    expect(listAttempts).toHaveBeenCalledWith({ drillIds: [checkout.drillId] });
+    expect(people.text).toContain('Responders for checkout-api (2 of 5 drilled)');
+    expect(people.text).toContain('Priya Nair (demo) [drilled]');
+    expect(summary.text).toContain('Readiness for checkout-api: 2 of 5 responders drilled');
+    expect(people.data).toEqual(summary.data);
+    expect(summary.data).toMatchObject({
+      service: 'checkout-api', drilledCount: 2, responderCount: 5,
+      publishedDrillIds: [checkout.drillId],
+    });
+  });
+
+  it('gives empty results for an unknown service without reading unrelated attempts', async () => {
+    const input = { serviceName: 'unlisted-service' };
+    expect(unpack(await getRunbook(input)).data).toMatchObject({ verifiedSteps: [], knownTraps: [] });
+    expect(unpack(await findResponders(input)).data).toMatchObject({ responders: [] });
+    expect(unpack(await getReadiness(input)).data).toMatchObject({
+      drilledCount: 0, responderCount: 0, publishedDrillIds: [], lastDrillAt: null,
+    });
+    expect(listAttempts).not.toHaveBeenCalled();
+  });
+
+  it('rejects blank inputs before reading any data', async () => {
+    expect(await match({ symptom: '  ' })).toContain('no error or symptom');
+    for (const action of [getRunbook, findResponders, getReadiness]) {
+      expect(await action({ serviceName: '  ' })).toContain('no serviceName');
+    }
+    expect(getAllSettings).not.toHaveBeenCalled();
+    expect(listDrills).not.toHaveBeenCalled();
+  });
+
+  it('returns guidance without exposing internal errors when storage fails', async () => {
+    vi.mocked(getAllSettings).mockRejectedValue(new Error('internal storage detail'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const service = { serviceName: 'checkout-api' };
+      const outputs = await Promise.all([
+        match({ symptom: 'RedisTimeoutError' }), getRunbook(service),
+        findResponders(service), getReadiness(service),
+      ]);
+      for (const output of outputs) {
+        expect(output).toMatch(/^FireDrill couldn't .+ Try /);
+        expect(output).not.toContain('internal storage detail');
+      }
+    } finally {
+      log.mockRestore();
+    }
+  });
+});
