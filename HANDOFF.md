@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 12 Dec 2026, 22:30 IST · Satwik / Codex · `e2cf2d0` FD-005, runtime `c5724d9`. Both editions generated, typechecked and passed 116/116 tests on Node 22.24.0. UI build and 13 listing checks green.
+- 12 Dec 2026, 22:35 IST · Satwik / Codex · `970705b` FD-025. Judge typecheck and 125/125 tests green on Node 22.24.0. FD-033 direct lookup still in progress.
 - Forge CLI 16.1.0 authenticated but cannot list Judge development installations or lint. The app admin must give this account contributor access. No new deploy or live Graph proof. V7 and V9 remain open.
 - Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content corrections still needed below.
@@ -10,12 +10,14 @@
 - 16 Dec minimum winning version. Demonstrate external MCP matching and a judge-created Jira incident becoming a playable drill. Graph and Confluence still need live proof.
 
 ## 3. Done this session
+- `cfa8645` / `4f41b72` reopened FD-025 and FD-033. `970705b` restricted `src/services/incidents.ts` to real results visible in the current Jira search, plus enabled demo fixtures. Nine added tests across `test/services/incidents.test.ts` and `test/actions/mcp.test.ts`.
 - `914c2e2` FD-005 claim in `docs/STATUS.md`. `2742e91` added the incident sample and corrected the Live Mode instructions in README and BLUEPRINT. `e2cf2d0` added 5 tests in `test/triggers/judge-walkthrough.test.mjs`. No matcher changes.
 - Local rehearsal with an in-memory database and simulated Atlassian responses passed. Loaded demo twice, played 55/100 and 100/100, checked Blast Map state, readiness, the issue panel, four action handlers and five checkout matches. A hand-written search draft passed validation, preview, publish and play. The follow-up got one comment on sequential redelivery.
 - Rechecked Forge CLI access. Claude Code reached the Judge MCP endpoint but OAuth did not complete. No authenticated tool list or calls.
 - Existing responder implementation `c5724d9` reuses the resolved incident search and falls back to Jira per issue. Query and proof procedure in [Graph notes](docs/GRAPH_NOTES.md).
 
 ## 4. In progress
+- **FD-033 (Satwik)** Apply the same visibility check to `src/actions/getIncidentDetails.ts`. The action still returns stored real issue details when the user lookup fails. Test that case and demo mode. FD-025 and FD-033 need a live verification pass.
 - **FD-005 (Satwik)** Development deployment and section 25 live smoke tests still pending. Repeated Judge installation list and lint with the authenticated CLI. Both denied access, latest lint request ID `fa4e30466fc84317a4e841af60d30bc5`.
 - **FD-004 (Satwik)** pending authenticated developer deployment, signed-in resolver proof and Claude Code screenshot. See [Graph notes](docs/GRAPH_NOTES.md) for the candidate query, scopes and success criteria. Local tests use mocked platform responses.
 - **FD-035 (Satwik)** blocked on authenticated access. No live runs recorded. The offline fixture returns INC-204 at 86% for `RedisTimeoutError checkout-api`, RB-checkout step 4, and 2/5 drilled. Live scores vary with the corpus.
@@ -32,7 +34,7 @@
 
 ## 6. Decisions and facts learned
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
-- **P3/P4, before using real data.** `src/services/incidents.ts` includes cached real incidents in matcher results even when Jira returns no visible results. `getIncidentDetails.ts` also falls back to SQL when an issue is inaccessible. Check caller visibility before returning stored Jira data. Review the audience of Live Mode comments across projects.
+- **P3/P4, before using real data.** FD-025 no longer returns SQL-only real issues on an empty search. The active Jira search is capped at 100 resolved issues. Check the separate direct action in FD-033. Live Mode runs as the app and a destination issue's audience may differ from that of the matched issue. Review this before enabling it on mixed-access projects.
 - **P2/P4/P6.** `jira.ts` maps display names into `resolvedBy`, and `db.ts` serializes them. `docs/privacy.html` and `docs/LISTING.md` say account IDs only. Reconcile storage and disclosures before submission. `saveDrillScenario.ts` also writes the draft ID and missing trap/fix into incident memory before publication, so matcher output can include unreviewed content.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032.** With demo fixtures both responder actions return 0/5 for `CHECKOUT-API` vs 2/5 for `checkout-api`. The actions filter case-insensitively but `readiness()` requires the exact service string.
