@@ -1,10 +1,10 @@
 import api from '@forge/api';
 import { isJudgeEdition } from './editionFlags';
 
-export interface GraphResponder {
+interface GraphAssignee {
+  issueId: string;
   accountId: string;
   displayName: string;
-  isDemo: boolean;
 }
 
 export interface GraphLinkedPage {
@@ -16,22 +16,12 @@ export interface GraphLinkedPage {
 // Teamwork Graph reads MUST run as the signed-in user (never in triggers).
 // Returns [] gracefully on any error so callers fall back to Jira/Confluence REST.
 
-const ISSUE_ASSIGNEE_QUERY = `
-  query FireDrillIssueAssignees($issueAri: ID!) {
-    graphStore {
-      jiraIssueHasAssignee(id: $issueAri, first: 20) {
-        edges {
-          node {
-            ... on AtlassianAccountUser {
-              accountId
-              name
-            }
-          }
-        }
-      }
-    }
-  }
-`;
+const MAX_GRAPH_ISSUES = 15;
+
+interface AssigneeResponse {
+  data?: Record<string, { assignee?: { accountId?: string; name?: string } | null } | null>;
+  errors?: unknown[];
+}
 
 const LINKED_PAGES_QUERY = `
   query FireDrillLinkedPages($issueAri: ID!) {
@@ -51,44 +41,52 @@ const LINKED_PAGES_QUERY = `
 `;
 
 export async function findRespondersViaGraph(
-  issueAris: string[],
-): Promise<GraphResponder[]> {
-  if (issueAris.length === 0) return [];
+  cloudId: string,
+  issueIds: string[],
+): Promise<GraphAssignee[]> {
+  const ids = [...new Set(issueIds)].slice(0, MAX_GRAPH_ISSUES);
+  if (!cloudId || !ids.length) return [];
 
-  const seen = new Set<string>();
-  const responders: GraphResponder[] = [];
+  // Batch direct object lookups. Only array indexes enter the query text.
+  const variables: Record<string, string> = {};
+  const parameters = ids.map((id, i) => {
+    variables[`id${i}`] = `ari:cloud:jira:${cloudId}:issue/${id}`;
+    return `$id${i}: ID!`;
+  });
+  const fields = ids.map((_, i) => `
+    issue${i}: jiraWorkItem(id: $id${i}) {
+      assignee { ... on AtlassianUser { accountId name } }
+    }`);
+  const query = `query FireDrill_issueAssignees(${parameters.join(', ')}) {
+    ${fields.join('\n')}
+  }`;
 
-  for (const issueAri of issueAris.slice(0, 15)) {
-    try {
-      const res = await api
-        .asUser()
-        .requestTeamworkGraph(ISSUE_ASSIGNEE_QUERY, { issueAri });
-      if (!res.ok) continue;
-      const body = (await res.json()) as {
-        data?: {
-          graphStore?: {
-            jiraIssueHasAssignee?: {
-              edges?: { node?: { accountId?: string; name?: string } }[];
-            };
-          };
-        };
-      };
-      const edges = body.data?.graphStore?.jiraIssueHasAssignee?.edges ?? [];
-      for (const edge of edges) {
-        const accountId = edge.node?.accountId;
-        const displayName = edge.node?.name;
-        if (accountId && displayName && !seen.has(accountId)) {
-          seen.add(accountId);
-          responders.push({ accountId, displayName, isDemo: false });
-        }
-      }
-    } catch (err) {
-      console.warn('Teamwork Graph responder lookup failed (falling back):', err);
-      return responders;
+  try {
+    const res = await api.asUser().requestTeamworkGraph(query, variables);
+    if (!res.ok) {
+      console.warn('FireDrill Graph responders: HTTP', res.status);
+      return [];
     }
-  }
 
-  return responders;
+    const body = (await res.json()) as AssigneeResponse;
+    const assignees: GraphAssignee[] = [];
+    // GraphQL may return valid siblings alongside errors for individual fields.
+    for (const [i, issueId] of ids.entries()) {
+      const person = body.data?.[`issue${i}`]?.assignee;
+      if (typeof person?.accountId !== 'string' || !person.accountId.trim()) continue;
+      if (typeof person.name !== 'string' || !person.name.trim()) continue;
+      assignees.push({ issueId, accountId: person.accountId, displayName: person.name });
+    }
+    console.log('FireDrill Graph responders', {
+      issues: ids.length,
+      responders: new Set(assignees.map((a) => a.accountId)).size,
+      errors: body.errors?.length ?? 0,
+    });
+    return assignees;
+  } catch {
+    console.warn('FireDrill Graph responders: request or response failed, using Jira');
+    return [];
+  }
 }
 
 export async function findLinkedPagesViaGraph(

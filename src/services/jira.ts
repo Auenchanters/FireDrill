@@ -319,32 +319,17 @@ export async function listRecentIncidentIssues(
   }));
 }
 
-export async function getJiraRespondersForService(
+export async function searchResolvedServiceIssues(
   service: string,
   settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
   mode: AuthMode = 'asUser',
-): Promise<{ accountId: string; displayName: string; isDemo: boolean }[]> {
+): Promise<JiraIssueLike[]> {
   const issueTypes = await getSiteIssueTypes(mode);
   const jql = buildIncidentJql(settings, issueTypes, {
     onlyResolved: true,
     component: service,
   });
-  const issues = await runJqlSearch(jql, 50, mode);
-  const seen = new Set<string>();
-  const out: { accountId: string; displayName: string; isDemo: boolean }[] = [];
-
-  for (const issue of issues) {
-    const a = issue.fields?.assignee;
-    if (a?.accountId && a?.displayName && !seen.has(a.accountId)) {
-      seen.add(a.accountId);
-      out.push({
-        accountId: a.accountId,
-        displayName: a.displayName,
-        isDemo: false,
-      });
-    }
-  }
-  return out;
+  return runJqlSearch(jql, 50, mode);
 }
 
 export async function postJiraComment(

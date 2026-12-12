@@ -9,7 +9,7 @@ import incidents from '../../src/demo/incidents.json';
 import { findConfluencePage } from '../../src/services/confluence';
 import { getAllSettings, listAttempts, listDrills, listIncidents } from '../../src/services/db';
 import { isJudgeEdition } from '../../src/services/editionFlags';
-import { getJiraRespondersForService, searchResolvedIncidents } from '../../src/services/jira';
+import { searchResolvedServiceIssues, searchResolvedIncidents } from '../../src/services/jira';
 import type { DrillAttempt, DrillScenario, MatchResult } from '../../src/shared/types';
 
 // Keep the incident merge, demo responder lookup, matcher, readiness and formatters real.
@@ -18,7 +18,7 @@ vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(), listAttempts: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/jira', () => ({
-  getJiraRespondersForService: vi.fn(), searchResolvedIncidents: vi.fn(),
+  searchResolvedServiceIssues: vi.fn(), searchResolvedIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/graph', () => ({ findRespondersViaGraph: vi.fn() }));
 vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() }));
@@ -47,7 +47,7 @@ describe('read-only MCP actions (FD-035)', () => {
       completedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     })));
     vi.mocked(searchResolvedIncidents).mockResolvedValue([]);
-    vi.mocked(getJiraRespondersForService).mockResolvedValue([]);
+    vi.mocked(searchResolvedServiceIssues).mockResolvedValue([]);
     vi.mocked(isJudgeEdition).mockReturnValue(false);
   });
 
@@ -113,7 +113,7 @@ describe('read-only MCP actions (FD-035)', () => {
   it('returns the same readiness data with responder-first and count-first summaries', async () => {
     const people = unpack(await findResponders({ serviceName: 'checkout-api' }));
     const summary = unpack(await getReadiness({ inputs: { serviceName: 'checkout-api' } }));
-    expect(getJiraRespondersForService).toHaveBeenCalledWith('checkout-api', settings, 'asUser');
+    expect(searchResolvedServiceIssues).toHaveBeenCalledWith('checkout-api', settings, 'asUser');
     expect(listAttempts).toHaveBeenCalledWith({ drillIds: [checkout.drillId] });
     expect(people.text).toContain('Responders for checkout-api (2 of 5 drilled)');
     expect(people.text).toContain('Priya Nair (demo) [drilled]');

@@ -1,0 +1,166 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handler as getReadiness } from '../../src/actions/getServiceReadiness';
+import { getRespondersForService } from '../../src/services/incidents';
+import { getAllSettings, listIncidents } from '../../src/services/db';
+import type { JiraIssueLike } from '../../src/services/jira';
+
+const { userJira, appJira, graph } = vi.hoisted(() => ({
+  userJira: vi.fn(), appJira: vi.fn(), graph: vi.fn(),
+}));
+
+vi.mock('@forge/api', () => ({
+  default: {
+    asUser: () => ({ requestJira: userJira, requestTeamworkGraph: graph }),
+    asApp: () => ({ requestJira: appJira }),
+  },
+  route: String.raw,
+}));
+vi.mock('../../src/services/db', () => ({
+  getAllSettings: vi.fn(),
+  listDrills: async () => [],
+  listIncidents: vi.fn(),
+}));
+
+const service = 'search-api';
+const user = { allowGraph: true, cloudId: 'site-1' };
+const settings = {
+  demoMode: false, incidentIssueType: 'Incident', incidentLabel: 'incident',
+  matchThreshold: 60, onboarded: true,
+};
+const fallback = { accountId: 'a', displayName: 'Alex', isDemo: false };
+
+function issue(id: string, accountId = 'a', displayName = 'Alex'): JiraIssueLike {
+  return { id, key: `OPS-${id}`, fields: { assignee: { accountId, displayName } } };
+}
+
+function ok(body: unknown) {
+  return { ok: true, json: async () => body };
+}
+
+function jiraWith(issues: JiraIssueLike[]) {
+  return async (path: string) => {
+    if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }]);
+    if (path === '/rest/api/3/search/jql') return ok({ issues });
+    throw new Error('Unexpected Jira route');
+  };
+}
+
+describe('resolved incident responders (FD-004)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.mocked(getAllSettings).mockResolvedValue(settings);
+    vi.mocked(listIncidents).mockResolvedValue([]);
+    userJira.mockImplementation(jiraWith([issue('123')]));
+    appJira.mockImplementation(jiraWith([issue('123')]));
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reaches Graph from a real action using one resolved, component-filtered user search', async () => {
+    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+    graph.mockResolvedValue(ok({
+      data: {
+        issue0: { assignee: { accountId: 'a', name: 'Alex from Graph' } },
+        issue1: null,
+      },
+      errors: [{ message: 'private details' }],
+    }));
+
+    const output = await getReadiness({ serviceName: service }, { cloudId: user.cloudId });
+    const searches = userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql');
+    expect(searches).toHaveLength(1);
+    expect(JSON.parse(searches[0][1].body)).toMatchObject({
+      jql: '(labels = "incident") AND statusCategory = Done AND component = "search-api" ORDER BY resolved DESC',
+      maxResults: 50,
+    });
+    expect(appJira).not.toHaveBeenCalled();
+    expect(graph).toHaveBeenCalledTimes(1);
+    const [query, variables] = graph.mock.calls[0];
+    expect(query).toContain('issue0: jiraWorkItem(id: $id0)');
+    expect(query).toContain('issue1: jiraWorkItem(id: $id1)');
+    expect(query).toContain('assignee { ... on AtlassianUser { accountId name } }');
+    expect(query).not.toContain('site-1');
+    expect(variables).toEqual({
+      id0: 'ari:cloud:jira:site-1:issue/123',
+      id1: 'ari:cloud:jira:site-1:issue/124',
+    });
+    expect(output).toContain('0 of 2 responders');
+    expect(output).toContain('Alex from Graph');
+    expect(output).toContain('Bea');
+    expect(console.log).toHaveBeenCalledWith('FireDrill Graph responders', {
+      issues: 2, responders: 1, errors: 1,
+    });
+  });
+
+  it('prefers Graph for the same issue when the REST assignee differs', async () => {
+    graph.mockResolvedValue(ok({
+      data: { issue0: { assignee: { accountId: 'b', name: 'Bea' } } },
+    }));
+    expect(await getRespondersForService(service, user)).toEqual([
+      { accountId: 'b', displayName: 'Bea', isDemo: false },
+    ]);
+  });
+
+  it('uses Graph even for issues without REST assignees and deduplicates accounts', async () => {
+    userJira.mockImplementation(jiraWith([{ id: '123', key: 'OPS-1' }, { id: '124', key: 'OPS-2' }]));
+    const row = { assignee: { accountId: 'a', name: 'Alex' } };
+    graph.mockResolvedValue(ok({ data: { issue0: row, issue1: row } }));
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+  });
+
+  it('bounds Graph work without dropping later REST responders', async () => {
+    const issues = Array.from({ length: 16 }, (_, i) => issue(String(100 + i), String(i)));
+    userJira.mockImplementation(jiraWith([issues[0], ...issues]));
+    graph.mockResolvedValue(ok({ data: {} }));
+    expect(await getRespondersForService(service, user)).toHaveLength(16);
+    expect(graph).toHaveBeenCalledTimes(1);
+    const ids = Object.values(graph.mock.calls[0][1]);
+    expect(new Set(ids).size).toBe(15);
+    expect(ids).toHaveLength(15);
+    expect(ids).not.toContain('ari:cloud:jira:site-1:issue/115');
+  });
+
+  it.each([
+    ['HTTP failure', { ok: false, status: 403 }],
+    ['GraphQL errors', ok({ errors: [{ message: 'denied' }] })],
+    ['null assignee', ok({ data: { issue0: { assignee: null } } })],
+    ['invalid user', ok({ data: { issue0: { assignee: { accountId: 'x' } } } })],
+    ['invalid JSON', { ok: true, json: async () => { throw new Error('invalid JSON'); } }],
+  ])('falls back to Jira on %s', async (_, response) => {
+    graph.mockResolvedValue(response);
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+    expect(graph).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps REST responders after a transport failure without logging the exception', async () => {
+    graph.mockRejectedValue(new Error('private details'));
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+    expect(console.warn).toHaveBeenCalledWith('FireDrill Graph responders: request or response failed, using Jira');
+  });
+
+  it('does not query Graph as the app or without a cloud ID', async () => {
+    expect(await getRespondersForService(service, { ...user, allowGraph: false })).toEqual([fallback]);
+    expect(appJira).toHaveBeenCalled();
+    expect(await getRespondersForService(service, { allowGraph: true })).toEqual([fallback]);
+    expect(userJira).toHaveBeenCalled();
+    expect(graph).not.toHaveBeenCalled();
+  });
+
+  it('ignores missing IDs and issue keys in place of numeric IDs', async () => {
+    userJira.mockImplementation(jiraWith([{ key: 'OPS-1' }, issue('OPS-2')]));
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+    expect(graph).not.toHaveBeenCalled();
+  });
+
+  it('keeps demo responders on an empty site without pulling cached private assignees', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
+    userJira.mockImplementation(jiraWith([]));
+    const people = await getRespondersForService('checkout-api', user);
+    expect(people).toHaveLength(5);
+    expect(people.every((person) => person.isDemo)).toBe(true);
+    expect(graph).not.toHaveBeenCalled();
+    expect(listIncidents).not.toHaveBeenCalled();
+  });
+});
