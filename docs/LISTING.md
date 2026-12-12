@@ -69,12 +69,13 @@ Play your last outage before the next one
 A branching drill built from a real incident: an alert, three steps, choices that cost time or spread the outage. The blast map shows services failing live. Score, deductions and the verified fix in the debrief.
 ```
 
-**Screenshot:** War Room mid-drill, step 2 of 3, clock running, one trap hit, blast map showing
-`checkout-api` down and a dependency degraded.
+**Screenshot:** [highlight-1-war-room.png](listing/highlight-1-war-room.png) · crop
+[highlight-1-war-room-crop.png](listing/highlight-1-war-room-crop.png). War Room after the "Restart the primary
+database" trap: step 2 of 3, clock at 15:00, one trap hit, `primary-db` down and its dependants failing.
 **Caption (≤220)**
 
 ```
-The War Room: step 2 of 3 with the clock running. The engineer has hit one trap, and the blast map on the right shows the outage spreading from checkout-api to the services that depend on it.
+The War Room: step 2 of 3 with the clock running. The engineer has hit one trap, and the blast map on the right shows the outage spreading from primary-db to orders-api and billing-worker.
 ```
 
 ### Highlight 2
@@ -92,7 +93,10 @@ FireDrill matches a new incident against your past ones and comments with the ma
 ```
 
 **Screenshot:** Jira issue view with the FireDrill issue panel open: match card with percentage, trap, fix and
-a link to the drill.
+a link to the drill. **Not captured yet — take it on the live site.** Local preview can't stand in for this one:
+the panel only means something inside a Jira issue, matched against a real new incident. On a site with demo
+data loaded, create an issue labelled `incident` with the text "RedisTimeoutError on checkout", open it at
+1840×900, and crop the panel area to 580×330.
 **Caption (≤220)**
 
 ```
@@ -113,7 +117,9 @@ See who is ready for each service
 Readiness per service: who has passed its drills next to who has resolved its incidents, read from the Teamwork Graph. Built for finding the gap before on-call does. Services are compared, never people.
 ```
 
-**Screenshot:** Readiness tab, one row expanded, showing drilled ticks against responders.
+**Screenshot:** [highlight-3-readiness.png](listing/highlight-3-readiness.png) · crop
+[highlight-3-readiness-crop.png](listing/highlight-3-readiness-crop.png). Readiness tab with `checkout-api`
+expanded, showing drilled ticks against its responders.
 **Caption (≤220)**
 
 ```
@@ -124,16 +130,17 @@ The Readiness tab: for each service, how many of its responders have passed its 
 
 ## Additional screenshots (optional, up to 5 per highlight, caption ≤220)
 
-1. **Debrief panel** — "The debrief after a drill: score and band, every deduction with what it cost, the
+1. **Debrief panel** ([extra-1-debrief.png](listing/extra-1-debrief.png)) — "The debrief after a drill: score and band, every deduction with what it cost, the
    steps that were skipped, who to ask about this service, and the verified fix with a link to the runbook."
-2. **Drill Library** — "The Drill Library: published drills and Rovo's drafts side by side. Each draft shows
-   the validator's ticks, so you can see it is legal before you publish it."
-3. **Rovo coach** — "Ask the FireDrill Incident Coach to turn an incident into a drill. Rovo writes the draft,
+2. **Drill Library** ([extra-2-library.png](listing/extra-2-library.png)) — "The Drill Library: every published
+   drill with its service and source incident, one click to play, and New drill from an incident to have Rovo
+   draft the next one."
+3. **Rovo coach** (*capture on the live site, in Rovo chat*) — "Ask the FireDrill Incident Coach to turn an incident into a drill. Rovo writes the draft,
    our validator decides whether it is playable, and a human publishes it."
-4. **MCP in a coding agent** — "FireDrill's read-only MCP server answers from the same incident memory, so a
+4. **MCP in a coding agent** (*capture once external MCP is on, FD-035*) — "FireDrill's read-only MCP server answers from the same incident memory, so a
    coding agent can match an error to the past incident, the trap and the verified fix."
-5. **First run** — "First run: one button seeds three demo drills and a set of past incidents, so a new site
-   has something to play immediately. One link clears it all again."
+5. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
+   button seeds three demo drills and their past incidents, so a new site has something to play straight away."
 
 ---
 
@@ -146,8 +153,8 @@ The Readiness tab: for each service, how many of its responders have passed its 
 | Pricing | Free |
 | Category | *(P1 to pick in the form; "Reports & analytics" and "IT & helpdesk" both fit)* |
 | Partner name | Auenchanters |
-| Privacy policy URL | `docs/privacy.html`, published — see "Open items" |
-| Support email | **TODO (P1)** |
+| Privacy policy URL | <https://auenchanters.github.io/FireDrill/privacy.html> — **404 until GitHub Pages is on**, see "Open items" |
+| Support email | **TODO (P1)** — Developer Console uses <https://github.com/Auenchanters/FireDrill/issues> for now |
 | Documentation URL | <https://github.com/Auenchanters/FireDrill> |
 
 ## Data and security answers
@@ -176,17 +183,30 @@ Use these for the listing's data questions and the security self-assessment. The
 
 ---
 
+## Assets
+
+All images live in [docs/listing/](listing/) and are rebuilt by `node docs/listing/capture.mjs` (with the local
+preview running: `npm --prefix static/main-ui run dev`). The script plays DRILL-101 through in headless
+Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI change rather than editing images.
+
+| File | Size | Status |
+|---|---|---|
+| `logo-144.png` | 144×144 | Done — from `static/icons/firedrill.svg` |
+| `banner-1120x548.png` | 1120×548 | Done — app name, partner, one line; graphic follows DRILL-101's real topology |
+| `highlight-1-war-room.png` / `-crop.png` | 1840×900 / 580×330 | Done |
+| Highlight 2 (issue panel) | 1840×900 / 580×330 | **To capture on the live site** (see Highlight 2) |
+| `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
+| `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
+| Extra 3 (Rovo coach), extra 4 (MCP) | 1840×900 | Capture on the live site |
+
+The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
+sidebar. Atlassian prefers screenshots that show the app inside its product. Re-take any of them on the live site
+if time allows; the specs and captions above apply unchanged.
+
 ## Open items
 
+- **Publish the privacy page (repo owner).** [docs/privacy.html](privacy.html) is written and Developer Console
+  already points at `https://auenchanters.github.io/FireDrill/privacy.html`, which **404s** until GitHub Pages
+  is enabled (Settings → Pages → Source: `main`, folder `/docs`).
 - **Support email (P1).** Needed before submission; goes in the table above and in `docs/privacy.html`.
-- **Publish the privacy page (P1).** [docs/privacy.html](privacy.html) is written. Enable GitHub Pages on
-  this repo (Settings → Pages → Source: `main`, folder `/docs`), which serves it at
-  `https://auenchanters.github.io/FireDrill/privacy.html`, then put that URL in the listing. Any public URL
-  with the same text works just as well.
-- **Logo PNG.** `static/icons/firedrill.svg` exists; the listing needs a **144×144 PNG**. Export it once the
-  icon is final.
-- **Banner 1120×548.** Not made yet. Needs the app name, the partner name and one line of what it does.
-- **Screenshots.** All five specs above are written, but none can be captured until the app is deployed and
-  installed on a site with demo data (blocked on `forge login` → `forge register` → `forge deploy`). Capture
-  at 1840×900 inside the Jira UI, light mode, no personal data on screen, then crop the three highlight shots
-  to 580×330.
+- **Highlight 2 and extras 3–4** — capture on the live site, as described above.

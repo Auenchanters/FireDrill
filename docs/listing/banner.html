@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- FD-055: Marketplace app banner, 1120x548. Must carry the app name, the partner name and one line of
+     what the app does. Rendered to banner-1120x548.png by docs/listing/capture.mjs; open it to preview.
+     The right-hand graphic echoes the War Room blast map; it is an illustration, not a screenshot. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; }
+      body {
+        width: 1120px;
+        height: 548px;
+        overflow: hidden;
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+        color: #f1f5f9;
+        background:
+          radial-gradient(ellipse 720px 460px at 84% 46%, rgba(239, 68, 68, 0.16), transparent 70%),
+          linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px) 0 0 / 28px 28px,
+          linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px) 0 0 / 28px 28px,
+          #0b1018;
+        position: relative;
+      }
+      .copy {
+        position: absolute;
+        left: 72px;
+        top: 0;
+        bottom: 0;
+        width: 560px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .brand { display: flex; align-items: center; gap: 22px; margin-bottom: 30px; }
+      .brand img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+      .name { font-size: 64px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+      .kicker {
+        font-family: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+        font-size: 15px;
+        letter-spacing: 0.12em;
+        color: #fb923c;
+        margin-top: 10px;
+      }
+      .tagline { font-size: 30px; line-height: 1.32; font-weight: 600; color: #e2e8f0; margin: 0 0 26px; }
+      .tagline em { font-style: normal; color: #fb923c; }
+      .partner { font-size: 18px; color: #94a3b8; }
+      .partner strong { color: #e2e8f0; font-weight: 600; }
+      .map { position: absolute; right: 44px; top: 74px; }
+      .node rect { stroke-width: 2; }
+      .label { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <div class="copy">
+      <div class="brand">
+        <img src="../../static/icons/firedrill.svg" alt="" />
+        <div>
+          <div class="name">FireDrill</div>
+          <div class="kicker">INCIDENT DRILLS FOR JIRA</div>
+        </div>
+      </div>
+      <p class="tagline">Practise real outages inside Jira <em style="white-space: nowrap">before 2 AM</em>, and get the verified fix the moment one happens again.</p>
+      <div class="partner">by <strong>Auenchanters</strong> · Free for Jira Cloud</div>
+    </div>
+
+    <svg class="map" width="420" height="400" viewBox="0 0 420 400" aria-hidden="true">
+      <!-- DRILL-101 topology: checkout-api -> redis-cache, primary-db, auth-service; orders-api and billing-worker -> primary-db -->
+      <g stroke="#334155" stroke-width="2" fill="none">
+        <line x1="210" y1="102" x2="72" y2="176" stroke="#ef4444" stroke-dasharray="6 6" />
+        <line x1="210" y1="102" x2="210" y2="176" />
+        <line x1="210" y1="102" x2="348" y2="176" />
+        <line x1="210" y1="226" x2="130" y2="300" />
+        <line x1="210" y1="226" x2="290" y2="300" />
+      </g>
+      <g class="node"><rect x="134" y="52" width="152" height="50" rx="10" fill="#7c2d12" stroke="#f97316" /><text class="label" x="210" y="82" text-anchor="middle" fill="#fed7aa">checkout-api</text></g>
+      <g class="node"><rect x="10" y="176" width="124" height="50" rx="10" fill="#7f1d1d" stroke="#ef4444" /><text class="label" x="72" y="206" text-anchor="middle" fill="#fecaca">redis-cache</text></g>
+      <g class="node"><rect x="148" y="176" width="124" height="50" rx="10" fill="#064e3b" stroke="#10b981" /><text class="label" x="210" y="206" text-anchor="middle" fill="#a7f3d0">primary-db</text></g>
+      <g class="node"><rect x="286" y="176" width="124" height="50" rx="10" fill="#064e3b" stroke="#10b981" /><text class="label" x="348" y="206" text-anchor="middle" fill="#a7f3d0">auth-service</text></g>
+      <g class="node"><rect x="54" y="300" width="152" height="50" rx="10" fill="#064e3b" stroke="#10b981" /><text class="label" x="130" y="330" text-anchor="middle" fill="#a7f3d0">orders-api</text></g>
+      <g class="node"><rect x="214" y="300" width="152" height="50" rx="10" fill="#064e3b" stroke="#10b981" /><text class="label" x="290" y="330" text-anchor="middle" fill="#a7f3d0">billing-worker</text></g>
+      <text x="210" y="386" text-anchor="middle" font-family="Cascadia Mono, Consolas, monospace" font-size="15" fill="#fb923c">retry storm on redis-cache</text>
+    </svg>
+  </body>
+</html>
