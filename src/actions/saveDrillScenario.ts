@@ -84,28 +84,11 @@ export async function handler(payload: SaveDrillPayload): Promise<string> {
     const scenario = candidate as unknown as DrillScenario;
     await upsertDrill(scenario);
 
-    // Enrich or create incident memory record with the verified fix and warning
-    const existingInc = await getIncident(issueKey);
-    if (existingInc) {
-      await upsertIncident({
-        ...existingInc,
-        drillId: scenario.drillId,
-        trap: existingInc.trap || scenario.doNotRepeatWarning,
-        verifiedFix: existingInc.verifiedFix || scenario.verifiedFixSummary,
-      });
-    } else {
+    // Only the drill stores proposed advice. Incident reads attach it after publication.
+    // Leave existing incident and demo records intact when drafting a replacement.
+    if (!(await getIncident(issueKey))) {
       const jiraIssue = await getJiraIssue(issueKey, 'asUser');
-      if (jiraIssue) {
-        const mapped = mapJiraIssueToIncident(jiraIssue);
-        await upsertIncident({
-          ...mapped,
-          service:
-            mapped.service === 'general' ? scenario.serviceName : mapped.service,
-          drillId: scenario.drillId,
-          trap: mapped.trap || scenario.doNotRepeatWarning,
-          verifiedFix: mapped.verifiedFix || scenario.verifiedFixSummary,
-        });
-      }
+      if (jiraIssue) await upsertIncident(mapJiraIssueToIncident(jiraIssue));
     }
 
     const text = formatSaveDrillSuccess(

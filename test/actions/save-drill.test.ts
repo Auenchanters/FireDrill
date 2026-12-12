@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import drill101Json from '../../src/demo/drills/DRILL-101.json';
+import incidents from '../../src/demo/incidents.json';
+import { mapJiraIssueToIncident } from '../../src/services/jira';
 
 const upsertDrillMock = vi.fn();
 const upsertIncidentMock = vi.fn();
@@ -14,9 +16,9 @@ vi.mock('../../src/services/db', () => ({
   getIncident: (...args: unknown[]) => getIncidentMock(...args),
 }));
 
-vi.mock('../../src/services/jira', () => ({
+vi.mock('../../src/services/jira', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/services/jira')>(),
   getJiraIssue: (...args: unknown[]) => getJiraIssueMock(...args),
-  mapJiraIssueToIncident: vi.fn(),
 }));
 
 import { handler as saveDrillHandler } from '../../src/actions/saveDrillScenario';
@@ -64,6 +66,28 @@ describe('save-drill-scenario action (FD-033)', () => {
     expect(out).toContain("nextNodeId 'n9' does not exist");
     expect(out).toContain('"ok": false');
     expect(upsertDrillMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a demo incident', incidents[0]],
+    ['a published drill', { ...incidents[0], id: 'OPS-7', jiraIssueKey: 'OPS-7', isDemo: false }],
+  ] as const)('does not replace a link on %s while saving a draft', async (_, incident) => {
+    getIncidentMock.mockResolvedValue(incident);
+    const out = await saveDrillHandler({ issueKey: incident.id, scenarioJson: JSON.stringify(drill101Json) });
+    expect(out).toContain('Saved draft DRILL-104');
+    expect(upsertDrillMock).toHaveBeenCalledOnce();
+    expect(upsertIncidentMock).not.toHaveBeenCalled();
+  });
+
+  it('stores only the Jira snapshot for a new source, without proposed guidance or a draft link', async () => {
+    const issue = { key: 'OPS-7', fields: {
+      summary: 'Indexing stopped', description: 'Trap: Restarting the indexer', created: '2026-12-01T09:00:00Z',
+    } };
+    getJiraIssueMock.mockResolvedValue(issue);
+    const out = await saveDrillHandler({ issueKey: issue.key, scenarioJson: JSON.stringify(drill101Json) });
+    expect(out).toContain('Saved draft DRILL-104');
+    expect(getJiraIssueMock).toHaveBeenCalledWith(issue.key, 'asUser');
+    expect(upsertIncidentMock).toHaveBeenCalledWith(mapJiraIssueToIncident(issue));
   });
 
   it('returns structured error without throwing on malformed JSON', async () => {
