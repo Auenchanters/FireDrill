@@ -137,7 +137,7 @@ The Readiness tab: for each service, how many of its responders have passed its 
    draft the next one."
 3. **Rovo coach** (*capture on the live site, in Rovo chat*) — "Ask the FireDrill Incident Coach to turn an incident into a drill. Rovo writes the draft,
    our validator decides whether it is playable, and a human publishes it."
-4. **MCP in a coding agent** (*capture once external MCP is on, FD-035*) — "FireDrill's read-only MCP server answers from the same incident memory, so a
+4. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), verbatim output of two live calls to the Judge MCP server, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
    coding agent can match an error to the past incident, the trap and the verified fix."
 5. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
    button seeds three demo drills and their past incidents, so a new site has something to play straight away."
@@ -202,7 +202,8 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | Highlight 2 (issue panel) | 1840×900 / 580×330 | **To capture on the live site** (see Highlight 2) |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
-| Extra 3 (Rovo coach), extra 4 (MCP) | 1840×900 | Capture on the live site |
+| Extra 3 (Rovo coach) | 1840×900 | Capture on the live site, in Rovo chat |
+| `extra-4-mcp.png` | 1840×900 | Done — live `match-past-incident` and `get-verified-runbook` output, 13 Dec |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
 sidebar. Atlassian prefers screenshots that show the app inside its product. Re-take any of them on the live site
@@ -210,4 +211,4 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- **Highlight 2 and extras 3–4** — capture on the live site, as described above.
+- **Highlight 2 and extra 3** — capture on the live site, as described above.

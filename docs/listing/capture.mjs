@@ -8,11 +8,11 @@
 //
 // Highlight 2 (the issue panel) is NOT captured here on purpose: it only means something inside a Jira
 // issue view, matched against a real new incident. Capture it on the live site (see docs/LISTING.md).
-//   extra-*.png                     1840x900  additional screenshots
+//   extra-*.png                     1840x900  additional screenshots (extra-4-mcp.png from mcp.html)
 //
 // Usage (from the repo root, with the local preview running on :5173):
 //   npm --prefix static/main-ui run dev           # in another terminal
-//   node docs/listing/capture.mjs [--base http://localhost:5173] [--only logo,banner,app]
+//   node docs/listing/capture.mjs [--base http://localhost:5173] [--only logo,banner,mcp,app]
 //
 // Drives a headless Chrome or Edge over the DevTools protocol with Node's built-in WebSocket,
 // so it needs no dependencies. Screens render at 1280 CSS px wide (the width the UI is QA'd at)
@@ -32,7 +32,7 @@ const argValue = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const BASE = argValue('--base', 'http://localhost:5173');
-const ONLY = new Set(argValue('--only', 'logo,banner,app').split(','));
+const ONLY = new Set(argValue('--only', 'logo,banner,mcp,app').split(','));
 
 // Screens: 1280 CSS px at DSF 1.4375 = 1840 px; 900 px tall = 626.087 CSS px.
 const DSF = 1.4375;
@@ -274,6 +274,13 @@ async function captureBanner(cdp) {
   await shot(cdp, 'banner-1120x548.png', { x: 0, y: 0, width: 1120, height: 548 }, { width: 1120, height: 548 });
 }
 
+// Extra 4: verbatim output of live MCP calls, laid out in mcp.html (see the comment there).
+async function captureMcp(cdp) {
+  await viewport(cdp, SCREEN.width, SCREEN.height, 1);
+  await goto(cdp, pathToFileURL(join(HERE, 'mcp.html')).href, 600);
+  await shot(cdp, 'extra-4-mcp.png', { x: 0, y: 0, ...SCREEN }, SCREEN);
+}
+
 async function captureApp(cdp) {
   await viewport(cdp, CSS_W, CSS_H, DSF);
 
@@ -349,6 +356,7 @@ const { cdp, stop } = await launch();
 try {
   if (ONLY.has('logo')) await captureLogo(cdp);
   if (ONLY.has('banner')) await captureBanner(cdp);
+  if (ONLY.has('mcp')) await captureMcp(cdp);
   if (ONLY.has('app')) await captureApp(cdp);
   log('done');
 } catch (err) {

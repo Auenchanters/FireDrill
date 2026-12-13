@@ -46,17 +46,17 @@
 - **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
 - **FD-005 (Satwik)** Deployment of the newest `main` and section 25 smoke tests still pending. Satwik's access was denied before he became Admin on 13 Dec; run `forge login` and try again.
 - **FD-004 (Satwik)** MCP tool list captured. Awaiting development deployment and signed-in resolver proof. See [Graph notes](docs/GRAPH_NOTES.md) for the query, scopes and success criteria. Local tests use mocked platform responses.
-- **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3) and a coding-agent screenshot for the listing (extra 4). See `docs/LISTING.md`.
+- **FD-055 (Apoorv)** Extra 4 (MCP) done: `docs/listing/extra-4-mcp.png`, verbatim output of live `match-past-incident` and `get-verified-runbook` calls, laid out by `docs/listing/mcp.html` (`--only mcp`). Left: the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330) and Rovo chat (extra 3), best taken after `main` reaches production. See `docs/LISTING.md`.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
 Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's weekday names are one day off for 2026; the dates are right.** Items marked *(proposed)* are Apoorv's additions, not blueprint rules.
 
 **Gate 0, today (Sun 13 Dec): DONE (verify from teammate boxes).**
-1. All 6 teammates are now **Admin** in Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Apoorv & Satwik: run `forge lint -e development` (PowerShell/cmd on Windows, never Git Bash) to confirm deploy access is active on your machines.
+1. All 6 teammates are now **Admin** in Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). **Apoorv: confirmed 13 Dec, `forge lint -e development` passes ("No issues found") on the Windows box.** Satwik: run it (PowerShell/cmd on Windows, never Git Bash) to confirm.
 
 **Sun 13 – Mon 14 Dec: prove `main` on development** *(Pravardhan starts; Pratun, Satwik and Apoorv help)* **← START HERE**
-2. Deploy `main` to development (`npm run deploy:judge`), then approve the upgrade on each test site (`forge install --upgrade`, or in the site's app settings). Run the BLUEPRINT section 25 smoke tests, plus: every War Room choice shows `?`; two drafts saved at the same moment both appear in the Library; Readiness still loads; about 5 minutes after the deploy `forge logs -e development` shows `firedrill-privacy-report: N reported, M closed` and no `failed`. Then promote to production.
+2. Deploy `main` to development (`npm run deploy:judge`), then approve the upgrade on each test site (`forge install --upgrade`, or in the site's app settings). Run the BLUEPRINT section 25 smoke tests, plus: every War Room choice shows `?`; two drafts saved at the same moment both appear in the Library; Readiness still loads; about 5 minutes after the deploy `forge logs -e development` shows `firedrill-privacy-report: N reported, M closed` and no `failed`. Also `match-past-incident` with `RedisTimeoutError checkout-api`: its JSON must no longer list INC-231 (score 1), which `062f26f` filters out; on 13 Dec the installation Apoorv's Claude Code is connected to still returned it. Then promote to production.
 3. Install on a fresh site while another site is in use, and open every tab (FD-015 fix). FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: on a site with Confluence, link a postmortem page to a resolved incident that has a description, then ask Rovo to turn it into a drill; the drill should use a fact found only on the page. Also ask for a service whose runbook exists only in Confluence.
 
@@ -67,7 +67,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
 
 **Thu 17 Dec: listing and security review**
-7. FD-055 (Apoorv): capture highlight 2, extras 3 and 4 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
+7. FD-055 (Apoorv): capture highlight 2 and extra 3 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
 8. `forge-security-review` / `forge-app-review`: manual pass done 13 Dec (section 3). Left: the FSRT and OpenGrep scanners, and `forge lint` from a machine with access. Re-check the privacy page against the code one more time, since it was wrong once.
 
 **Fri 18 Dec: Marketplace submission and feature freeze 11:59 PM IST** *(FD-006, Pravardhan with P6)*
@@ -126,7 +126,7 @@ Aayush is captain since 13 Dec. All 13 items are closed, so the approvals zip is
 | 13 | Remove two unused permissions | Aayush (captain) | done | Yes: `6342187` | Aayush, 13 Dec |
 
 ### Other
-- **Apoorv & Satwik:** confirm `forge lint -e development` now passes from your machines (all 6 accounts are Admin on `Auenchanters FireDrill` and both apps). Apoorv: take the three live-site screenshots (step 7).
+- **Satwik:** confirm `forge lint -e development` passes from your machine (Apoorv's passed 13 Dec). **Apoorv:** take the two remaining live-site screenshots (step 7).
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Decided 13 Dec: Aayush is the Devpost Representative.** Under the Official Rules the Representative enters the submission, receives any prize and shares it with the team (BLUEPRINT section 2.1). So Aayush is needed for the early submission (by 20 Dec), any final edits (22 Dec, 8:00 PM IST) and any winner forms.
 - **Whole team (before submitting):** agree the prize split in writing, pick **4 of 6** participation-swag names, and send full names and Devpost accounts for `docs/DEVPOST.md`.

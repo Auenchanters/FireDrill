@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- FD-055: listing extra 4, "MCP in a coding agent", 1840x900. Rendered to extra-4-mcp.png by
+     docs/listing/capture.mjs (--only mcp); open it to preview.
+     The tool output below is copied word for word from two live calls to the Judge app's read-only MCP server
+     (https://mcp.atlassian.com/forge/f3be7939-...) made from Claude Code on 13 Dec 2026, against demo data.
+     Only the JSON block each tool appends for the agent is folded into one line. Nothing else is invented:
+     no user prompt, no model reply. If the tool text changes, call the tools again and paste the new text. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html, body { margin: 0; padding: 0; }
+      body {
+        width: 1840px;
+        height: 900px;
+        overflow: hidden;
+        background:
+          radial-gradient(ellipse 900px 520px at 80% 30%, rgba(239, 68, 68, 0.10), transparent 70%),
+          #0b1018;
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+        color: #e2e8f0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .window {
+        width: 1720px;
+        height: auto;
+        border-radius: 14px;
+        background: #0f1620;
+        border: 1px solid #1f2a37;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .bar {
+        height: 52px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 0 22px;
+        background: #111a25;
+        border-bottom: 1px solid #1f2a37;
+      }
+      .dot { width: 14px; height: 14px; border-radius: 50%; }
+      .title { margin-left: 18px; font-size: 19px; color: #94a3b8; }
+      .title strong { color: #e2e8f0; font-weight: 600; }
+      .ro {
+        margin-left: auto;
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 16px;
+        color: #34d399;
+        border: 1px solid #065f46;
+        border-radius: 999px;
+        padding: 4px 14px;
+      }
+      .term {
+        flex: 1;
+        padding: 30px 40px 34px;
+        font-family: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace;
+        font-size: 21px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+      }
+      .tools { color: #64748b; margin-bottom: 18px; }
+      .tools b { color: #94a3b8; font-weight: 400; }
+      .call { color: #7dd3fc; margin-top: 10px; }
+      .call .tool { color: #f8fafc; font-weight: 700; }
+      .call .arg { color: #fbbf24; }
+      .out { padding-left: 30px; border-left: 3px solid #1f2a37; margin: 6px 0 18px 8px; color: #cbd5e1; }
+      .warn { color: #fb923c; }
+      .fix { color: #34d399; }
+      .muted { color: #64748b; }
+    </style>
+  </head>
+  <body>
+    <div class="window">
+      <div class="bar">
+        <span class="dot" style="background:#ef4444"></span>
+        <span class="dot" style="background:#f59e0b"></span>
+        <span class="dot" style="background:#10b981"></span>
+        <span class="title"><strong>Coding agent</strong> · MCP server: FireDrill</span>
+        <span class="ro">4 tools · read-only</span>
+      </div>
+      <div class="term"><div class="tools">tools  <b>match-past-incident · get-verified-runbook · find-service-responders · get-service-readiness</b></div><div class="call">● <span class="tool">firedrill · match-past-incident</span>  symptom: <span class="arg">"RedisTimeoutError checkout-api"</span></div><div class="out">Best match: INC-204 (86%) — "Checkout latency +400%: Redis retry storm" on checkout-api.
+<span class="warn">DO NOT: Restarting the primary DB dropped in-flight orders and took down orders-api and billing-worker.</span>
+<span class="fix">VERIFIED FIX: Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out. (RB-checkout step 4)</span>
+Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).
+<span class="muted">+ ranked matches as JSON for the agent</span></div><div class="call">● <span class="tool">firedrill · get-verified-runbook</span>  serviceName: <span class="arg">"checkout-api"</span></div><div class="out">Verified runbook for checkout-api (RB-checkout step 4):
+Verified steps:
+1. Revert the single config key CACHE_TTL_SECONDS back to 300.
+<span class="fix">2. Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out.</span>
+Known traps to avoid:
+<span class="warn">- Rolling back the whole release took 40 minutes and did not include the config change.
+- Restarting the primary DB dropped in-flight orders and took down orders-api and billing-worker.
+- Do not restart the primary DB or flush Redis: it spreads the outage to orders-api and billing-worker.</span>
+<span class="muted">+ steps and traps as JSON for the agent</span></div></div>
+    </div>
+  </body>
+</html>
