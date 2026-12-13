@@ -614,7 +614,7 @@ File `src/shared/readiness.ts` (P3).
 export function readiness(service: string, responders: {accountId:string;displayName:string;isDemo:boolean}[], attempts: DrillAttempt[], drills: DrillScenario[], now: Date): ServiceReadiness
 ```
 
-- `publishedDrillIds` = published drills whose `serviceName === service`.
+- `publishedDrillIds` = published drills whose `serviceName` equals `service`, ignoring letter case (Rovo and MCP callers type the name). The Readiness tab lists such spellings as one service.
 - A responder is `drilled` if they have an attempt on one of those drills with `band === 'ready'` in the last 90 days.
 - `lastDrillAt` = latest `completedAt` of any attempt on those drills, or `null`.
 - Responders come from: demo mode → `responders.json`; real mode → Teamwork Graph (people assigned to resolved incidents of that service), falling back to Jira REST (assignees of resolved Incident issues with that component).
@@ -687,7 +687,8 @@ Settings keys: `demoMode` (`"true"`/`"false"`), `matchThreshold` (`"60"`), `inci
 **Real-mode incident memory.** `listMergedIncidents()` starts with the caller's current Jira search
 (`(<type clause if the type exists> OR labels = "incident") AND statusCategory = Done ORDER BY resolved DESC`, max 100).
 Use the Jira key as `id`, the summary and description as `symptoms`, and the current `Trap:` and `Fix:` lines
-for guidance. An empty or failed search excludes all cached real incidents. Demo mode can still add
+for guidance. The first component is the service. Without a component it is `general` until a drill for that
+issue is published, then the drill's `serviceName`. An empty or failed search excludes all cached real incidents. Demo mode can still add
 the seeded incidents. A visible Jira issue takes precedence if its key matches a demo ID.
 
 **Draft review.** A Rovo save stores a draft. For a new Jira source, cache only the issue snapshot

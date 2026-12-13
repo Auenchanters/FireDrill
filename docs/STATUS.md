@@ -42,7 +42,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (`issuetype` detection, `isIncident` label fallback on `PLAT-33510`, ADF comment posted) |
 | FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` deployed (graceful `[]` fallback verified); V7 live query proof → `docs/GRAPH_NOTES.md` still pending |
 | FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` deployed & Confluence installed; needs test against a real Confluence postmortem/runbook page |
-| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | blocked (Judge verification) | Satwik · `970705b` limits incident reads to visible Jira issues and enabled demo data. `31b2f0c` resolves guidance from published drills and ignores old draft links. Local rehearsal passed. [Live checks](BLUEPRINT.md#25-testing-and-qa) pending. |
+| FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | blocked (Judge verification) | Satwik · `970705b` limits incident reads to visible Jira issues and enabled demo data. `31b2f0c` resolves guidance from published drills and ignores old draft links. `2cc5da6` (Aayush) takes the service from the published drill when Jira has no component. Local rehearsal passed. [Live checks](BLUEPRINT.md#25-testing-and-qa) pending. |
 
 ## P4 Rovo, MCP & live mode
 
@@ -50,7 +50,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 |---|---|---|---|---|
 | FD-030 | `format.ts` text templates + tests | 13 Dec | done (a98bbea) | Section 13 |
 | FD-031 | Actions `match-past-incident`, `get-verified-runbook` | 14 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
-| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9) |
+| FD-032 | Actions `find-service-responders`, `get-service-readiness` | 15 Dec | doing (Pratun) | Deployed & linted cleanly; verify live via Rovo & Claude Code MCP (V9). `01bdf5b` (Aayush) ignores letter case in service names, so `CHECKOUT-API` no longer shows 0/5. Not deployed yet. |
 | FD-033 | Actions `get-incident-details`, `save-drill-scenario` | 15 Dec | blocked (Judge verification) | Satwik · `e018049` preserves existing links on draft save. `31b2f0c` uses reviewed guidance for visible sources. Local draft and replacement checks passed. Live checks also pending for `c0b462b`, `e8d51d9`, `9600685`. |
 | FD-034 | SKILL.md (schema + DRILL-101 example); agent prompt tuning | 16 Dec | doing (Pratun) | `INC-251` passed on 1st try live; still verify `INC-204` + 1 real Jira incident (no-demo bring-your-own test) |
 | FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | done (63a0414) | Satwik · 12 Dec, Judge. [V9 verified](evidence/fd-004-mcp.png) with four tools and eight successful live calls. INC-204 at 86% on 5/5 matches. RB-checkout step 4 and 2/5 drilled. [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
