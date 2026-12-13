@@ -1,17 +1,19 @@
 # HANDOFF
 
 ## 1. Status
-- 13 Dec 2026, ~12:15 IST · Aayush / Claude Code · added an end-to-end test of the judge walkthrough and a video script (section 3). Both editions **174/174** with the approved changes from Satwik and Apoorv, typecheck, UI build and 13 listing checks pass. **Development `v2.4.0` (`da36872`) is now behind `main`:** it lacks `d77daee`, `1767d6d` and `e92b70c`, so redeploy development before the smoke test.
+- 13 Dec 2026 · Aayush / Claude Code · fixed both double-save races (`4d9ef0a`, section 3) at Aayush's request. Both editions **179/179**, typecheck, UI build and 13 listing checks pass. **Not deployed or checked live.**
+- 13 Dec 2026, ~12:15 IST · Aayush / Claude Code · added an end-to-end test of the judge walkthrough and a video script (section 3). Both editions **174/174** with the approved changes from Satwik and Apoorv, typecheck, UI build and 13 listing checks pass. **Development `v2.4.0` (`da36872`) is now behind `main`:** it lacks `d77daee`, `1767d6d`, `e92b70c` and `4d9ef0a`, so redeploy development before the smoke test.
 - 13 Dec 2026, ~11:40 IST · Pratun (Antigravity) · **Gate 0 UNBLOCKED + dev `v2.4.0` deployed.** Added all 5 teammates as **Admin** on Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and verified all 6 accounts are **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Deployed `da36872` (including `eb00c56` per-installation migrations/cache) to Judge **`development` `v2.4.0`** (Runs on Atlassian eligible); **170/170** tests, typecheck, UI build, 13 listing checks, and `forge lint -e development` all green. **Production** is still at `v2.1.0` until `v2.4.0` is smoke-tested (do not re-share the prod install link until promoted).
 - 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds (`eb00c56` FD-015, `062f26f`, `0b0c695`, `a903f74`, `3f8f899`, `01bdf5b`, `2cc5da6`, `45945cb`).
 - 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. **V9 verified live** (Judge MCP returned 8/8 expected results). **V7 open.**
-- Prior verified Judge deployment (Pravardhan, FD-054): production `v2.1.0`, Runs on Atlassian eligible. Privacy page live (GitHub Pages `/docs`, HTTP 200); only the support email is missing.
+- Prior verified Judge deployment (Pravardhan, FD-054): production `v2.1.0`, Runs on Atlassian eligible. Privacy page live (GitHub Pages `/docs`, HTTP 200), support email added.
 
 ## 2. Goal right now
 - **First: close the approvals in section 7.** Deploying and live checks don't wait for them.
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
+- **Aayush, 13 Dec, `4d9ef0a` FD-033 / FD-036: double-save races fixed.** Simultaneous saves now each keep their own draft (`insertDrill` never overwrites; a taken ID moves to the next one). Copies of one Jira event post one comment (`claimLiveComment` before posting, `releaseLiveComment` if Jira refuses). The primary keys decide, so no migration is needed. The new tests fail on the old code: 3 saves kept 1 draft, 3 events posted 3 comments. **Live check needed:** it relies on Forge SQL reporting `ER_DUP_ENTRY`, as Atlassian's SQL tutorial shows. If the report looks different, nothing is overwritten or posted twice, but the second save fails with "try again". **Remaining limit:** if the function dies between claiming and posting, that issue gets no comment.
 - **Aayush, 13 Dec, `808267e` FD-005.** `test/integration/judge-path.test.mjs` runs the real resolvers, actions, trigger and SQL on SQLite with a simulated Jira: own incident → draft → publish → play (100) → readiness → one Live Mode comment → issue panel and MCP match, then the demo path (55, 100, clear). It does not replace the live smoke test: MySQL, Rovo and permissions are simulated.
 - **Aayush, 13 Dec, `d3348cd` FD-056.** `docs/VIDEO.md`: scene by scene script with narration for 4:40, a recording checklist, and two versions of the Teamwork Graph scene depending on V7.
 - **Pratun, 13 Dec (Gate 0 + dev deploy):**
@@ -55,7 +57,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
 
 **Mon 14 – Tue 15 Dec: fix what the audit found, before the freeze** *(owners in section 6)*
-5. Must: none of the audit items blocks the minimum winning version. Both Should items and the War Room dead end are fixed in code (`01bdf5b`, `2cc5da6`, `45945cb`); Pratun and Satwik review them, plus the 13 Dec responder and weak-match changes in section 3, and include them in the step 2 live checks. **Accepted for the hackathon (Satwik, 13 Dec):** the concurrent-save drill-ID race and the Live Mode double-post on concurrent events, both in BLUEPRINT section 28.
+5. Must: none of the audit items blocks the minimum winning version. Both Should items and the War Room dead end are fixed in code (`01bdf5b`, `2cc5da6`, `45945cb`); Pratun and Satwik review them, plus the 13 Dec responder and weak-match changes in section 3, and include them in the step 2 live checks. The concurrent-save and Live Mode double-post races are fixed in `4d9ef0a`; Satwik reviews.
 
 **Wed 16 Dec: minimum winning version review** *(whole team, on the team site)*
 6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
@@ -91,7 +93,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **FD-032, fixed in `01bdf5b`.** Readiness ignores letter case.
 - **P3, fixed in `2cc5da6`.** A component-less issue takes its service from its published drill. It stays `general` until one is published, and a real component named `general` is treated the same way. More of these incidents now pass the Live Mode threshold (60). Checkout still scores 86 on seed data.
 - **P3, fixed in `0b0c695`.** The assignee of a component-less incident counts as a responder once its drill is published (section 3).
-- **P2/P4/P5.** Concurrent saves can choose the same `nextDrillId` and upsert over each other. Live Mode checks before posting and records afterward, so concurrent events can double-post. Both accepted for the hackathon (Satwik, 13 Dec). The War Room final-move failure is fixed in `45945cb`.
+- **P2/P4/P5.** Concurrent saves and Live Mode double-posts are fixed in `4d9ef0a`. The War Room final-move failure is fixed in `45945cb`.
 
 **FD-004 scope:** Forge MCP documented the direct `jiraWorkItem` field and assignee lookup. The Graph call uses the signed-in user and at most 15 unique numeric issue IDs per service. REST backs up each missing assignee. No scopes, dependencies, manifest or frozen contracts changed. Linked pages were outside this change.
 
@@ -114,7 +116,7 @@ Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.m
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
-| 6 | Accept or fix the two rare double-save races | Satwik | done | Accept both risks for the hackathon (overwritten draft and duplicate Live Mode comments) | Satwik, 13 Dec |
+| 6 | Accept or fix the two rare double-save races | Satwik | done | Satwik accepted both risks; Aayush (captain) then chose to fix them: `4d9ef0a` | Satwik, Aayush, 13 Dec |
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |
 | 8 | Check the new privacy wording | Apoorv | done | Yes, wording approved after item 7 (checked against the code) | Apoorv, 13 Dec |
 | 9 | Provide the support email | Apoorv | done | Yes, Apoorv's address in `docs/privacy.html` and `docs/LISTING.md` | Apoorv, 13 Dec |
