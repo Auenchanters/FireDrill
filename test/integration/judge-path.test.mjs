@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import checkoutDrill from '../../src/demo/drills/DRILL-101.json';
+import { handler as getRunbook } from '../../src/actions/getVerifiedRunbook';
 import { handler as matchPastIncident } from '../../src/actions/matchPastIncident';
 import { handler as resolver } from '../../src/resolvers/index';
 import { loadIncidentDetails, saveDraftScenario } from '../../src/services/drafting';
@@ -107,6 +108,12 @@ const judge = { accountId: 'judge-1', displayName: 'Judge' };
 const call = (functionKey, payload = {}, accountId = caller.getStore() ?? judge.accountId) =>
   caller.run(accountId, () =>
     resolver({ call: { functionKey, payload }, context: { cloudId: 'cloud-1' } }, { principal: { accountId } }));
+
+function actionData(output) {
+  const match = /\n\n```json\n(.+)\n```$/s.exec(output);
+  if (!match) throw new Error(`Expected action JSON, received ${output}`);
+  return JSON.parse(match[1]);
+}
 
 function createBug(id, text, { done = false, body = '', project = 'OPS' } = {}) {
   const key = `${project}-${id}`;
@@ -263,11 +270,64 @@ describe('judge walkthrough, end to end', () => {
     }
   });
 
-  it('keeps every draft when several are saved at the same moment', async () => {
+  it.each([false, true])('uses each caller’s Jira access on one installation (demo=%s)', async (demo) => {
+    if (demo) await call('loadDemoDrills');
+    const symptom = 'WarehouseSyncError warehouse-sync';
+    const serviceName = 'warehouse-sync';
+    const source = createBug(52, symptom, { project: 'WAREHOUSE', done: true, body: 'Fix: Reset the warehouse cursor.' });
+    world.projectReaders.set('WAREHOUSE', new Set([judge.accountId]));
+    const follow = createBug(53, symptom);
+    const draft = {
+      ...checkoutDrill, serviceName, services: [...checkoutDrill.services, { name: serviceName, dependsOn: [] }],
+      verifiedFixSummary: 'Check the published warehouse manual.',
+    };
+    const { drillId } = await saveDraftScenario(source, draft, 'template');
+    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
+    expect(await getIncident(source)).toMatchObject({ verifiedFix: 'Reset the warehouse cursor.' });
+    expect((await loadIncidentDetails(source)).postmortem).toContain('Reset the warehouse cursor.');
+    expect(actionData(await matchPastIncident({ symptom }))[0]).toMatchObject({ incidentId: source, drillId });
+    expect((await call('getIssueMatch', { issueKey: follow })).matches[0].incidentId).toBe(source);
+    expect(await getRunbook({ serviceName })).toContain('Reset the warehouse cursor.');
+    expect((await call('getReadiness', { service: serviceName }))[0].responders).toMatchObject([judge]);
+
+    // FireDrill shares published drills site-wide, but neither a drill nor the SQL snapshot
+    // grants the next user access to the issue, its private fix or its assignee.
+    await caller.run('judge-2', async () => {
+      expect(await call('listIncidentIssues')).toEqual([{ key: follow, summary: symptom, resolved: false }]);
+      expect(await loadIncidentDetails(source)).toBeNull();
+      expect(await call('draftDrillFromIncident', { issueKey: source })).toMatchObject({
+        ok: false, errors: [expect.stringContaining('cannot open')],
+      });
+      expect(await saveDraftScenario(source, draft, 'template')).toMatchObject({
+        ok: false, errors: [expect.stringContaining('cannot open')],
+      });
+      expect(await call('listDrills', { status: 'draft' })).toEqual([]);
+      expect(actionData(await matchPastIncident({ symptom }))).toEqual([]);
+      const panel = await call('getIssueMatch', { issueKey: follow });
+      expect(panel.isIncident).toBe(true);
+      expect(panel.matches.map((m) => m.incidentId)).not.toContain(source);
+      const runbook = await getRunbook({ serviceName });
+      expect(runbook).toContain(draft.verifiedFixSummary);
+      expect(runbook).not.toContain('Reset the warehouse cursor.');
+      expect((await call('getReadiness', { service: serviceName }))[0].responders).toEqual([]);
+    });
+    expect((await loadIncidentDetails(source)).incident.drillId).toBe(drillId);
+  });
+
+  it('keeps every authorised draft when users save simultaneously', async () => {
     const source = createBug(60, summary, { done: true, body: description });
+    const restricted = createBug(59, summary, { project: 'PRIVATE', done: true });
+    world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
     const titles = ['Draft A', 'Draft B', 'Draft C'];
-    const replies = await Promise.all(titles.map((title) =>
-      saveDraftScenario(source, { ...checkoutDrill, title }, 'template')));
+    const save = (issueKey, title) => saveDraftScenario(issueKey, { ...checkoutDrill, title }, 'template');
+    const [denied, ...replies] = await Promise.all([
+      caller.run('judge-2', () => save(restricted, 'Denied')),
+      save(source, titles[0]),
+      caller.run('judge-2', () => save(source, titles[1])),
+      save(source, titles[2]),
+    ]);
+    expect(denied.ok).toBe(false);
+    expect(await getIncident(restricted)).toBeNull();
 
     const saved = (await call('listDrills')).map((d) => [d.drillId, d.title]);
     expect(saved.map(([, title]) => title).sort()).toEqual(titles);
