@@ -10,6 +10,7 @@
 - Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content rechecked against the code on 13 Dec (section 3); only the support email is missing.
 
 ## 2. Goal right now
+- **First: close the approvals in section 7.** New feature work waits until then; deploying and live checks do not.
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
@@ -25,19 +26,11 @@
 - **13 Dec · Utkarsh / Claude Code · repo presentation.** README rewritten as the product page for judges (hero, badges, verified results, screenshots, architecture, judge walkthrough unchanged with the same anchors). Team setup, relay and scripts moved to `CONTRIBUTING.md`; the MCP rehearsal and connection guide moved to `docs/MCP.md` (same anchors; inbound links updated). Added `SECURITY.md`, package metadata, and the GitHub description, topics and homepage. No code changes; 154/154 tests.
 - **Apoorv, 11–13 Dec:** FD-058 `docs/IMPACT.md` (`2fe61f7`); FD-00A Official Rules into BLUEPRINT 2.1/2.3/30 (`c3190e4`); FD-044 War Room polish (`0400c30`); FD-055 listing copy, `docs/listing/` images and `capture.mjs` (`a7abefd`). Forge CLI 16.1.0 installed and logged in on the Windows box.
 - **Apoorv, 13 Dec, privacy disclosure corrected.** `docs/privacy.html` and `docs/LISTING.md` said "account IDs only, no names". The code stores the Jira **display name** next to each responder's account ID (`incidents.resolved_by`, `jira.ts`), and `drills.created_by` is only `demo`/`rovo`/`human`, never an account ID. Both documents now say exactly that. If the team would rather stop storing names, change the code and revise the text back; do not leave them disagreeing.
-- `2104d6b` resumed FD-005. `7e48c3e` fixed the deployment order in `package.json` and added `test/tooling/deploy-editions.test.mjs`. Both commands now generate the intended app ID and flag before testing and typechecking. Kept the same targets. Both npm scripts passed an offline run with the opposite edition preselected and stand-ins for checks and Forge. Each stopped on simulated generation, test, typecheck, UI build and lint failures. No deployment.
-- `79bb599` / `947372d` resumed FD-025 / FD-033. `e018049` changed `src/actions/saveDrillScenario.ts` to preserve existing incident records and cache only a Jira snapshot for a new source.
-- `31b2f0c` updated `src/services/incidents.ts`, `src/actions/getIncidentDetails.ts` and `src/actions/getVerifiedRunbook.ts`. Reads select published drills by source, including on installations with old cached draft advice. Added 13 tests across `test/actions`, `test/services` and `test/triggers`. See BLUEPRINT sections 12, 13 and 25.
-- Reproduced proposed advice in matches, runbooks, incident details, the issue panel and a simulated Jira comment before the fix. Rechecked both editions with in-memory SQLite and simulated Atlassian responses. The first draft stayed out, publishing made it available, a pending replacement preserved the first published result, and publishing the replacement switched link and advice together. Also checked legacy rows, updated Jira text, revoked access, the seeded demo link and a new drill from INC-251.
-- **FD-035 / V9** · `45bf0ea` clarified [Connected apps](docs/MCP.md#connect-the-judge-installation). `63a0414` recorded the [redacted terminal report](docs/evidence/fd-004-mcp.png) in README, BLUEPRINT and GRAPH_NOTES. Satwik confirmed War Room access and enabled tools for the Judge rehearsal on `chowdharyapoorv26txg` (KAN).
-- **12 Dec, 23:46 IST** · Claude Code 2.1.346 authenticated to Judge via OAuth. Exactly four read-only tools. Five separate `match-past-incident` calls with `RedisTimeoutError checkout-api` returned INC-204 at 86%, the primary DB warning, `RETRY_JITTER=true` and DRILL-101. `get-verified-runbook` returned RB-checkout step 4. `find-service-responders` and `get-service-readiness` agreed on 2 of 5 demo responders drilled.
-- A temporary local driver supplied fixed tool requests without model inference. Claude Code executed all eight calls against Atlassian. Logged the client out, verified it required authentication and removed the temporary installation. The rehearsal covers the existing deployed app. It does not prove the newer local visibility fixes or Graph.
-- `cfa8645` / `4f41b72` reopened FD-025 and FD-033. `970705b` restricted `src/services/incidents.ts` to real results visible in the current Jira search, plus enabled demo fixtures. Nine added tests across `test/services/incidents.test.ts` and `test/actions/mcp.test.ts`.
-- `c0b462b` restricted `src/actions/getIncidentDetails.ts` to the user-visible Jira issue or an enabled synthetic fixture. `e8d51d9` covered HTTP 401, 403, 404 and 500 when the app can still see the same issue. `9600685` limits service hints to the current incident and published drills. Twelve tests in `test/actions/incident-details.test.ts`.
-- The local rehearsal no longer returned hidden issue text or posted a new comment after the source issue was removed from simulated Jira.
-- `914c2e2` FD-005 claim in `docs/STATUS.md`. `2742e91` added the incident sample and corrected the Live Mode instructions in README and BLUEPRINT. `e2cf2d0` added 5 tests in `test/triggers/judge-walkthrough.test.mjs`. No matcher changes.
-- Local rehearsal with an in-memory database and simulated Atlassian responses passed. Loaded demo twice, played 55/100 and 100/100, checked Blast Map state, readiness, the issue panel, four action handlers and five checkout matches. A hand-written search draft passed validation, preview, publish and play. The follow-up got one comment on sequential redelivery.
-- Existing responder implementation `c5724d9` reuses the resolved incident search and falls back to Jira per issue. Query and proof procedure in [Graph notes](docs/GRAPH_NOTES.md).
+- **Satwik, 12–13 Dec (details in the commits):**
+  - FD-005: `7e48c3e` makes both deploy scripts generate the right edition before testing. `2742e91` and `e2cf2d0` added the judge walkthrough sample and its tests.
+  - FD-025 / FD-033: `970705b`, `c0b462b`, `e8d51d9` and `9600685` limit incident reads to issues the user can see, plus enabled demo data. `e018049` and `31b2f0c` keep draft advice out of matches, runbooks and comments until the drill is published. Rehearsed locally with simulated Atlassian responses (BLUEPRINT sections 12, 13, 25).
+  - FD-035 / V9: Claude Code 2.1.346 made eight live MCP calls against the deployed Judge app on 12 Dec, all as expected: INC-204 at 86% on 5 of 5 matches, RB-checkout step 4, 2 of 5 demo responders drilled ([report](docs/evidence/fd-004-mcp.png)). It does not prove the newer visibility fixes or Graph.
+  - FD-004: `c5724d9` looks up responders through the Graph and falls back to Jira per issue ([Graph notes](docs/GRAPH_NOTES.md)).
 
 ## 4. In progress
 - **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
@@ -87,9 +80,9 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **P5.** The War Room shows `+2 min` on diagnostics and `?` on traps before a choice is made, so the label gives the trap away. BLUEPRINT asked for this. Patch ready (section 7).
 - **P4.** `save-drill-scenario` accepts an issue key the user cannot open. Patch ready (section 7).
 - **P1, before 18 Dec.** Atlassian's [privacy guidelines](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) require apps that store personal data to report account IDs regularly. We store players' account IDs and do not report them. Needs the `report:personal-data` scope and probably a scheduled trigger; the docs do not say whether ID-only storage is exempt.
-- **P1.** Any user can publish, change settings and load or clear demo data.
+- **Decided 13 Dec (Aayush):** any user can publish, change settings and load or clear demo data. Left as it is for the hackathon; disclosed in `SECURITY.md`.
 - **P1, before 18 Dec.** `read:graph:project:jira` and `read:graph:team:atlassian` are declared but no query uses them. Remove them on a development build, then recheck Readiness and V7.
-- **P1.** `npm audit`: 7 moderate (root) and 12 (UI, 5 high), all through `@forge/api` and `@forge/bridge`. `npm audit fix` changes nothing.
+- **P1.** `npm audit`: 7 moderate (root) and 12 (UI, 5 high), all through `@forge/api` and `@forge/bridge`. `npm audit fix` changes nothing. **Decided 13 Dec (Aayush):** leave until after the hackathon.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032, fixed in `01bdf5b`.** Readiness ignores letter case.
 - **P3, fixed in `2cc5da6`.** A component-less issue takes its service from its published drill. It stays `general` until one is published, and a real component named `general` is treated the same way. More of these incidents now pass the Live Mode threshold (60). Checkout still scores 86 on seed data.
@@ -107,14 +100,31 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Owners, yes or no on four tested patches.** Aayush has them outside the repo and will send them: War Room cost labels (P5), Live Mode limited to the same project (P3/P4), no stored assignee names (P1/P3/P4/P6), and a source check in `save-drill-scenario` (P4). All four together pass 172/172 on both editions.
-- **P1:** decide on personal-data reporting before the 18 Dec Marketplace submission (section 6). A first Devpost draft also comes from Aayush.
-- **Judge app admin (Pratun or the Developer Space owner), first:** add Apoorv and Satwik as Developer contributors (step 1). Nothing Forge-side runs from their machines until then.
+### Approvals
+Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. The four patches together pass 172/172 on both editions.
+
+| # | Item | Who | Status | Decision or commit | By, date |
+|---|---|---|---|---|---|
+| 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | waiting | | |
+| 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | | |
+| 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
+| 4 | Live Mode: only quote incidents from the same project | Satwik | waiting | | |
+| 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
+| 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
+| 7 | Stop storing assignee names | Apoorv | waiting | | |
+| 8 | Check the new privacy wording | Apoorv | waiting | | |
+| 9 | Provide the support email | Apoorv | waiting | | |
+| 10 | How to handle personal-data reporting | Aayush (captain) | waiting | | |
+| 11 | Leave settings and publishing open to all users | Aayush (captain) | done | Yes, leave it for the hackathon | Aayush, 13 Dec |
+| 12 | Leave the npm warnings until after the hackathon | Aayush (captain) | done | Yes, leave them | Aayush, 13 Dec |
+| 13 | Remove two unused permissions | Aayush (captain) | waiting | | |
+
+### Other
 - **Apoorv:** sign in at the Developer Console and report whether Judge shows under your account; supply the support email; take the three live-site screenshots (step 7).
 - **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
-- **P1:** support email for `docs/privacy.html` & `docs/LISTING.md`; decide whether to wire `scripts/check-listing.mjs` into `package.json`; keep deployment + install link alive until at least **3 Feb 2027**.
+- **P1 (Aayush):** decide whether to wire `scripts/check-listing.mjs` into `package.json`; keep deployment + install link alive until at least **3 Feb 2027**.
 - **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
