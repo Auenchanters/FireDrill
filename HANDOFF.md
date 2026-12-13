@@ -1,18 +1,21 @@
 # HANDOFF
 
 ## 1. Status
+- 13 Dec 2026, ~12:15 IST · Aayush / Claude Code · added an end-to-end test of the judge walkthrough and a video script (section 3). Both editions **172/172**, typecheck, UI build and 13 listing checks pass. No app code changed since `da36872`, the build on development `v2.4.0`.
 - 13 Dec 2026, ~11:40 IST · Pratun (Antigravity) · **Gate 0 UNBLOCKED + dev `v2.4.0` deployed.** Added all 5 teammates as **Admin** on Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and verified all 6 accounts are **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Deployed `da36872` (including `eb00c56` per-installation migrations/cache) to Judge **`development` `v2.4.0`** (Runs on Atlassian eligible); **170/170** tests, typecheck, UI build, 13 listing checks, and `forge lint -e development` all green. **Production** is still at `v2.1.0` until `v2.4.0` is smoke-tested (do not re-share the prod install link until promoted).
 - 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds (`eb00c56` FD-015, `062f26f`, `0b0c695`, `a903f74`, `3f8f899`, `01bdf5b`, `2cc5da6`, `45945cb`).
 - 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. **V9 verified live** (Judge MCP returned 8/8 expected results). **V7 open.**
 - Prior verified Judge deployment (Pravardhan, FD-054): production `v2.1.0`, Runs on Atlassian eligible. Privacy page live (GitHub Pages `/docs`, HTTP 200); only the support email is missing.
 
 ## 2. Goal right now
-- **First: close the approvals in section 7.** New feature work waits until then; deploying and live checks do not.
+- **First: close the approvals in section 7.** Deploying and live checks don't wait for them.
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
+- **Aayush, 13 Dec, `94700e6` FD-005.** `test/integration/judge-path.test.mjs` runs the real resolvers, actions, trigger and SQL on SQLite with a simulated Jira: own incident → draft → publish → play (100) → readiness → one Live Mode comment → issue panel and MCP match, then the demo path (55, 100, clear). It also passes with the four waiting patches (174/174). It does not replace the live smoke test: MySQL, Rovo and permissions are simulated.
+- **Aayush, 13 Dec, `155a007` FD-056.** `docs/VIDEO.md`: scene by scene script with narration for 4:40, a recording checklist, and two versions of the Teamwork Graph scene depending on V7.
 - **Pratun, 13 Dec (Gate 0 + dev deploy):**
-  - Added all 5 teammates (`reach.aayushsingh@gmail.com`, `chowdharyapoorv26txg@gmail.com`, `usy.joseph@gmail.com`, `pravardhan26@gmail.com`, `satwikkumar2007@gmail.com`) as **Admin** to Developer Space **`Auenchanters FireDrill`** (`495789af-9191-4d59-add8-118f1a2c801f`, now 6/6 Admins).
+  - Added all 5 teammates as **Admin** to Developer Space **`Auenchanters FireDrill`** (`495789af-9191-4d59-add8-118f1a2c801f`, now 6/6 Admins).
   - Verified all 6 accounts are **Admin** contributors on Judge app `FireDrill` (`f3be7939-4a5e-4b32-a692-a221f60ea409`); upgraded Pravardhan (`Deployer` → `Admin`) and added Aayush, Apoorv, Satwik, Utkarsh as **Admin** on Marketplace app `FireDrill for Jira` (`8fba85a1-e582-472c-b812-dff16819b19c`, now 6/6 Admins).
   - Deployed `da36872` (`eb00c56` tenant isolation + all 13 Dec fixes) to Judge **`development` `v2.4.0`** (`forge lint -e development` 0 issues, 170/170 tests green, Runs on Atlassian eligible).
 - **Aayush, 13 Dec, `eb00c56` FD-015 / FD-022: state shared between sites.** `db.ts` remembered "migrations done" and `jira.ts` cached issue types in one global variable each. Forge [reuses running instances](https://developer.atlassian.com/platform/forge/function-reference/nodejs-runtime/) and forbids tenant data in globals, so a second site on the same instance would have had no tables and the wrong issue types. Both are now keyed by installation (`src/services/installation.ts`). 3 tests in `test/services/tenant-isolation.test.ts` fail on the old code. Not seen live; found by review.
@@ -68,7 +71,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 10. FD-007: Judge production deploy (App ID #1), install link from Developer Console → Distribution, tested on a **clean** site as site admin. A broken link outranks every feature. FD-009 early Devpost submission by Sun 20 Dec for the swag; the Rules allow edits until the deadline. FD-056 first video cut.
 
 **Mon 21 – Tue 22 Dec: video and final form**
-11. FD-056: record on the team site per BLUEPRINT section 27 (real computed scores, 1080p, under 5:00, public on YouTube, bonus names on screen). Use a **real issue** for the Rovo scene, not demo JSON. FD-008 Devpost form: category, four bonuses, install link and steps, review-ticket link, technology explanation, write-up, screenshots, all six members. **Internal deadline Tue 22 Dec 8:00 PM IST**; official 12:00 PM PT is 1:30 AM IST on 23 Dec.
+11. FD-056: record on the team site from `docs/VIDEO.md` (BLUEPRINT section 27) (real computed scores, 1080p, under 5:00, public on YouTube, bonus names on screen). Use a **real issue** for the Rovo scene, not demo JSON. FD-008 Devpost form: category, four bonuses, install link and steps, review-ticket link, technology explanation, write-up, screenshots, all six members. **Internal deadline Tue 22 Dec 8:00 PM IST**; official 12:00 PM PT is 1:30 AM IST on 23 Dec.
 
 **Rule from Sat 19 Dec** *(proposed)*: any deploy to Judge production is followed by the clean-site test again. **After the deadline:** keep both apps and the install link alive until at least 3 Feb 2027.
 
@@ -102,7 +105,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 ## 7. Waiting on a human
 ### Approvals
-Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. The four patches together pass 172/172 on both editions.
+Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.md` just points here. Until no row says `waiting`, Aayush avoids the files these items change. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. The four patches together pass 174/174.
 
 | # | Item | Who | Status | Decision or commit | By, date |
 |---|---|---|---|---|---|
@@ -128,15 +131,16 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 - **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
+- **This repo is public.** Don't write personal email addresses, tokens or passwords in `HANDOFF.md` or anywhere else; use names.
 - Live deployed sites: `https://one-atlas-snol.atlassian.net/jira` (Pratun dev site: Judge `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.4.0` + prod `v2.1.0`, Jira + Confluence + Rovo) and `https://chowdharyapoorv26txg.atlassian.net/jira/software/projects/KAN` (Apoorv site: Judge production `v2.1.0` verified live, demo drills loaded). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
 - **`static/main-ui` has its own `node_modules`.** Run `npm ci` at both root and `static/main-ui` on a fresh clone (UI pins TypeScript ^5.8.2 while root uses TS 7).
 - **Local UI preview works without Forge:** `npm --prefix static/main-ui run dev` → `http://localhost:5173`.
 - **Windows PowerShell note:** if execution policy blocks `npm.ps1`, invoke `npm.cmd`.
 - **Never run `forge` from Git Bash on Windows, not even through `powershell -Command` launched from it — it deletes your login.** Forge keeps credentials in `%LOCALAPPDATA%\Atlassian\Forge\credentials.json` and, whenever it reads them (even for `forge lint --help`), runs `whoami.exe /user` then `icacls` to re-lock the file. Anything started from Git Bash inherits a `PATH` where `whoami.exe` is Git's own, which rejects `/user`; Forge treats that as a security failure and **removes `credentials.json`**. Run `forge` only in a PowerShell or cmd window opened normally. This cost two logins on 11–12 Dec.
-- Forge CLI `16.1.0` requires Node `^22.23.4 || ^24.22.1 || >=26.12.1` (Pravardhan's box has Node `v24.24.0`, `gh 2.106.1`, Forge CLI `16.1.0` authenticated as `pravardhan26@gmail.com`; Apoorv's box has Node `v26.15.0`, Forge CLI `16.1.0`; Pratun's Mac has Forge CLI `16.1.0`).
+- Forge CLI `16.1.0` requires Node `^22.23.4 || ^24.22.1 || >=26.12.1` (Pravardhan's box has Node `v24.24.0`, `gh 2.106.1`, Forge CLI `16.1.0` authenticated; Apoorv's box has Node `v26.15.0`, Forge CLI `16.1.0`; Pratun's Mac has Forge CLI `16.1.0`).
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes.
 - **Flaky on Apoorv's Windows box (13 Dec):** `test/tooling/deploy-editions.test.mjs` sometimes hits the 5000 ms vitest timeout in the full suite (it spawns npm); it passes alone (`npx vitest run test/tooling/deploy-editions.test.mjs`). Not caused by code changes; raise its timeout if it recurs.
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
-Aayush / Claude Code: 5-hour 22%, weekly 74%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
+Aayush / Claude Code: 5-hour 46%, weekly 77%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
