@@ -195,4 +195,3 @@ permissions:
     - read:confluence-content.summary     # judge-only
     - read:confluence-content.all         # judge-only
     - search:confluence                   # judge-only
-    - read:graph:page:confluence          # judge-only

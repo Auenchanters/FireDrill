@@ -1,16 +1,9 @@
 import api from '@forge/api';
-import { isJudgeEdition } from './editionFlags';
 
 interface GraphAssignee {
   issueId: string;
   accountId: string;
   displayName: string;
-}
-
-export interface GraphLinkedPage {
-  id: string;
-  title: string;
-  url?: string;
 }
 
 // Teamwork Graph reads MUST run as the signed-in user (never in triggers).
@@ -22,23 +15,6 @@ interface AssigneeResponse {
   data?: Record<string, { assignee?: { accountId?: string; name?: string } | null } | null>;
   errors?: unknown[];
 }
-
-const LINKED_PAGES_QUERY = `
-  query FireDrillLinkedPages($issueAri: ID!) {
-    graphStore {
-      jiraIssueLinkedToConfluencePage(id: $issueAri, first: 10) {
-        edges {
-          node {
-            ... on ConfluencePage {
-              id
-              title
-            }
-          }
-        }
-      }
-    }
-  }
-`;
 
 export async function findRespondersViaGraph(
   cloudId: string,
@@ -85,36 +61,6 @@ export async function findRespondersViaGraph(
     return assignees;
   } catch {
     console.warn('FireDrill Graph responders: request or response failed, using Jira');
-    return [];
-  }
-}
-
-export async function findLinkedPagesViaGraph(
-  issueAri: string,
-): Promise<GraphLinkedPage[]> {
-  if (!isJudgeEdition() || !issueAri) return [];
-
-  try {
-    const res = await api
-      .asUser()
-      .requestTeamworkGraph(LINKED_PAGES_QUERY, { issueAri });
-    if (!res.ok) return [];
-    const body = (await res.json()) as {
-      data?: {
-        graphStore?: {
-          jiraIssueLinkedToConfluencePage?: {
-            edges?: { node?: { id?: string; title?: string } }[];
-          };
-        };
-      };
-    };
-    const edges =
-      body.data?.graphStore?.jiraIssueLinkedToConfluencePage?.edges ?? [];
-    return edges
-      .map((e) => e.node)
-      .filter((n): n is { id: string; title: string } => Boolean(n?.id && n?.title));
-  } catch (err) {
-    console.warn('Teamwork Graph linked page lookup failed (falling back):', err);
     return [];
   }
 }

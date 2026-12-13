@@ -11,10 +11,10 @@ Anything still unchecked means deleting or changing the text it names.
 - [ ] **Install link** works on a clean site, with the build the video shows.
 - [ ] **Your own incident** was turned into a drill on a live site. If not, remove the last line of "Accomplishments".
 - [ ] **Teamwork Graph (V7)** returned a real person. If not, delete every line marked `[V7]` and don't enter that bonus.
-- [ ] **Confluence (FD-024)** returned a real runbook page. If not, delete the lines marked `[FD-024]`.
+- [ ] **Confluence (FD-024)** returned a real runbook page and a linked postmortem. If not, delete the lines marked `[FD-024]`.
 - [ ] **Privacy report** ran on a live site without an error. If not, delete the line marked `[PRIVACY]`.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
-- [ ] The test count matches the latest CI run (183 on 13 Dec).
+- [ ] The test count matches the latest CI run (188 on 13 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Remove the `[V7]`, `[FD-024]` and `[PRIVACY]` markers. Fill every `TODO`.
 
@@ -57,6 +57,7 @@ FireDrill is a flight simulator for on-call engineers, and for the leads who get
   on a live Blast Map. The root fix ends the drill, and a debrief explains every point lost.
 - **Build drills from your own incidents.** Pick a resolved Jira incident and the FireDrill Incident Coach in Rovo drafts a
   drill from it. Our validator checks the draft, and a person reviews and publishes it.
+  If the incident has a linked Confluence postmortem, Rovo reads that too. `[FD-024]`
 - **Get the fix back when it matters.** When a similar incident is filed, FireDrill posts one comment with the past incident,
   the move to avoid and the fix that worked. Coding agents can ask the same question over MCP before they restart anything.
 - **See which services are ready.** Readiness shows how many of a service's responders have passed its drill. It never ranks
@@ -72,11 +73,11 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Rovo:** the FireDrill Incident Coach agent, a reusable `incident-to-drill` skill and six Forge actions
 - **MCP:** a `rovo:mcp` server that exposes four read-only tools to coding agents such as Claude Code
 - **Teamwork Graph:** read as the signed-in user, to find who resolved a service's past incidents `[V7]`
-- **Confluence:** runbook pages, in the edition judges install `[FD-024]`
+- **Confluence:** runbook pages, and the postmortem linked to an incident, in the edition judges install `[FD-024]`
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers and no Forge LLM calls. Rovo writes drafts, and deterministic code decides whether a draft can
-be played. The drill engine, scoring, validator and matcher are plain TypeScript. 183 automated tests run on every push,
+be played. The drill engine, scoring, validator and matcher are plain TypeScript. 188 automated tests run on every push,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into

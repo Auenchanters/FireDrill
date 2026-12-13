@@ -3,28 +3,28 @@ import { handler as details } from '../../src/actions/getIncidentDetails';
 import { handler as match } from '../../src/actions/matchPastIncident';
 import checkout from '../../src/demo/drills/DRILL-101.json';
 import demo from '../../src/demo/incidents.json';
-import { findConfluencePage } from '../../src/services/confluence';
 import { getAllSettings, getIncident, listDrills, listIncidents } from '../../src/services/db';
 import { isJudgeEdition } from '../../src/services/editionFlags';
-import { findLinkedPagesViaGraph } from '../../src/services/graph';
 import { listMergedIncidents } from '../../src/services/incidents';
 import { textToAdf } from '../../src/services/jira';
 import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
 
-const { userJira, appJira } = vi.hoisted(() => ({ userJira: vi.fn(), appJira: vi.fn() }));
+const { userJira, appJira, userConfluence } = vi.hoisted(() => ({
+  userJira: vi.fn(), appJira: vi.fn(), userConfluence: vi.fn(),
+}));
 vi.mock('@forge/api', () => ({
   default: {
-    asUser: () => ({ requestJira: userJira }),
+    asUser: () => ({ requestJira: userJira, requestConfluence: userConfluence }),
     asApp: () => ({ requestJira: appJira }),
   },
   getAppContext: () => ({ installationAri: 'installation/test' }),
-  route: String.raw,
+  // Like the real one, encodes values but not the address itself.
+  route: (parts: TemplateStringsArray, ...values: string[]) =>
+    String.raw(parts, ...values.map(encodeURIComponent)),
 }));
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(), getIncident: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
 }));
-vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() }));
-vi.mock('../../src/services/graph', () => ({ findLinkedPagesViaGraph: vi.fn() }));
 vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
 
 const settings = {
@@ -52,6 +52,7 @@ function allowed(path: string) {
   if (path.endsWith('/issuetype')) return ok([{ name: 'Bug' }]);
   if (path.endsWith('/search/jql')) return ok({ issues: [issue] });
   if (path.includes(`/issue/${issue.key}?`)) return ok(issue);
+  if (path.endsWith('/remotelink')) return ok([]);
   throw new Error('Unexpected Jira route');
 }
 
@@ -72,8 +73,7 @@ describe('get-incident-details visibility (FD-033)', () => {
     appJira.mockImplementation(allowed);
     vi.mocked(listDrills).mockResolvedValue([]);
     vi.mocked(isJudgeEdition).mockReturnValue(true);
-    vi.mocked(findLinkedPagesViaGraph).mockResolvedValue([]);
-    vi.mocked(findConfluencePage).mockResolvedValue(null);
+    userConfluence.mockResolvedValue({ ok: false, status: 404 });
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -102,8 +102,7 @@ describe('get-incident-details visibility (FD-033)', () => {
     expect(userJira).toHaveBeenCalledWith(expect.stringContaining(`/issue/${saved.id}?`), expect.anything());
     expect(appJira).not.toHaveBeenCalled();
     expect(listDrills).not.toHaveBeenCalled();
-    expect(findLinkedPagesViaGraph).not.toHaveBeenCalled();
-    expect(findConfluencePage).not.toHaveBeenCalled();
+    expect(userConfluence).not.toHaveBeenCalled();
   });
 
   it('returns a stored demo incident only while demo mode is enabled', async () => {
@@ -174,16 +173,74 @@ describe('get-incident-details visibility (FD-033)', () => {
     expect(result.incident.drillId).toBeUndefined();
   });
 
-  it('checks a linked page as the user instead of restoring deleted Jira text', async () => {
-    userJira.mockResolvedValue(ok({ ...issue, fields: { summary: 'Visible' } }));
-    vi.mocked(findLinkedPagesViaGraph).mockResolvedValue([{ id: '8', title: 'Search report' }]);
-    vi.mocked(findConfluencePage).mockResolvedValue({
-      id: '8', title: 'Search report', excerpt: 'Current page', lastUpdated: null,
+  describe('Confluence postmortem (FD-024)', () => {
+    const SITE = 'https://team.atlassian.net/wiki';
+    const page = (id: string, title: string, text: string) =>
+      ({ id, title, body: { storage: { value: `<p>${text}</p>` } } });
+
+    // Answers like Confluence: an ID search finds those pages, a title search finds anything similar.
+    function connect(opts: { links?: string[]; pages: ReturnType<typeof page>[]; description?: boolean }) {
+      userJira.mockImplementation((path: string) => {
+        if (path.endsWith('/remotelink')) return ok((opts.links ?? []).map((url) => ({ object: { url } })));
+        if (opts.description === false) return ok({ ...issue, fields: { summary: 'Visible' } });
+        return allowed(path);
+      });
+      userConfluence.mockImplementation((path: string) => {
+        const cql = decodeURIComponent(/cql=([^&]*)/.exec(path)?.[1] ?? '');
+        const ids = /id in \(([^)]*)\)/.exec(cql)?.[1].split(', ');
+        return ok({ results: opts.pages.filter((p) => !ids || ids.includes(p.id)), _links: { base: SITE } });
+      });
+    }
+    const read = async () => unpack(await details({ issueKey: saved.id }));
+
+    it('gives Rovo the Jira text and the linked postmortem together', async () => {
+      connect({
+        links: ['https://example.com/ticket/1', `${SITE}/spaces/OPS/pages/7/Design`, `${SITE}/spaces/OPS/pages/8/Report`],
+        pages: [page('7', 'Search design', 'Not this'), page('8', 'Postmortem: empty index', 'The alias &amp; rebuild raced')],
+      });
+      const result = await read();
+      expect(result.postmortem).toBe(
+        'Verified fix: Current fix\n\nConfluence page "Postmortem: empty index": The alias & rebuild raced');
+      expect(result.incident.verifiedFix).toBe('Current fix');
+      expect(appJira).not.toHaveBeenCalled();
     });
-    const result = unpack(await details({ issueKey: saved.id }, { cloudId: 'site' }));
-    expect(findLinkedPagesViaGraph).toHaveBeenCalledWith('ari:cloud:jira:site:issue/121');
-    expect(findConfluencePage).toHaveBeenCalledWith('Search report', 'asUser');
-    expect(result.postmortem).toBe('Current page');
-    expect(result.incident.verifiedFix).toBe('');
+
+    it('uses a linked page alone when Jira has no text, and never restores deleted Jira text', async () => {
+      connect({
+        links: [`${SITE}/pages/viewpage.action?pageId=8`], pages: [page('8', 'Search report', 'Current page')],
+        description: false,
+      });
+      const result = await read();
+      expect(result.postmortem).toBe('Confluence page "Search report": Current page');
+      expect(result.incident.verifiedFix).toBe('');
+    });
+
+    it('otherwise finds a page by the exact issue key in its title', async () => {
+      connect({ pages: [page('1', 'Postmortem OPS-70', 'Wrong'), page('2', 'DEVOPS-7 notes', 'Wrong'),
+        page('3', 'Postmortem for another team', 'Wrong'), page('4', 'Postmortem ops-7: search', 'Right')] });
+      expect((await read()).postmortem).toContain('Right');
+      connect({ pages: [page('1', 'Postmortem OPS-70', 'Wrong'), page('3', 'Postmortem for another team', 'Wrong')] });
+      expect((await read()).postmortem).toBe('Verified fix: Current fix');
+    });
+
+    it('ignores a link to another site, where the same number is a different page', async () => {
+      connect({ links: ['https://other.atlassian.net/wiki/spaces/X/pages/8/Report'], pages: [page('8', 'Holiday plan', 'Wrong')] });
+      expect((await read()).postmortem).toBe('Verified fix: Current fix');
+    });
+
+    it('keeps the Jira text when links or Confluence are unavailable', async () => {
+      userJira.mockImplementation((path: string) =>
+        path.endsWith('/remotelink') ? { ok: false, status: 403 } : allowed(path));
+      userConfluence.mockRejectedValue(new Error('not installed'));
+      expect((await read()).postmortem).toBe('Verified fix: Current fix');
+    });
+
+    it('never calls Confluence or reads links in the Marketplace edition', async () => {
+      connect({ links: [`${SITE}/spaces/OPS/pages/8/R`], pages: [page('8', 'Postmortem', 'Hidden')] });
+      vi.mocked(isJudgeEdition).mockReturnValue(false);
+      expect((await read()).postmortem).toBe('Verified fix: Current fix');
+      expect(userConfluence).not.toHaveBeenCalled();
+      expect(userJira).not.toHaveBeenCalledWith(expect.stringContaining('/remotelink'), expect.anything());
+    });
   });
 });

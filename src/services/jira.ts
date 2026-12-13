@@ -259,6 +259,22 @@ export async function getJiraIssue(
   }
 }
 
+/** Web addresses linked to an issue, including its Confluence pages. */
+export async function getLinkedUrls(issueKey: string, mode: AuthMode = 'asUser'): Promise<string[]> {
+  try {
+    const res = await getClient(mode).requestJira(
+      route`/rest/api/3/issue/${issueKey}/remotelink`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) return [];
+    const links = (await res.json()) as { object?: { url?: string } }[];
+    return links.flatMap((link) => link.object?.url ?? []);
+  } catch (err) {
+    console.warn(`getLinkedUrls(${issueKey}) failed:`, err);
+    return [];
+  }
+}
+
 async function runJqlSearch(
   jql: string,
   maxResults: number,

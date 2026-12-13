@@ -186,7 +186,7 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 |---|---|---|---|
 | **Best Agents: Rovo/Assignable agents** | A Forge app including the `rovo:agent` module, **or** the `rovo:agentConnector` module, **or** reusable `rovo:skill` and action modules that other agents can invoke as tools | `rovo:agent` (FireDrill Incident Coach) **+** `rovo:skill` (incident-to-drill) **+** 6 actions. Say in Devpost that the skill and actions are reusable by other Rovo agents | Video 1:50; Devpost line. "Assignable" agents: see V12 and section 3 |
 | **Best app with Atlassian MCP** | A Forge app exposing an MCP server | `rovo:mcp` with 4 read-only tools | Video 2:30 (Claude Code); judge step 6 |
-| **Best apps with Teamwork Graph integration** | Connects data into the graph **and/or** consumes data from the Teamwork Graph API | We **consume** (responders, linked postmortem pages). An app can read the graph or provide a connector, not both, so we only read | Video 1:20, 3:50; Readiness note |
+| **Best apps with Teamwork Graph integration** | Connects data into the graph **and/or** consumes data from the Teamwork Graph API | We **consume** (responders). An app can read the graph or provide a connector, not both, so we only read | Video 1:20, 3:50; Readiness note |
 | **Best Marketplace published app** | Published to the Marketplace or submitted for listing; give the listing link or the Marketplace review-ticket link | Free, Jira-only Marketplace edition (App ID #2) | Review-ticket link in Devpost; on screen at 4:10 |
 
 ### 2.5 What to submit (official list) → owner
@@ -717,7 +717,7 @@ Owner P4 (`src/actions/*`). Each handler:
 | `get-verified-runbook` | GET | `serviceName` | Incidents + published drills for the service; Confluence runbook excerpt in judge edition | `{ service, verifiedSteps[], knownTraps[], runbookRef }` | agent, **MCP** |
 | `find-service-responders` | GET | `serviceName` | Graph (as user) or demo responders → `readiness()` | `ServiceReadiness` | agent, **MCP** |
 | `get-service-readiness` | GET | `serviceName` | same data, summary-first wording | `ServiceReadiness` | agent, **MCP** |
-| `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Confluence in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
+| `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Jira text, plus the Confluence page in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
 | `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → refuse a source the user cannot open (enabled demo incidents are allowed) → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, insert the draft (with the next free ID if that one was just taken) and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
 
 **Text templates** (in `src/shared/format.ts`):
@@ -795,7 +795,7 @@ Owner P3 (`src/services/graph.ts`, `jira.ts`, `confluence.ts`).
 | Need | First choice (user flows) | Fallback / trigger |
 |---|---|---|
 | People who resolved a service's incidents | Teamwork Graph as user: users assigned to resolved incident work items of that service/project | Jira REST: assignees of resolved Incident issues with that component |
-| Pages linked to an incident (postmortem) | Teamwork Graph: Confluence pages linked to the work item (judge edition) | Confluence CQL search by incident key in title (judge edition); Jira description (marketplace) |
+| Pages linked to an incident (postmortem) | Jira remote links: Confluence pages linked to the work item (judge edition), added to the Jira description | Confluence page with the exact incident key in its title (judge edition); Jira description alone (marketplace) |
 | Incident list | Jira REST JQL (section 12) | – |
 | Runbook text | Confluence page by `runbookRef` (judge edition) | Demo text / incident `verifiedFix` |
 
@@ -1056,7 +1056,6 @@ permissions:
     - read:confluence-content.summary     # judge-only
     - read:confluence-content.all         # judge-only
     - search:confluence                   # judge-only
-    - read:graph:page:confluence          # judge-only
 ```
 
 ---
@@ -1156,7 +1155,7 @@ allowed-tools: get-incident-details save-drill-scenario match-past-incident find
 
 ## Procedure
 1. Call get-incident-details with the issueKey.
-2. Read what happened, the wrong move people made (the trap), and the verified fix.
+2. Read what happened, the wrong move people made (the trap), and the verified fix. The postmortem field can hold both the Jira text and a Confluence page: use both, and prefer the page for the cause and the timeline.
 3. Write ONE DrillScenario as JSON (schema below):
    - 3 nodes (n1, n2, n3); 3-4 choices each; choice ids c1a, c1b, ... unique.
    - The real trap people fell into is a cascade_trap with the services it broke in affectedServices.
@@ -1541,7 +1540,7 @@ link and fix remain paired until the replacement is published.
 
 **Install link (by 19 Dec):** judge edition to production (App ID #1) → developer console → Distribution → install link → test on a clean site.
 
-**The finished Devpost text is in [DEVPOST.md](DEVPOST.md).** Use it instead of the templates below, which also promise linked postmortem pages that the app rarely reads.
+**The finished Devpost text is in [DEVPOST.md](DEVPOST.md).** Use it instead of the templates below, which are out of date: linked pages come from Jira, not from the Teamwork Graph.
 
 **Devpost (early version 20 Dec, final 22 Dec by 8 PM IST):** category Apps for Software Teams; tick all four bonuses with one line each; install link + steps; public YouTube video < 5 min; review ticket link + "Same codebase; separate app ID for the free Jira-only Marketplace listing, so the Judge edition's install link stays active."; technology explanation; write-up; screenshots; architecture image; all six members.
 
@@ -1636,7 +1635,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
 | V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | **Verified live** (FD-035, 12 Dec 2026). Claude Code 2.1.346 authenticated to the Judge endpoint and listed exactly the four read-only tools. All 8 scripted calls passed. Five searches returned INC-204 at 86% with DRILL-101. The runbook returned RB-checkout step 4. Responders and readiness both returned 2 of 5 drilled. [Redacted terminal report](evidence/fd-004-mcp.png) · [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
 | V10 | Trigger event payload for `avi:jira:created:issue` | P4 | Verified live on `one-atlas-snol.atlassian.net`: creating Story `PLAT-33510` with label `incident` fired `firedrill-live-mode` (`event.issue.key`) and posted exactly 1 matching comment (`INC-204`, 89%, `DRILL-101`) |
-| V11 | Installing as admin on a fresh site works with all scopes | P1 | Verified live: `forge install --demo-site -p jira -e development` and `-p Confluence` installed cleanly on `one-atlas-snol.atlassian.net` with all 12 scopes (Jira + SQL + 5 Graph scopes + Confluence). **Changed 13 Dec:** two unused Graph scopes removed and `report:personal-data` added, 11 in all. Recheck the install and upgrade |
+| V11 | Installing as admin on a fresh site works with all scopes | P1 | Verified live: `forge install --demo-site -p jira -e development` and `-p Confluence` installed cleanly on `one-atlas-snol.atlassian.net` with all 12 scopes (Jira + SQL + 5 Graph scopes + Confluence). **Changed 13 Dec:** two unused Graph scopes removed and `report:personal-data` added, then `read:graph:page:confluence` removed with the undocumented query that used it, 10 in all. Recheck the install and upgrade |
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | |
 | V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | |
 | V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |

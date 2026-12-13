@@ -3,26 +3,21 @@ import {
   formatIncidentDetailsSummary,
 } from '../shared/format';
 import type { IncidentMemory } from '../shared/types';
-import { findConfluencePage } from '../services/confluence';
+import { findPostmortemPage } from '../services/confluence';
 import { getAllSettings, getIncident, listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
-import { findLinkedPagesViaGraph } from '../services/graph';
 import { enrichVisibleIncident, publishedDrillsBySource } from '../services/incidents';
-import { getJiraIssue, mapJiraIssueToIncident } from '../services/jira';
+import { getJiraIssue, getLinkedUrls, mapJiraIssueToIncident } from '../services/jira';
 
 interface IncidentPayload {
   issueKey?: string;
   inputs?: { issueKey?: string };
-  context?: { cloudId?: string };
 }
 
 const SCHEMA_REMINDER =
   'Write valid DrillScenario JSON: 3 nodes (n1,n2,n3), 2-4 choices each, unique choice ids, diagnostic cost 1-5 (clue >= 15 chars), cascade_trap cost 10-20 with >=1 affectedServices in services, exactly one root_fix with nextNodeId null, targetMttrMinutes 5-30, drillId "DRILL-000" (replaced on save).';
 
-export async function handler(
-  payload: IncidentPayload,
-  context?: { cloudId?: string },
-): Promise<string> {
+export async function handler(payload: IncidentPayload): Promise<string> {
   try {
     const issueKey = (
       payload?.issueKey ??
@@ -53,26 +48,13 @@ export async function handler(
       source.isDemo ? null : getIncident(source.id),
     ]);
     const incident = enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
+    // The Jira text says what people reported; the Confluence page usually says why it happened.
     let postmortem = incident.postmortem ?? '';
-    const cloudId = context?.cloudId ?? payload?.context?.cloudId;
-    const jiraIssueId = jiraIssue?.id;
-
     if (isJudgeEdition()) {
-      if (jiraIssueId && cloudId) {
-        const linked = await findLinkedPagesViaGraph(
-          `ari:cloud:jira:${cloudId}:issue/${jiraIssueId}`,
-        );
-        if (linked.length > 0 && !postmortem) {
-          const page = await findConfluencePage(linked[0].title, 'asUser');
-          if (page) postmortem = page.excerpt;
-        }
-      }
-      if (!postmortem) {
-        const page = await findConfluencePage(
-          `Postmortem ${issueKey}`,
-          'asUser',
-        );
-        if (page) postmortem = page.excerpt;
+      const linkedUrls = jiraIssue ? await getLinkedUrls(source.id, 'asUser') : [];
+      const page = await findPostmortemPage(source.id, linkedUrls);
+      if (page) {
+        postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
       }
     }
 
