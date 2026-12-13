@@ -62,7 +62,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-040 | War Room drill player from DRILL-101 | 14 Dec | done (ecd7769) | `static/main-ui/src/warroom/WarRoom.tsx` wired to `startAttempt`/`choose` + local preview |
+| FD-040 | War Room drill player from DRILL-101 | 14 Dec | done (ecd7769) | `static/main-ui/src/warroom/WarRoom.tsx` wired to `startAttempt`/`choose` + local preview. `45945cb` (Aayush) loads the debrief, or offers a retry, when the final move fails to sync. Checked in local preview, not deployed yet. |
 | FD-041 | Blast map: layered layout, colours, 1 s animation, legend | 15 Dec | done (ecd7769) | `static/main-ui/src/warroom/BlastMap.tsx` layered from `dependsOn` with 1 s transitions |
 | FD-042 | Debrief panel from `finishAttempt` | 16 Dec | done (ecd7769) | `static/main-ui/src/warroom/DebriefPanel.tsx` score, band, deductions, skipped, who to ask, replay |
 | FD-043 | Drill picker + Preview entry from the Library | 16 Dec | done (ecd7769) | Picker cards + draft preview banner in `WarRoom.tsx` |

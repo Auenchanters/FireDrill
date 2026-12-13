@@ -1578,7 +1578,8 @@ link and fix remain paired until the replacement is published.
 | Graph returns nothing on test sites | Day-1 proof | Demo responders; team resolves SHOP incidents on team site | P3 |
 | `rovo:skill` / `app.rovo` lint errors | `forge lint` | Latest CLI; else deploy without the skill (agent + actions still qualify) | P4 |
 | External MCP blocked | No tools in Claude Code | Record on team site; show the same tool through Rovo chat | P4 |
-| Duplicate live comments | Two comments | `live_comments` guard | P4 |
+| Duplicate live comments | Two comments | `live_comments` guard covers redelivery one after another. Two events for one issue at the same moment can still both post **(decide: P4)** | P4 |
+| Two drills saved at the same moment | One draft missing from the Library | Both can get the same `nextDrillId()`, and the later save replaces the earlier one. Ask Rovo to save again **(decide: P2, P4)** | P2, P4 |
 | Install link broken | Clean-site test | Fix before 21 Dec; outranks all features | P1 |
 | Judges see only demo data ("single hardcoded demo path") | 16 Dec review | Bring-your-own path (judge step 4) + "New drill from an incident" button + real SHOP issue in the video | P4, P6 |
 | Judge site has no Incident issue type | Clean-site test | Label-based detection (section 12); onboarding points to Settings | P3, P6 |
