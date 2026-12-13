@@ -1,0 +1,176 @@
+# Devpost submission (FD-008)
+
+Copy each section into the matching field on the Devpost form. Early submission by 20 Dec, final by **22 Dec, 8:00 PM IST**.
+Outage figures come from [IMPACT.md](IMPACT.md), everything else from the code or a recorded live check. Don't add a number
+that isn't in one of those.
+
+## Before submitting
+
+Anything still unchecked means deleting or changing the text it names.
+
+- [ ] **Install link** works on a clean site, with the build the video shows.
+- [ ] **Your own incident** was turned into a drill on a live site. If not, remove the last line of "Accomplishments".
+- [ ] **Teamwork Graph (V7)** returned a real person. If not, delete every line marked `[V7]` and don't enter that bonus.
+- [ ] **Confluence (FD-024)** returned a real runbook page. If not, delete the lines marked `[FD-024]`.
+- [ ] **Privacy report** ran on a live site without an error. If not, delete the line marked `[PRIVACY]`.
+- [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
+- [ ] The test count matches the latest CI run (183 on 13 Dec).
+- [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
+- [ ] Remove the `[V7]`, `[FD-024]` and `[PRIVACY]` markers. Fill every `TODO`.
+
+## Form fields
+
+| Field | Value |
+|---|---|
+| Project name | FireDrill |
+| Elevator pitch | Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again. |
+| Category | Apps for Software Teams |
+| Bonus prizes | Best Agents · Best app with Atlassian MCP · Best Teamwork Graph integration `[V7]` · Best Marketplace published app |
+| Built with | atlassian-forge, jira, rovo, mcp, teamwork-graph `[V7]`, confluence `[FD-024]`, forge-sql, typescript, react, vite, vitest |
+| Install link | TODO (P1) |
+| Video | TODO (P6), public on YouTube, under 5 minutes |
+| Code | https://github.com/Auenchanters/FireDrill |
+| Marketplace review ticket | TODO (P1) |
+| Privacy policy | https://auenchanters.github.io/FireDrill/privacy.html |
+| Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and the architecture diagram `docs/img/architecture.svg` exported as PNG |
+| Representative | TODO (whole team) |
+| Team | Aayush Singh, Apoorv, Pratun, Pravardhan, Satwik Kumar, Utkarsh Singh Yadav. TODO: full names and Devpost accounts |
+
+---
+
+## Inspiration
+
+It's 2 AM and checkout is down. The fix is in a postmortem nobody remembers, so the on-call engineer restarts the database
+and makes it worse.
+
+In Uptime Institute's [Annual outage analysis 2026](https://intelligence.uptimeinstitute.com/resource/annual-outage-analysis-2026),
+57% of operators said their most recent major outage cost more than $100,000, and failing to follow established procedures
+was the leading driver of human-error outages. Google's SRE teams prepare for this with a role-playing exercise called
+["Wheel of Misfortune"](https://sre.google/sre-book/accelerating-sre-on-call/). We wanted that kind of practice inside Jira,
+built from a team's own incidents.
+
+## What it does
+
+FireDrill is a flight simulator for on-call engineers, and for the leads who get them ready.
+
+- **Play an outage.** An alert fires and the clock runs. Checks reveal clues. Wrong moves spread the outage to other services
+  on a live Blast Map. The root fix ends the drill, and a debrief explains every point lost.
+- **Build drills from your own incidents.** Pick a resolved Jira incident and the FireDrill Incident Coach in Rovo drafts a
+  drill from it. Our validator checks the draft, and a person reviews and publishes it.
+- **Get the fix back when it matters.** When a similar incident is filed, FireDrill posts one comment with the past incident,
+  the move to avoid and the fix that worked. Coding agents can ask the same question over MCP before they restart anything.
+- **See which services are ready.** Readiness shows how many of a service's responders have passed its drill. It never ranks
+  individual people.
+
+It surfaces the right knowledge at the right moment, so engineers and their coding agents can ship with confidence.
+
+## How we built it
+
+FireDrill is a single Forge app, built during Codegeist 2026. This is how it meets the technology requirement:
+
+- **Jira:** a project page, an issue panel, an issue-created trigger and the Jira REST API
+- **Rovo:** the FireDrill Incident Coach agent, a reusable `incident-to-drill` skill and six Forge actions
+- **MCP:** a `rovo:mcp` server that exposes four read-only tools to coding agents such as Claude Code
+- **Teamwork Graph:** read as the signed-in user, to find who resolved a service's past incidents `[V7]`
+- **Confluence:** runbook pages, in the edition judges install `[FD-024]`
+- **Forge SQL:** drills, attempts and incident records
+
+There are no external servers and no Forge LLM calls. Rovo writes drafts, and deterministic code decides whether a draft can
+be played. The drill engine, scoring, validator and matcher are plain TypeScript. 183 automated tests run on every push,
+including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
+
+## Challenges we ran into
+
+- **AI drafts can be unplayable.** A drill with a trap you can't escape, or no reachable fix, is broken. Our validator applies
+  14 rules and returns numbered errors, so Rovo knows exactly what to correct.
+- **Not every Jira site has an Incident issue type.** FireDrill also accepts any issue labelled `incident`, so it works on a
+  new site without setup.
+- **Permissions.** Screens, Rovo and MCP only return a Jira incident if the current user can open it. A published drill is
+  shared with everyone who uses FireDrill on the site, which is one more reason a person reviews it first.
+- **Things happening at the same moment.** In our tests, three drafts saved at once left only one, and three copies of one
+  Jira event posted three comments. Now the database's primary keys decide: every draft is kept and only one comment is posted.
+
+## Accomplishments that we're proud of
+
+- The same drill scores 55 if you restart the database first and 100 if you investigate first, and the debrief explains why.
+- In a recorded live check with our demo incidents, Claude Code asked FireDrill about a Redis timeout five times. It got the
+  right incident, the trap and the fix all five times.
+- In our live test, the Rovo agent's first draft passed every validator rule on the first try.
+- FireDrill tells Atlassian which account IDs it stores and deletes the attempts of closed accounts. `[PRIVACY]`
+- TODO (after the live check): We cleared the demo data, wrote a new incident in Jira, and played the drill Rovo built from it.
+
+## What we learned
+
+- **Let AI propose and code decide.** Asking a model for a drill is easy. Trusting it needed fixed rules, clear error messages
+  it can act on, and a person who publishes.
+- **Wrong moves teach the most.** A checklist says what to do. Watching two healthy services fail because you restarted the
+  database shows you why.
+- **One running copy of a Forge app can serve several sites.** Anything kept in memory has to be separated by installation.
+  We found and fixed two places where ours wasn't.
+
+## What's next for FireDrill
+
+- Drills that several people play together in real time
+- Drills built from Jira Service Management alerts
+- Admin-only controls for publishing and settings
+
+## How it's different
+
+Incident tools help you manage an outage while it happens. FireDrill helps you practise one before it happens, using your own
+Jira history, and brings the lesson back into the new incident, the Rovo chat and the coding agent about to touch the service.
+
+## Bonus prizes
+
+- **Best Agents:** the FireDrill Incident Coach agent, plus a reusable `incident-to-drill` skill and six actions that other Rovo
+  agents can call. Together they turn an incident into a checked, playable drill.
+- **Best app with Atlassian MCP:** four read-only tools let a coding agent match an error to a past incident, its trap and its
+  fix, read the runbook, find responders and check readiness.
+- **Best Teamwork Graph integration:** `[V7]` FireDrill reads the graph as the signed-in user to find who resolved each service's
+  incidents. That answers "who knows this service?" and feeds Readiness.
+- **Best Marketplace published app:** a free, Jira-only edition, submitted for listing: TODO review-ticket link. It's the same
+  codebase with a separate app ID, so the judges' install link stays active.
+
+---
+
+## Testing instructions
+
+Paste this into the form. It needs no other page.
+
+**You need:** a Jira Cloud site where you are a site admin. Rovo must be on for steps 3 and 4. Use a test site, because
+FireDrill adds a comment to new incidents.
+
+**1. Install and play (about 2 minutes).** Open the install link and add FireDrill to Jira. Open any project, then
+**FireDrill War Room**, and choose **Try the demo drills**. Play *Checkout latency +400%*:
+- Choose **Restart the primary database** and watch the outage spread on the Blast Map. Then inspect the Redis connection
+  pool and set `RETRY_JITTER=true`. You should score **55**.
+- Choose **Replay drill**. Check the checkout-api dashboards, ask who knows this service, then set the same flag. You
+  should score **100**.
+
+**2. Get a warning on a new incident.** Create a Bug with the summary `RedisTimeoutError on checkout-api`. Add the label
+`incident` **before** you click Create. After a moment, one FireDrill comment names the matching past incident, what not to
+do, the fix and the drill to practise.
+
+**3. Ask the Rovo agent.** Open Rovo chat, choose **FireDrill Incident Coach** and ask: *What happened last time checkout-api was
+slow?*
+
+**4. Use your own incident.** Create another Bug with the label `incident`. You can write your own outage, or use this one:
+- Summary: `Search results empty after index rebuild`
+- Description:
+
+```text
+What happened: After the nightly rebuild, search-api returned 0 results for 35 minutes. The indexer logged EmptyIndexError. Error rate stayed 0% because empty results are valid responses.
+Wrong move: On-call restarted search-api twice; the index was still empty and the restart dropped the query cache.
+Verified fix: Point the search alias back to the previous index (products_v41), then re-run the rebuild with validation on.
+Services: search-api depends on search-index and product-db.
+```
+
+Move the Bug to **Done**. In **Drill Library**, choose **New drill from an incident**, then **Turn into drill**, and send the
+prompt to the agent. When it has saved the draft, choose **Refresh**, then **Preview**, **Publish** and **Play**.
+
+To see FireDrill remember it, create one more Bug in the **same project**, labelled `incident`, with the summary
+`search-api: Search results empty after index rebuild (EmptyIndexError)`. The comment should name your first Bug and your
+new drill.
+
+**5. Optional: connect a coding agent.** Turn on external MCP access for FireDrill in Atlassian Administration, copy the
+address from FireDrill's **Settings** tab and add it to Claude Code. Step-by-step guide:
+https://github.com/Auenchanters/FireDrill/blob/main/docs/MCP.md

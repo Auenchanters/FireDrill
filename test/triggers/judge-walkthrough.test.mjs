@@ -42,6 +42,7 @@ function markdown(path) {
 
 const readme = markdown('../../README.md');
 const blueprint = markdown('../../docs/BLUEPRINT.md');
+const devpost = markdown('../../docs/DEVPOST.md');
 
 function example(pattern) {
   const text = readme.match(pattern)?.[1];
@@ -93,7 +94,8 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     postJiraComment.mockResolvedValue(true);
   });
 
-  it('uses the same issue text in the blueprint sample, smoke test and judge steps', () => {
+  it('uses the same issue text in the blueprint sample, smoke test, judge steps and Devpost form', () => {
+    for (const text of [checkout, search, description, followUp]) expect(devpost).toContain(text);
     const sample = blueprint.match(/### Sample incident text[\s\S]+?(?=\n---)/)?.[0];
     expect(sample).toContain(`Summary: \`${search}\``);
     expect(sample).toContain(description);

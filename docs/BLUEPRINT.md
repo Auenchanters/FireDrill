@@ -1541,6 +1541,8 @@ link and fix remain paired until the replacement is published.
 
 **Install link (by 19 Dec):** judge edition to production (App ID #1) → developer console → Distribution → install link → test on a clean site.
 
+**The finished Devpost text is in [DEVPOST.md](DEVPOST.md).** Use it instead of the templates below, which also promise linked postmortem pages that the app rarely reads.
+
 **Devpost (early version 20 Dec, final 22 Dec by 8 PM IST):** category Apps for Software Teams; tick all four bonuses with one line each; install link + steps; public YouTube video < 5 min; review ticket link + "Same codebase; separate app ID for the free Jira-only Marketplace listing, so the Judge edition's install link stays active."; technology explanation; write-up; screenshots; architecture image; all six members.
 
 **Judge steps (paste):**
