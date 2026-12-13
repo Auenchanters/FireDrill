@@ -111,7 +111,7 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
-| 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
+| 6 | Accept or fix the two rare double-save races | Satwik | done | Accept both risks for the hackathon (overwritten draft and duplicate Live Mode comments) | Satwik, 13 Dec |
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |
 | 8 | Check the new privacy wording | Apoorv | done | Yes, wording approved after item 7 (checked against the code) | Apoorv, 13 Dec |
 | 9 | Provide the support email | Apoorv | done | Yes, Apoorv's address in `docs/privacy.html` and `docs/LISTING.md` | Apoorv, 13 Dec |

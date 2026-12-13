@@ -10,7 +10,7 @@ the approvals zip. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
-| 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
+| 6 | Accept or fix the two rare double-save races | Satwik | done | Accept both risks for the hackathon (overwritten draft and duplicate Live Mode comments) | Satwik, 13 Dec |
 | 7 | Stop storing assignee names | Apoorv | waiting | | |
 | 8 | Check the new privacy wording | Apoorv | waiting | | |
 | 9 | Provide the support email | Apoorv | waiting | | |
