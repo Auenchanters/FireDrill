@@ -350,9 +350,8 @@ export function WarRoom({
                 </p>
                 <div className="wr-choices">
                   {currentNode.choices.map((choice) => {
-                    const showCost =
-                      choice.outcomeType === 'diagnostic' ||
-                      Boolean(revealedChoiceIds[choice.id]);
+                    // A cost shown up front for diagnostics only would mark every trap with "?".
+                    const showCost = Boolean(revealedChoiceIds[choice.id]);
                     const costLabel = showCost
                       ? `+${choice.timeCostMinutes} min`
                       : '?';

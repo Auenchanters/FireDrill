@@ -814,7 +814,7 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 
 **War Room (P5): dark ops look, the wow moment**
 - Header: drill title, simulated clock (`MM:00`, monospace, orange), "N traps hit" pill.
-- Left: red alert box (severity, time, text) → step label "Step 2 of 3 · <prompt>" → choice buttons (show cost `+2 min` only for diagnostics after reveal; traps show `?` until chosen) → clue log (monospace, newest last; trap lines red).
+- Left: red alert box (severity, time, text) → step label "Step 2 of 3 · <prompt>" → choice buttons (every choice shows `?` until chosen, then its cost, so the label never gives a trap away) → clue log (monospace, newest last; trap lines red).
 - Right: **blast map**: services as rounded boxes laid out in layers from `dependsOn` (top = primary service); edges as lines; colours: healthy green, degraded amber, down red; status changes animate within 1 s (CSS transition + short pulse). Legend below.
 - After `root_fix`: everything turns green, clock stops, then the **Debrief** panel: score badge with band label, deductions list, "You skipped: …", "Ask next time: …", verified fix, buttons Replay / Open runbook.
 - Drill picker when no drill is selected: cards for published drills.

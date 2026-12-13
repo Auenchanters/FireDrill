@@ -83,7 +83,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
 - **P3/P4, before using real data.** FD-025 excludes SQL-only real issues, including on search failure. The Jira search is capped at 100 resolved issues. FD-033 looks up a specific issue as the user. Live Mode runs as the app; since `d77daee` (Satwik) it only quotes demo data and incidents from the same project, though issue-level security can still hide one of those. Published drills remain separate shared content.
 - **P2/P4/P6, decided 13 Dec (Apoorv, `e92b70c`).** Assignee names are no longer stored. Copies saved by earlier versions stay in the database.
-- **P5.** The War Room shows `+2 min` on diagnostics and `?` on traps before a choice is made, so the label gives the trap away. BLUEPRINT asked for this. Patch ready (section 7).
+- **P5, fixed 13 Dec (Pratun, FD-040).** Every War Room choice now shows `?` until picked, and listing screenshots were regenerated.
 - **P4, fixed in `1767d6d` (Satwik).** `save-drill-scenario` refuses a source the user cannot open.
 - **P1, before 18 Dec.** Atlassian's [privacy guidelines](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) require apps that store personal data to report account IDs regularly. We store players' account IDs and do not report them. Needs the `report:personal-data` scope and probably a scheduled trigger; the docs do not say whether ID-only storage is exempt.
 - **Decided 13 Dec (Aayush):** any user can publish, change settings and load or clear demo data. Left as it is for the hackathon; disclosed in `SECURITY.md`.
@@ -107,13 +107,13 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 ## 7. Waiting on a human
 ### Approvals
-Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.md` just points here. Until no row says `waiting`, Aayush avoids the files these items change. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. The last open patch (item 3) still applies to `main`.
+Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.md` just points here. Until no row says `waiting`, Aayush avoids the files these items change. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. All four code patches are now applied.
 
 | # | Item | Who | Status | Decision or commit | By, date |
 |---|---|---|---|---|---|
 | 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | done | All 6 accounts set as Admin on Developer Space `Auenchanters FireDrill` + both apps | Pratun, 13 Dec |
 | 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | done | Yes — Judge `development` `v2.5.0` deployed (`ea45088`/`eb00c56`); fresh site `firedrill-au.atlassian.net` verified alongside `one-atlas-snol.atlassian.net` (all tabs, demo drill to debrief, `KAN-2` Bug got 1 FireDrill comment; note `d77daee`/`1767d6d`/`e92b70c`/`4d9ef0a` landed after `v2.5.0` and still need a redeploy) | Pratun, 13 Dec |
-| 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
+| 3 | War Room: hide the costs that give the trap away | Pratun | done | Yes — `FD-040: hide choice costs until chosen` (listing screenshots regenerated) | Pratun, 13 Dec |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
 | 6 | Accept or fix the two rare double-save races | Satwik | done | Satwik accepted both risks; Aayush (captain) then chose to fix them: `4d9ef0a` | Satwik, Aayush, 13 Dec |
