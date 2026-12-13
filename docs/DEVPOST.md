@@ -11,12 +11,12 @@ Anything still unchecked means deleting or changing the text it names.
 - [ ] **Install link** works on a clean site, with the build the video shows.
 - [x] **Your own incident** was turned into a drill on a live site (13 Dec, `one-atlas-lyot.atlassian.net`, demo cleared: `PLAT-33510` → Rovo draft `DRILL-104` → Published → Played `100` → follow-up `PLAT-33511` got 1 Live Mode comment).
 - [x] **Teamwork Graph (V7)** returned a real person (13 Dec, `one-atlas-lyot.atlassian.net`, `v3.5.0`: `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` × 5).
-- [ ] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, verified 13 Dec) and linked postmortem `runbookRef` (`Postmortem PLAT-33510`); still confirm a draft step explicitly cites a Confluence-only postmortem detail if claiming body incorporation.
+- [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187` → Rovo draft `DRILL-105` incorporated Confluence-only services, metrics, trap, and fix `PROMO_CACHE_STALE_WHILE_REVALIDATE=true`, verified live 13 Dec on `one-atlas-lyot.atlassian.net`).
 - [ ] **Privacy report** ran on a live site without an error (daily trigger deployed in `v3.0.0`+; check logs after 24h cycle). If not, delete the line marked `[PRIVACY]`.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
 - [ ] The test count matches the latest CI run (188 on 13 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
-- [ ] Remove the `[V7]`, `[FD-024]` and `[PRIVACY]` markers. Fill every `TODO`.
+- [ ] Remove the `[PRIVACY]` marker once confirmed. Fill every `TODO`.
 
 ## Form fields
 
@@ -26,13 +26,13 @@ Anything still unchecked means deleting or changing the text it names.
 | Elevator pitch | Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again. |
 | Category | Apps for Software Teams |
 | Bonus prizes | Best Agents · Best app with Atlassian MCP · Best Teamwork Graph integration · Best Marketplace published app |
-| Built with | atlassian-forge, jira, rovo, mcp, teamwork-graph, confluence `[FD-024]`, forge-sql, typescript, react, vite, vitest |
-| Install link | TODO (Pravardhan, step 10 in `HANDOFF.md`) |
+| Built with | atlassian-forge, jira, rovo, mcp, teamwork-graph, confluence, forge-sql, typescript, react, vite, vitest |
+| Install link | TODO: paste live Judge `v3.0.0` link from Developer Console → Distribution (`f3be7939-4a5e-4b32-a692-a221f60ea409`, verified active 13 Dec) |
 | Video | TODO (P6), public on YouTube, under 5 minutes |
 | Code | https://github.com/Auenchanters/FireDrill |
 | Marketplace review ticket | TODO (Pravardhan, step 9 in `HANDOFF.md`) |
 | Privacy policy | https://auenchanters.github.io/FireDrill/privacy.html |
-| Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and the architecture diagram `docs/img/architecture.svg` exported as PNG |
+| Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and `docs/img/architecture.png` (exported from `docs/img/architecture.svg`) |
 | Representative | Aayush Singh (team lead). Enters the submission for the team |
 | Team | Aayush Singh, Apoorv, Pratun, Pravardhan, Satwik Kumar, Utkarsh Singh Yadav. TODO: full names and Devpost accounts |
 
@@ -57,7 +57,7 @@ FireDrill is a flight simulator for on-call engineers, and for the leads who get
   on a live Blast Map. The root fix ends the drill, and a debrief explains every point lost.
 - **Build drills from your own incidents.** Pick a resolved Jira incident and the FireDrill Incident Coach in Rovo drafts a
   drill from it. Our validator checks the draft, and a person reviews and publishes it.
-  If the incident has a linked Confluence postmortem, Rovo reads that too. `[FD-024]`
+  If the incident has a linked Confluence postmortem, Rovo reads that too.
 - **Get the fix back when it matters.** When a similar incident is filed, FireDrill posts one comment with the past incident,
   the move to avoid and the fix that worked. Coding agents can ask the same question over MCP before they restart anything.
 - **See which services are ready.** Readiness shows how many of a service's responders have passed its drill. It never ranks
@@ -73,7 +73,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Rovo:** the FireDrill Incident Coach agent, a reusable `incident-to-drill` skill and six Forge actions
 - **MCP:** a `rovo:mcp` server that exposes four read-only tools to coding agents such as Claude Code
 - **Teamwork Graph:** read as the signed-in user (`objects(ids)`), to find who resolved a service's past incidents
-- **Confluence:** runbook pages, and the postmortem linked to an incident, in the edition judges install `[FD-024]`
+- **Confluence:** runbook pages, and the postmortem linked to an incident, in the edition judges install
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers and no Forge LLM calls. Rovo writes drafts, and deterministic code decides whether a draft can
