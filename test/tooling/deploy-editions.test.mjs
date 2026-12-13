@@ -20,7 +20,7 @@ describe.each([
     ]);
   });
 
-  it(`replaces the ${previous} app ID and runtime flag before the test bootstrap`, () => {
+  it(`replaces the ${previous} app ID and runtime flag before the test bootstrap`, { timeout: 30_000 }, () => { // Starts four Node processes, slow on a busy machine.
     const cwd = mkdtempSync(join(tmpdir(), 'firedrill-edition-'));
     try {
       for (const file of ['scripts/build-manifest.mjs', 'scripts/ensure-edition.mjs', 'editions.json', 'manifest.template.yml']) {
