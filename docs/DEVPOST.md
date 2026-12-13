@@ -27,13 +27,13 @@ Anything still unchecked means deleting or changing the text it names.
 | Category | Apps for Software Teams |
 | Bonus prizes | Best Agents · Best app with Atlassian MCP · Best Teamwork Graph integration `[V7]` · Best Marketplace published app |
 | Built with | atlassian-forge, jira, rovo, mcp, teamwork-graph `[V7]`, confluence `[FD-024]`, forge-sql, typescript, react, vite, vitest |
-| Install link | TODO (P1) |
+| Install link | TODO (Pravardhan, step 10 in `HANDOFF.md`) |
 | Video | TODO (P6), public on YouTube, under 5 minutes |
 | Code | https://github.com/Auenchanters/FireDrill |
-| Marketplace review ticket | TODO (P1) |
+| Marketplace review ticket | TODO (Pravardhan, step 9 in `HANDOFF.md`) |
 | Privacy policy | https://auenchanters.github.io/FireDrill/privacy.html |
 | Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and the architecture diagram `docs/img/architecture.svg` exported as PNG |
-| Representative | TODO (whole team) |
+| Representative | Aayush Singh (team lead). Enters the submission for the team |
 | Team | Aayush Singh, Apoorv, Pratun, Pravardhan, Satwik Kumar, Utkarsh Singh Yadav. TODO: full names and Devpost accounts |
 
 ---
