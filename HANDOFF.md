@@ -12,8 +12,8 @@
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
-- **Aayush, 13 Dec, `6740c9b` FD-005.** `test/integration/judge-path.test.mjs` runs the real resolvers, actions, trigger and SQL on SQLite with a simulated Jira: own incident → draft → publish → play (100) → readiness → one Live Mode comment → issue panel and MCP match, then the demo path (55, 100, clear). It does not replace the live smoke test: MySQL, Rovo and permissions are simulated.
-- **Aayush, 13 Dec, `e619c73` FD-056.** `docs/VIDEO.md`: scene by scene script with narration for 4:40, a recording checklist, and two versions of the Teamwork Graph scene depending on V7.
+- **Aayush, 13 Dec, `808267e` FD-005.** `test/integration/judge-path.test.mjs` runs the real resolvers, actions, trigger and SQL on SQLite with a simulated Jira: own incident → draft → publish → play (100) → readiness → one Live Mode comment → issue panel and MCP match, then the demo path (55, 100, clear). It does not replace the live smoke test: MySQL, Rovo and permissions are simulated.
+- **Aayush, 13 Dec, `d3348cd` FD-056.** `docs/VIDEO.md`: scene by scene script with narration for 4:40, a recording checklist, and two versions of the Teamwork Graph scene depending on V7.
 - **Pratun, 13 Dec (Gate 0 + dev deploy):**
   - Added all 5 teammates as **Admin** to Developer Space **`Auenchanters FireDrill`** (`495789af-9191-4d59-add8-118f1a2c801f`, now 6/6 Admins).
   - Verified all 6 accounts are **Admin** contributors on Judge app `FireDrill` (`f3be7939-4a5e-4b32-a692-a221f60ea409`); upgraded Pravardhan (`Deployer` → `Admin`) and added Aayush, Apoorv, Satwik, Utkarsh as **Admin** on Marketplace app `FireDrill for Jira` (`8fba85a1-e582-472c-b812-dff16819b19c`, now 6/6 Admins).
@@ -55,7 +55,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
 
 **Mon 14 – Tue 15 Dec: fix what the audit found, before the freeze** *(owners in section 6)*
-5. Must: none of the audit items blocks the minimum winning version. Both Should items and the War Room dead end are fixed in code (`01bdf5b`, `2cc5da6`, `45945cb`); Pratun and Satwik review them, plus the 13 Dec responder and weak-match changes in section 3, and include them in the step 2 live checks. Left for the owners to accept or fix by Tue 15 Dec, documented in BLUEPRINT section 28: concurrent-save drill-ID race (P2, P4) and Live Mode double-post on concurrent events (P4). Recommendation *(proposed)*: accept both, since a fix changes live-verified database behaviour that nobody can currently redeploy and recheck.
+5. Must: none of the audit items blocks the minimum winning version. Both Should items and the War Room dead end are fixed in code (`01bdf5b`, `2cc5da6`, `45945cb`); Pratun and Satwik review them, plus the 13 Dec responder and weak-match changes in section 3, and include them in the step 2 live checks. **Accepted for the hackathon (Satwik, 13 Dec):** the concurrent-save drill-ID race and the Live Mode double-post on concurrent events, both in BLUEPRINT section 28.
 
 **Wed 16 Dec: minimum winning version review** *(whole team, on the team site)*
 6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
@@ -91,7 +91,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **FD-032, fixed in `01bdf5b`.** Readiness ignores letter case.
 - **P3, fixed in `2cc5da6`.** A component-less issue takes its service from its published drill. It stays `general` until one is published, and a real component named `general` is treated the same way. More of these incidents now pass the Live Mode threshold (60). Checkout still scores 86 on seed data.
 - **P3, fixed in `0b0c695`.** The assignee of a component-less incident counts as a responder once its drill is published (section 3).
-- **P2/P4/P5.** Concurrent saves can choose the same `nextDrillId` and upsert over each other. Live Mode checks before posting and records afterward, so concurrent events can double-post. Both are still open (step 5). The War Room final-move failure is fixed in `45945cb`.
+- **P2/P4/P5.** Concurrent saves can choose the same `nextDrillId` and upsert over each other. Live Mode checks before posting and records afterward, so concurrent events can double-post. Both accepted for the hackathon (Satwik, 13 Dec). The War Room final-move failure is fixed in `45945cb`.
 
 **FD-004 scope:** Forge MCP documented the direct `jiraWorkItem` field and assignee lookup. The Graph call uses the signed-in user and at most 15 unique numeric issue IDs per service. REST backs up each missing assignee. No scopes, dependencies, manifest or frozen contracts changed. Linked pages were outside this change.
 
