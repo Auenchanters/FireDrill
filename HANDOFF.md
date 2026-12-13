@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-- 13 Dec 2026 · Aayush / Claude Code · second audit round (section 3), on top of `01bdf5b` FD-032, `2cc5da6` FD-025 and `45945cb` FD-040. Both editions **167/167** tests and typecheck clean; UI build and 13 listing checks pass. Judge generated last. **Not deployed or checked live:** this machine has no Forge CLI or login.
+- 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds. **Deploy before sharing the install link:** the deployed build can skip database setup on a newly installed site (fixed in `eb00c56` FD-015). Both editions **170/170** tests and typecheck clean; UI build and 13 listing checks pass. Judge generated last. **Not deployed or checked live:** this machine has no Forge CLI or login.
 - 13 Dec 2026 · Apoorv / Claude Code · repo audit and build plan (section 5). `main` was at `8210a7d` (CI green, **154/154** tests, typecheck clean) when this was written; nothing of Apoorv's was unpushed. **Schedule position: 3 days to the 16 Dec milestone, 5 to the 18 Dec feature freeze, 9 to submission.**
 - **Critical path is access, not code.** No one on the team has confirmed deploy rights to the Judge app from a second machine: Apoorv's Forge login works but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`), and Satwik hit the same. Site admin on a Jira site is not app contributor access.
 - 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. Both editions passed 154/154 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and 13 listing checks passed. Judge generated last.
@@ -13,6 +13,8 @@
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
+- **Aayush, 13 Dec, `eb00c56` FD-015 / FD-022: state shared between sites.** `db.ts` remembered "migrations done" and `jira.ts` cached issue types in one global variable each. Forge [reuses running instances](https://developer.atlassian.com/platform/forge/function-reference/nodejs-runtime/) and forbids tenant data in globals, so a second site on the same instance would have had no tables and the wrong issue types. Both are now keyed by installation (`src/services/installation.ts`). 3 tests in `test/services/tenant-isolation.test.ts` fail on the old code. Not seen live; found by review.
+- **Aayush, 13 Dec, step 8 review.** Followed Atlassian's published `forge-app-review` and `forge-security-review` checklists by hand. Clean: UI/resolver names, handlers, SQL parameters, JQL/CQL escaping, no unsafe HTML, no egress, read-only MCP. Search text no longer goes to the logs. `SECURITY.md` now says suggested fixes are unverified issue text. **Not run:** the skill's scanners (FSRT, OpenGrep), which download programs.
 - **Aayush, 13 Dec, `062f26f` FD-053 / FD-031: weak matches.** Matches under 30% no longer appear in the issue panel or the JSON block of `match-past-incident`; before, the text said "no match" while the JSON still carried a wrong trap and fix. The panel says "Possible match" below 60. New `usableMatches` in `src/shared/format.ts`.
 - **Aayush, 13 Dec, `0b0c695` FD-004: responders without a component.** `getRespondersForService` in `src/services/incidents.ts` also counts the assignee of a resolved, component-less issue when a published drill made from it names the service. It runs one extra Jira search, only when such a drill exists.
 - **Aayush, 13 Dec, `a903f74` FD-055: privacy page, listing answers and `SECURITY.md` checked line by line against the code.** They now cover drill text that names people, shared drafts, Live Mode running as the app, the lack of an admin role and of per-record delete. README test count updated.
@@ -52,7 +54,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 **Sun 13 – Mon 14 Dec: prove the newest code on a development build** *(Satwik, Pratun)*
 2. Deploy to **development only**, explicitly (`npm run deploy:judge` regenerates the right edition first since `7e48c3e`). Run BLUEPRINT section 25.
-3. FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
+3. Install on a fresh site while another site is in use, and open every tab (FD-015 fix). FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
 
 **Mon 14 – Tue 15 Dec: fix what the audit found, before the freeze** *(owners in section 6)*
@@ -63,7 +65,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 **Thu 17 Dec: listing and security review**
 7. FD-055 (Apoorv): support email into `docs/privacy.html` and `docs/LISTING.md`; capture highlight 2, extras 3 and 4 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
-8. Run the `forge-security-review` and `forge-app-review` skills (BLUEPRINT section 25) and fix findings. Re-check the privacy page against the code one more time, since it was wrong once.
+8. `forge-security-review` / `forge-app-review`: manual pass done 13 Dec (section 3). Left: the FSRT and OpenGrep scanners, and `forge lint` from a machine with access. Re-check the privacy page against the code one more time, since it was wrong once.
 
 **Fri 18 Dec: Marketplace submission and feature freeze 11:59 PM IST** *(FD-006, P1 with P6)*
 9. `npm run deploy:marketplace` (App ID #2, production), complete the listing, submit, **save the review-ticket link** (the Marketplace bonus needs it). **Never share App ID #2 by install link.** After 11:59 PM: bug fixes only.
@@ -86,6 +88,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **P4.** `save-drill-scenario` accepts an issue key the user cannot open. Patch ready (section 7).
 - **P1, before 18 Dec.** Atlassian's [privacy guidelines](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) require apps that store personal data to report account IDs regularly. We store players' account IDs and do not report them. Needs the `report:personal-data` scope and probably a scheduled trigger; the docs do not say whether ID-only storage is exempt.
 - **P1.** Any user can publish, change settings and load or clear demo data.
+- **P1, before 18 Dec.** `read:graph:project:jira` and `read:graph:team:atlassian` are declared but no query uses them. Remove them on a development build, then recheck Readiness and V7.
 - **P1.** `npm audit`: 7 moderate (root) and 12 (UI, 5 high), all through `@forge/api` and `@forge/bridge`. `npm audit fix` changes nothing.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032, fixed in `01bdf5b`.** Readiness ignores letter case.
@@ -104,7 +107,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **V14 & Marketplace limits:** 1 grand prize per category/place; edits allowed until 22 Dec deadline; keep install link alive until **3 Feb 2027**; Forge uninstall soft-deletes storage; verify copy with `node scripts/check-listing.mjs`.
 
 ## 7. Waiting on a human
-- **Owners, yes or no on four tested patches.** Aayush has them outside the repo and will send them: War Room cost labels (P5), Live Mode limited to the same project (P3/P4), no stored assignee names (P1/P3/P4/P6), and a source check in `save-drill-scenario` (P4). All four together pass 169/169 on both editions.
+- **Owners, yes or no on four tested patches.** Aayush has them outside the repo and will send them: War Room cost labels (P5), Live Mode limited to the same project (P3/P4), no stored assignee names (P1/P3/P4/P6), and a source check in `save-drill-scenario` (P4). All four together pass 172/172 on both editions.
 - **P1:** decide on personal-data reporting before the 18 Dec Marketplace submission (section 6). A first Devpost draft also comes from Aayush.
 - **Judge app admin (Pratun or the Developer Space owner), first:** add Apoorv and Satwik as Developer contributors (step 1). Nothing Forge-side runs from their machines until then.
 - **Apoorv:** sign in at the Developer Console and report whether Judge shows under your account; supply the support email; take the three live-site screenshots (step 7).
@@ -125,4 +128,4 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
-Aayush / Claude Code: 5-hour 19%, weekly 73%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
+Aayush / Claude Code: 5-hour 22%, weekly 74%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.

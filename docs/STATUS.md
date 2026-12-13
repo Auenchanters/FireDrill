@@ -29,7 +29,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-012 | `startState`, `applyChoice` + tests | 13 Dec | done (56afc6f) | Section 7 |
 | FD-013 | `scoreAttempt`, `band` + 4 must-pass tests | 13 Dec | done (9ef747a) | Section 8 |
 | FD-014 | `validateScenario`: pass + fail test per rule | 13 Dec | done (75804b7) | Section 9; DRILL-101/102/103 must pass |
-| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | done (76c3461) | Verified live on `one-atlas-snol.atlassian.net`: `sql: engine: mysql`, all 5 tables migrated, drills/attempts/incidents/live_comments/settings persisted |
+| FD-015 | Forge SQL module, migrations, `db.ts` helpers | 15 Dec | done (76c3461) | Verified live on `one-atlas-snol.atlassian.net`: `sql: engine: mysql`, all 5 tables migrated, drills/attempts/incidents/live_comments/settings persisted. `eb00c56` (Aayush): migrations now run once per installation, not once per running instance; not deployed yet |
 | FD-016 | `DRILL-102.json`, `DRILL-103.json`, demo attempts | 14 Dec | done (a889dfe) | `incidents.json` + `responders.json` + `attempts.json` + DRILL-102/103 validated |
 | FD-017 | Seeder `loadDemo()` / `clearDemo()`, idempotent | 15 Dec | done (76c3461) | Verified live on `one-atlas-snol.atlassian.net` via "Try the demo drills" |
 
