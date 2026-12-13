@@ -46,7 +46,7 @@
 - **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
 - **FD-005 (Satwik)** Deployment of the newest `main` and section 25 smoke tests still pending. Satwik's access was denied before he became Admin on 13 Dec; run `forge login` and try again.
 - **FD-004 (Satwik)** MCP tool list captured. Awaiting development deployment and signed-in resolver proof. See [Graph notes](docs/GRAPH_NOTES.md) for the query, scopes and success criteria. Local tests use mocked platform responses.
-- **FD-055 (Apoorv)** Extra 4 (MCP) done: `docs/listing/extra-4-mcp.png`, verbatim output of live `match-past-incident` and `get-verified-runbook` calls, laid out by `docs/listing/mcp.html` (`--only mcp`). Left: the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330) and Rovo chat (extra 3), best taken after `main` reaches production. See `docs/LISTING.md`.
+- **FD-055 (Apoorv)** Done 13 Dec: extra 4 (`docs/listing/extra-4-mcp.png`, verbatim live MCP output via `mcp.html`) and highlight 2 (`highlight-2-issue-panel*.png`, live issue `KAN-14` on Apoorv's site, labelled `incident`; Live Mode posted its comment). **Left: extra 3, Rovo chat** — Apoorv's free site has no Rovo, so take it on `one-atlas-snol` (Pratun) with `node docs/listing/capture-live.mjs`. On a site without Rovo, Turn into drill shows "Rovo is not enabled on this Jira site" (expected).
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
@@ -67,7 +67,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
 
 **Thu 17 Dec: listing and security review**
-7. FD-055 (Apoorv): capture highlight 2 and extra 3 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
+7. FD-055: capture extra 3 (Rovo chat, needs a Rovo site) into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
 8. `forge-security-review` / `forge-app-review`: manual pass done 13 Dec (section 3). Left: the FSRT and OpenGrep scanners, and `forge lint` from a machine with access. Re-check the privacy page against the code one more time, since it was wrong once.
 
 **Fri 18 Dec: Marketplace submission and feature freeze 11:59 PM IST** *(FD-006, Pravardhan with P6)*
@@ -126,7 +126,7 @@ Aayush is captain since 13 Dec. All 13 items are closed, so the approvals zip is
 | 13 | Remove two unused permissions | Aayush (captain) | done | Yes: `6342187` | Aayush, 13 Dec |
 
 ### Other
-- **Satwik:** confirm `forge lint -e development` passes from your machine (Apoorv's passed 13 Dec). **Apoorv:** take the two remaining live-site screenshots (step 7).
+- **Satwik:** confirm `forge lint -e development` passes from your machine (Apoorv's passed 13 Dec). **Pratun or whoever has Rovo:** take extra 3, the Rovo chat screenshot (step 7).
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Decided 13 Dec: Aayush is the Devpost Representative.** Under the Official Rules the Representative enters the submission, receives any prize and shares it with the team (BLUEPRINT section 2.1). So Aayush is needed for the early submission (by 20 Dec), any final edits (22 Dec, 8:00 PM IST) and any winner forms.
 - **Whole team (before submitting):** agree the prize split in writing, pick **4 of 6** participation-swag names, and send full names and Devpost accounts for `docs/DEVPOST.md`.
@@ -143,6 +143,7 @@ Aayush is captain since 13 Dec. All 13 items are closed, so the approvals zip is
 - Forge CLI `16.1.0` requires Node `^22.23.4 || ^24.22.1 || >=26.12.1` (Pravardhan's box has Node `v24.24.0`, `gh 2.106.1`, Forge CLI `16.1.0` authenticated; Apoorv's box has Node `v26.15.0`, Forge CLI `16.1.0`; Pratun's Mac has Forge CLI `16.1.0`).
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes.
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
+- **Live-site listing shots:** `node docs/listing/capture-live.mjs open <site url>` opens a visible Chrome with its own profile (`~/.firedrill-capture-profile`, holds Atlassian cookies, delete when done); a person signs in, then `shot <file> [--scroll-to <sel>] [--crop <sel>]` writes exact 1840×900 / 580×330 PNGs. `CAPTURE_FRAME=f3be7939 ... eval <js>` runs inside FireDrill's iframe. It restores a minimized window first, since Chrome paints nothing while minimized.
 
 ## 9. Usage at handoff
 Aayush / Claude Code: 5-hour 69%, weekly 80%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.

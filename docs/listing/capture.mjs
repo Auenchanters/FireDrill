@@ -7,7 +7,7 @@
 //   highlight-{1,3}-*-crop.png      580x330   the cropped version Marketplace shows on the app page
 //
 // Highlight 2 (the issue panel) is NOT captured here on purpose: it only means something inside a Jira
-// issue view, matched against a real new incident. Capture it on the live site (see docs/LISTING.md).
+// issue view, matched against a real new incident. capture-live.mjs takes it on the live site (see docs/LISTING.md).
 //   extra-*.png                     1840x900  additional screenshots (extra-4-mcp.png from mcp.html)
 //
 // Usage (from the repo root, with the local preview running on :5173):

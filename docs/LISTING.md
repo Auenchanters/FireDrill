@@ -92,11 +92,11 @@ The verified fix, the moment it happens again
 FireDrill matches a new incident against your past ones and comments with the match, the trap that cost time last time and the fix that worked. The same memory answers your coding agent over MCP.
 ```
 
-**Screenshot:** Jira issue view with the FireDrill issue panel open: match card with percentage, trap, fix and
-a link to the drill. **Not captured yet — take it on the live site.** Local preview can't stand in for this one:
-the panel only means something inside a Jira issue, matched against a real new incident. On a site with demo
-data loaded, create an issue labelled `incident` with the text "RedisTimeoutError on checkout", open it at
-1840×900, and crop the panel area to 580×330.
+**Screenshot:** [highlight-2-issue-panel.png](listing/highlight-2-issue-panel.png) · crop
+[highlight-2-issue-panel-crop.png](listing/highlight-2-issue-panel-crop.png). Live Jira issue `KAN-14` (a Task labelled
+`incident`, "RedisTimeoutError on checkout-api") with the FireDrill panel open: INC-204 at 81%, the trap, the verified
+fix, Turn into drill, and who knows `checkout-api`. Taken 13 Dec on Judge production `v2.1.0` with demo data, by
+`node docs/listing/capture-live.mjs` (you sign in; it never does).
 **Caption (≤220)**
 
 ```
@@ -199,10 +199,10 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `logo-144.png` | 144×144 | Done — from `static/icons/firedrill.svg` |
 | `banner-1120x548.png` | 1120×548 | Done — app name, partner, one line; graphic follows DRILL-101's real topology |
 | `highlight-1-war-room.png` / `-crop.png` | 1840×900 / 580×330 | Done |
-| Highlight 2 (issue panel) | 1840×900 / 580×330 | **To capture on the live site** (see Highlight 2) |
+| `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Done — live site, 13 Dec (`capture-live.mjs`) |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
-| Extra 3 (Rovo coach) | 1840×900 | Capture on the live site, in Rovo chat |
+| Extra 3 (Rovo coach) | 1840×900 | To do — needs a site with Rovo (Apoorv's free site has none; Pratun's `one-atlas-snol` has it) |
 | `extra-4-mcp.png` | 1840×900 | Done — live `match-past-incident` and `get-verified-runbook` output, 13 Dec |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
@@ -211,4 +211,4 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- **Highlight 2 and extra 3** — capture on the live site, as described above.
+- **Extra 3** — Rovo chat on a site with Rovo: open the issue panel, click Turn into drill, capture with `capture-live.mjs`.
