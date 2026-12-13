@@ -6,6 +6,7 @@ import { BlastMap } from './BlastMap';
 import { DebriefPanel } from './DebriefPanel';
 import { metricsForLog, stripClueTimestamp } from './metrics';
 import { Sparkline } from './Sparkline';
+import { submitMove } from './submitMove';
 
 /** Marker at the head of a log line, so the three kinds of move are scannable. */
 const LOG_GLYPH: Record<string, string> = {
@@ -161,39 +162,18 @@ export function WarRoom({
       return;
     }
 
-    try {
-      const authoritative = await choose({
-        drillId: selectedDrill.drillId,
-        state: playState,
-        choiceId: choice.id,
-      });
-      setPlayState(authoritative);
-
-      if (authoritative.resolved) {
-        try {
-          const res = await finishAttempt({
-            drillId: selectedDrill.drillId,
-            state: authoritative,
-          });
-          setDebrief(res);
-          onAttemptFinished?.();
-        } catch (err) {
-          setDebriefError(
-            err instanceof Error
-              ? err.message
-              : 'Could not save attempt and load debrief.',
-          );
-        }
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? `Action sync warning: ${err.message}`
-          : 'Could not sync choice with backend.',
-      );
-    } finally {
-      setBusy(false);
-    }
+    const drillId = selectedDrill.drillId;
+    const result = await submitMove(
+      optimistic,
+      () => choose({ drillId, state: playState, choiceId: choice.id }),
+      (state) => finishAttempt({ drillId, state }),
+    );
+    setPlayState(result.state);
+    setDebrief(result.debrief);
+    setDebriefError(result.debriefError);
+    if (result.syncError) setError(`Action sync warning: ${result.syncError}`);
+    if (result.debrief) onAttemptFinished?.();
+    setBusy(false);
   }
 
   if (loading) {
