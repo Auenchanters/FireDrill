@@ -1,7 +1,7 @@
 # Marketplace listing copy (FD-055)
 
 For the **free, Jira-only Marketplace edition** (App ID #2, BLUEPRINT section 26). Paste each block into the
-matching field in the Create app form. Copy here is final; the images and the support email are not (see
+matching field in the Create app form. Copy here and the support email are final; some images are not (see
 "Open items" at the bottom).
 
 **Field limits** (verified 11 Dec 2026 against
@@ -154,7 +154,7 @@ The Readiness tab: for each service, how many of its responders have passed its 
 | Category | *(P1 to pick in the form; "Reports & analytics" and "IT & helpdesk" both fit)* |
 | Partner name | Auenchanters |
 | Privacy policy URL | <https://auenchanters.github.io/FireDrill/privacy.html> (live; GitHub Pages from `main` `/docs`) |
-| Support email | **TODO (P1)** — Developer Console uses <https://github.com/Auenchanters/FireDrill/issues> for now |
+| Support email | chowdharyapoorv26txg@gmail.com |
 | Documentation URL | <https://github.com/Auenchanters/FireDrill> |
 
 ## Data and security answers
@@ -208,5 +208,4 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- **Support email (P1).** Needed before submission; goes in the table above and in `docs/privacy.html`.
 - **Highlight 2 and extras 3–4** — capture on the live site, as described above.

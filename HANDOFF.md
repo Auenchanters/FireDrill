@@ -114,14 +114,14 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 | 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |
 | 8 | Check the new privacy wording | Apoorv | done | Yes, wording approved after item 7 (checked against the code) | Apoorv, 13 Dec |
-| 9 | Provide the support email | Apoorv | waiting | | |
+| 9 | Provide the support email | Apoorv | done | Yes, Apoorv's address in `docs/privacy.html` and `docs/LISTING.md` | Apoorv, 13 Dec |
 | 10 | How to handle personal-data reporting | Aayush (captain) | waiting | | |
 | 11 | Leave settings and publishing open to all users | Aayush (captain) | done | Yes, leave it for the hackathon | Aayush, 13 Dec |
 | 12 | Leave the npm warnings until after the hackathon | Aayush (captain) | done | Yes, leave them | Aayush, 13 Dec |
 | 13 | Remove two unused permissions | Aayush (captain) | waiting | | |
 
 ### Other
-- **Apoorv & Satwik:** confirm `forge lint -e development` now passes from your machines (all 6 accounts are Admin on `Auenchanters FireDrill` and both apps). Apoorv: supply the support email and take the three live-site screenshots (step 7).
+- **Apoorv & Satwik:** confirm `forge lint -e development` now passes from your machines (all 6 accounts are Admin on `Auenchanters FireDrill` and both apps). Apoorv: take the three live-site screenshots (step 7).
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
 - **P1 (Aayush):** decide whether to wire `scripts/check-listing.mjs` into `package.json`; keep deployment + install link alive until at least **3 Feb 2027**.
@@ -135,6 +135,7 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 - **Never run `forge` from Git Bash on Windows, not even through `powershell -Command` launched from it — it deletes your login.** Forge keeps credentials in `%LOCALAPPDATA%\Atlassian\Forge\credentials.json` and, whenever it reads them (even for `forge lint --help`), runs `whoami.exe /user` then `icacls` to re-lock the file. Anything started from Git Bash inherits a `PATH` where `whoami.exe` is Git's own, which rejects `/user`; Forge treats that as a security failure and **removes `credentials.json`**. Run `forge` only in a PowerShell or cmd window opened normally. This cost two logins on 11–12 Dec.
 - Forge CLI `16.1.0` requires Node `^22.23.4 || ^24.22.1 || >=26.12.1` (Pravardhan's box has Node `v24.24.0`, `gh 2.106.1`, Forge CLI `16.1.0` authenticated as `pravardhan26@gmail.com`; Apoorv's box has Node `v26.15.0`, Forge CLI `16.1.0`; Pratun's Mac has Forge CLI `16.1.0`).
 - `node scripts/check-listing.mjs` must stay green whenever `docs/LISTING.md` changes.
+- **Flaky on Apoorv's Windows box (13 Dec):** `test/tooling/deploy-editions.test.mjs` sometimes hits the 5000 ms vitest timeout in the full suite (it spawns npm); it passes alone (`npx vitest run test/tooling/deploy-editions.test.mjs`). Not caused by code changes; raise its timeout if it recurs.
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
