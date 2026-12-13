@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getAllSettings } from '../../src/services/db';
-import { getSiteIssueTypes } from '../../src/services/jira';
+import { getSiteIssueTypes, searchResolvedIncidents } from '../../src/services/jira';
 
 // One warm Forge instance can serve several sites. `site` is the one making the request.
 const forge = vi.hoisted(() => ({
   site: 'a',
+  invocationId: 'request-1' as string | undefined,
+  searches: [] as string[],
   failDdl: false,
   tables: {} as Record<string, boolean>,
   issueTypes: {} as Record<string, string[]>,
@@ -15,13 +17,23 @@ const forge = vi.hoisted(() => ({
 vi.mock('@forge/api', () => ({
   default: {
     asUser: () => ({
-      requestJira: async () => {
+      requestJira: async (path: string, init: { body: string }) => {
+        if (path === '/rest/api/3/search/jql') {
+          forge.searches.push(JSON.parse(init.body).jql);
+          return { ok: true, json: async () => ({ issues: [] }) };
+        }
         forge.jiraCalls += 1;
         return { ok: true, json: async () => forge.issueTypes[forge.site].map((name) => ({ name })) };
       },
     }),
+    asApp: () => ({
+      requestJira: async () => ({ ok: true, json: async () => [{ name: 'App type' }] }),
+    }),
   },
-  getAppContext: () => ({ installationAri: { toString: () => `installation/${forge.site}` } }),
+  getAppContext: () => ({
+    installationAri: { toString: () => `installation/${forge.site}` },
+    invocationId: forge.invocationId,
+  }),
   route: String.raw,
 }));
 
@@ -58,7 +70,7 @@ describe('state shared by a warm instance', () => {
     siteA = `a${n}`;
     siteB = `b${n}`;
     Object.assign(forge, {
-      failDdl: false, tables: {}, runs: [], jiraCalls: 0,
+      failDdl: false, tables: {}, runs: [], jiraCalls: 0, invocationId: 'request-1', searches: [],
       issueTypes: { [siteA]: ['Incident'], [siteB]: ['Bug'] },
     });
   });
@@ -89,5 +101,34 @@ describe('state shared by a warm instance', () => {
     forge.site = siteA;
     expect(await getSiteIssueTypes()).toEqual(['Incident']);
     expect(forge.jiraCalls).toBe(2);
+  });
+
+  it('uses only the current caller’s issue types for settings and incident searches on one site', async () => {
+    forge.site = siteA;
+    const settings = { incidentIssueType: 'Incident', incidentLabel: 'incident' };
+    expect(await getSiteIssueTypes()).toEqual(['Incident']);
+    await searchResolvedIncidents(settings);
+    expect(forge.searches[0]).toContain('issuetype = "Incident"');
+
+    forge.invocationId = 'request-2';
+    forge.issueTypes[siteA] = ['Bug'];
+    expect(await getSiteIssueTypes()).toEqual(['Bug']);
+    await searchResolvedIncidents(settings);
+    expect(forge.searches[1]).toBe('(labels = "incident") AND statusCategory = Done ORDER BY resolved DESC');
+    expect(forge.jiraCalls).toBe(2); // Reuse within each request.
+  });
+
+  it('does not use an app issue-type lookup to answer a user request', async () => {
+    forge.site = siteA;
+    expect(await getSiteIssueTypes('asApp')).toEqual(['App type']);
+    expect(await getSiteIssueTypes('asUser')).toEqual(['Incident']);
+  });
+
+  it('does not share results when no invocation identifier is available', async () => {
+    forge.site = siteA;
+    forge.invocationId = undefined;
+    expect(await getSiteIssueTypes()).toEqual(['Incident']);
+    forge.issueTypes[siteA] = ['Task'];
+    expect(await getSiteIssueTypes()).toEqual(['Task']);
   });
 });

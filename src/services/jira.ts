@@ -1,4 +1,4 @@
-import api, { route } from '@forge/api';
+import api, { getAppContext, route } from '@forge/api';
 import type { IncidentMemory } from '../shared/types';
 import type { SettingsMap } from './db';
 import { installationKey } from './installation';
@@ -208,15 +208,17 @@ function getClient(mode: AuthMode) {
   return mode === 'asApp' ? api.asApp() : api.asUser();
 }
 
-const issueTypesByInstallation = new Map<string, { names: string[]; expiresAt: number }>();
+// Jira filters issue types by project permissions. Reuse the lookup across services in
+// one invocation, never for the next person on the same site or a different auth mode.
+const issueTypesByInstallation = new Map<string, { invocationId: string; mode: AuthMode; names: string[] }>();
 
 export async function getSiteIssueTypes(
   mode: AuthMode = 'asUser',
 ): Promise<string[]> {
-  const now = Date.now();
+  const { invocationId } = getAppContext();
   const key = installationKey();
   const cached = issueTypesByInstallation.get(key);
-  if (cached && cached.expiresAt > now) return cached.names;
+  if (invocationId && cached?.invocationId === invocationId && cached.mode === mode) return cached.names;
 
   try {
     const res = await getClient(mode).requestJira(
@@ -232,7 +234,7 @@ export async function getSiteIssueTypes(
           .filter((n): n is string => Boolean(n)),
       ),
     );
-    issueTypesByInstallation.set(key, { names, expiresAt: now + 5 * 60 * 1000 });
+    if (invocationId) issueTypesByInstallation.set(key, { invocationId, mode, names });
     return names;
   } catch (err) {
     console.warn('getSiteIssueTypes failed:', err);

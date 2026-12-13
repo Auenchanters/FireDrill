@@ -22,7 +22,10 @@ FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }
 
 1. [Jira](../src/services/jira.ts) searches for up to 50 resolved incidents with the requested
    component. The search uses the configured label and includes the issue type only when it exists.
-   Resolved issues without a component are added when a published drill made from them names the service.
+   [Jira filters the issue type list by project access](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-types/#api-rest-api-3-issuetype-get).
+   FireDrill reuses that list only within the same installation, [Forge invocation](https://developer.atlassian.com/platform/forge/runtime-reference/app-context-api/)
+   and authentication mode. With no invocation ID it reads Jira again.
+   For issues without a component, the highest numbered published drill for each source supplies the service.
 2. [The responder service](../src/services/incidents.ts) uses numeric issue IDs from those results.
    It skips Graph without a cloud ID, a user flow or usable issue IDs. Live Mode never calls Graph.
 3. [The Graph client](../src/services/graph.ts) looks up the first 15 distinct ARIs in one static
