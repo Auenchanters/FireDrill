@@ -1,25 +1,24 @@
 # HANDOFF
 
 ## 1. Status
-- 13 Dec 2026 · Aayush / Claude Code · fixed both double-save races (`4d9ef0a`, section 3) at Aayush's request. Both editions **179/179**, typecheck, UI build and 13 listing checks pass. **Not deployed or checked live.**
-- 13 Dec 2026, ~12:15 IST · Aayush / Claude Code · added an end-to-end test of the judge walkthrough and a video script (section 3). Both editions **174/174** with the approved changes from Satwik and Apoorv, typecheck, UI build and 13 listing checks pass. **Development `v2.4.0` (`da36872`) is now behind `main`:** it lacks `d77daee`, `1767d6d`, `e92b70c` and `4d9ef0a`, so redeploy development before the smoke test.
-- 13 Dec 2026, ~11:40 IST · Pratun (Antigravity) · **Gate 0 UNBLOCKED + dev `v2.4.0` deployed.** Added all 5 teammates as **Admin** on Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and verified all 6 accounts are **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Deployed `da36872` (including `eb00c56` per-installation migrations/cache) to Judge **`development` `v2.4.0`** (Runs on Atlassian eligible); **170/170** tests, typecheck, UI build, 13 listing checks, and `forge lint -e development` all green. **Production** is still at `v2.1.0` until `v2.4.0` is smoke-tested (do not re-share the prod install link until promoted).
-- 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds (`eb00c56` FD-015, `062f26f`, `0b0c695`, `a903f74`, `3f8f899`, `01bdf5b`, `2cc5da6`, `45945cb`).
-- 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. **V9 verified live** (Judge MCP returned 8/8 expected results). **V7 open.**
-- Prior verified Judge deployment (Pravardhan, FD-054): production `v2.1.0`, Runs on Atlassian eligible. Privacy page live (GitHub Pages `/docs`, HTTP 200), support email added.
+- 13 Dec 2026, ~13:00 IST · Aayush / Claude Code · built weekly personal-data reporting (`7aa2bab`) and removed two unused permissions (`6342187`). **All 13 approvals are closed.** Both editions **183/183**, typecheck, UI build and 13 listing checks pass. **Not deployed or checked live.**
+- **`main` is ahead of every deployed build.** Development is `v2.5.0` (`ea45088`, Pratun), production `v2.1.0`. Missing from both: `e92b70c`, `d77daee`, `1767d6d`, `4d9ef0a`, `d10323e`, `6342187`, `7aa2bab`. Don't re-share the production install link until production is updated.
+- **The next deploy changes permissions** (two removed, `report:personal-data` added), so expect a new major version. Existing sites need an admin to approve the upgrade.
+- Live so far: every tab, a demo drill and one Live Mode comment on two sites with `v2.5.0` (Pratun); MCP 8/8 (V9, Satwik). Still open live: V7 (Graph), Confluence, and everything in the list above. Privacy page is live on GitHub Pages.
 
 ## 2. Goal right now
-- **First: close the approvals in section 7.** Deploying and live checks don't wait for them.
-- 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
+- **Deploy `main` to development and run the live checks in section 5, step 2.** Then the 16 Dec minimum winning version review (BLUEPRINT section 1) and the 18 Dec 11:59 PM IST freeze.
 
 ## 3. Done this session
+- **Aayush, 13 Dec, `7aa2bab` FD-055: personal-data reporting.** `src/triggers/privacyReport.ts` runs daily per installation and reports once every 7 days through Forge's [privacy API](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/). It deletes the attempts of closed accounts and erases assignee names saved by older versions. New scope `report:personal-data`, one `scheduledTrigger`, no new table. Privacy page, listing, `SECURITY.md` and BLUEPRINT section 15 match. 4 tests. **Known limits:** Atlassian doesn't document whether an ID alone must be reported, or how one person on several sites is counted; each site reports its own.
+- **Aayush, 13 Dec, `6342187` FD-004:** removed `read:graph:project:jira` and `read:graph:team:atlassian`. Judge now has 11 scopes, Marketplace 7.
 - **Aayush, 13 Dec, `4d9ef0a` FD-033 / FD-036: double-save races fixed.** Simultaneous saves now each keep their own draft (`insertDrill` never overwrites; a taken ID moves to the next one). Copies of one Jira event post one comment (`claimLiveComment` before posting, `releaseLiveComment` if Jira refuses). The primary keys decide, so no migration is needed. The new tests fail on the old code: 3 saves kept 1 draft, 3 events posted 3 comments. **Live check needed:** it relies on Forge SQL reporting `ER_DUP_ENTRY`, as Atlassian's SQL tutorial shows. If the report looks different, nothing is overwritten or posted twice, but the second save fails with "try again". **Remaining limit:** if the function dies between claiming and posting, that issue gets no comment.
 - **Aayush, 13 Dec, `808267e` FD-005.** `test/integration/judge-path.test.mjs` runs the real resolvers, actions, trigger and SQL on SQLite with a simulated Jira: own incident → draft → publish → play (100) → readiness → one Live Mode comment → issue panel and MCP match, then the demo path (55, 100, clear). It does not replace the live smoke test: MySQL, Rovo and permissions are simulated.
 - **Aayush, 13 Dec, `d3348cd` FD-056.** `docs/VIDEO.md`: scene by scene script with narration for 4:40, a recording checklist, and two versions of the Teamwork Graph scene depending on V7.
 - **Pratun, 13 Dec (Gate 0 + dev deploy):**
   - Added all 5 teammates as **Admin** to Developer Space **`Auenchanters FireDrill`** (`495789af-9191-4d59-add8-118f1a2c801f`, now 6/6 Admins).
   - Verified all 6 accounts are **Admin** contributors on Judge app `FireDrill` (`f3be7939-4a5e-4b32-a692-a221f60ea409`); upgraded Pravardhan (`Deployer` → `Admin`) and added Aayush, Apoorv, Satwik, Utkarsh as **Admin** on Marketplace app `FireDrill for Jira` (`8fba85a1-e582-472c-b812-dff16819b19c`, now 6/6 Admins).
-  - Deployed `da36872` (`eb00c56` tenant isolation + all 13 Dec fixes) to Judge **`development` `v2.4.0`** (`forge lint -e development` 0 issues, 170/170 tests green, Runs on Atlassian eligible).
+  - Deployed development `v2.4.0`, then `v2.5.0` (`ea45088`). Checked `v2.5.0` on the fresh site `firedrill-au.atlassian.net` next to `one-atlas-snol.atlassian.net`. `d10323e` FD-040: every War Room choice shows `?` until picked; listing screenshots regenerated.
 - **Aayush, 13 Dec, `eb00c56` FD-015 / FD-022: state shared between sites.** `db.ts` remembered "migrations done" and `jira.ts` cached issue types in one global variable each. Forge [reuses running instances](https://developer.atlassian.com/platform/forge/function-reference/nodejs-runtime/) and forbids tenant data in globals, so a second site on the same instance would have had no tables and the wrong issue types. Both are now keyed by installation (`src/services/installation.ts`). 3 tests in `test/services/tenant-isolation.test.ts` fail on the old code. Not seen live; found by review.
 - **Aayush, 13 Dec, step 8 review.** Followed Atlassian's published `forge-app-review` and `forge-security-review` checklists by hand. Clean: UI/resolver names, handlers, SQL parameters, JQL/CQL escaping, no unsafe HTML, no egress, read-only MCP. Search text no longer goes to the logs. `SECURITY.md` now says suggested fixes are unverified issue text. **Not run:** the skill's scanners (FSRT, OpenGrep), which download programs.
 - **Aayush, 13 Dec, `062f26f` FD-053 / FD-031: weak matches.** Matches under 30% no longer appear in the issue panel or the JSON block of `match-past-incident`; before, the text said "no match" while the JSON still carried a wrong trap and fix. The panel says "Possible match" below 60. New `usableMatches` in `src/shared/format.ts`.
@@ -31,7 +30,7 @@
 - **Aayush, 13 Dec, `45945cb` FD-040.** If `choose` failed on the winning move, the War Room said "Review your debrief below" with no debrief, retry or replay, and the attempt was never saved. The new `static/main-ui/src/warroom/submitMove.ts` calls `finishAttempt` anyway (it replays the path on the server) and shows Retry debrief if that fails too. 5 tests in `test/warroom/submit-move.test.ts`; failures at each point also simulated in the local preview.
 - **13 Dec · Utkarsh / Claude Code · repo presentation.** README rewritten as the product page for judges (hero, badges, verified results, screenshots, architecture, judge walkthrough unchanged with the same anchors). Team setup, relay and scripts moved to `CONTRIBUTING.md`; the MCP rehearsal and connection guide moved to `docs/MCP.md` (same anchors; inbound links updated). Added `SECURITY.md`, package metadata, and the GitHub description, topics and homepage. No code changes; 154/154 tests.
 - **Apoorv, 11–13 Dec:** FD-058 `docs/IMPACT.md` (`2fe61f7`); FD-00A Official Rules into BLUEPRINT 2.1/2.3/30 (`c3190e4`); FD-044 War Room polish (`0400c30`); FD-055 listing copy, `docs/listing/` images and `capture.mjs` (`a7abefd`). Forge CLI 16.1.0 installed and logged in on the Windows box.
-- **Apoorv, 13 Dec, privacy disclosure corrected.** `docs/privacy.html` and `docs/LISTING.md` said "account IDs only, no names". The code stores the Jira **display name** next to each responder's account ID (`incidents.resolved_by`, `jira.ts`), and `drills.created_by` is only `demo`/`rovo`/`human`, never an account ID. Both documents now say exactly that. If the team would rather stop storing names, change the code and revise the text back; do not leave them disagreeing.
+- **Apoorv, 13 Dec:** corrected the privacy disclosure, then stopped storing assignee names (`e92b70c`), approved the wording and added the support email (`83a7687`).
 - **Satwik, 12–13 Dec (details in the commits):**
   - FD-005: `7e48c3e` makes both deploy scripts generate the right edition before testing. `2742e91` and `e2cf2d0` added the judge walkthrough sample and its tests.
   - FD-025 / FD-033: `970705b`, `c0b462b`, `e8d51d9` and `9600685` limit incident reads to issues the user can see, plus enabled demo data. `e018049` and `31b2f0c` keep draft advice out of matches, runbooks and comments until the drill is published. Rehearsed locally with simulated Atlassian responses (BLUEPRINT sections 12, 13, 25).
@@ -42,7 +41,7 @@
 - **FD-025 / FD-033 (Satwik)** Local checks green. Deployment and verification on a developer site with synthetic issues still needed.
 - **FD-005 (Satwik)** Development deployment and section 25 smoke tests still pending. Latest `forge lint -e development` requires login. Previous authenticated Judge installation list and lint were denied, lint request ID `1fb97882fdcf437dbbafbad6ee727915`.
 - **FD-004 (Satwik)** MCP tool list captured. Awaiting development deployment and signed-in resolver proof. See [Graph notes](docs/GRAPH_NOTES.md) for the query, scopes and success criteria. Local tests use mocked platform responses.
-- **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3), a coding-agent screenshot for the listing (extra 4) and support email. See `docs/LISTING.md`.
+- **FD-055 (Apoorv)** Needs the issue panel on a labelled Bug with `RedisTimeoutError on checkout-api` (highlight 2, 1840×900 + 580×330), Rovo chat (extra 3) and a coding-agent screenshot for the listing (extra 4). See `docs/LISTING.md`.
 - **FD-007** `doing (Pratun)`: FireDrill is now installed and verified on `chowdharyapoorv26txg.atlassian.net` (`KAN`); still need clean-site `incident`-label / Live Mode / no-demo walkthrough after deploying `FD-054`.
 
 ## 5. Next steps, in order
@@ -51,8 +50,8 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 **Gate 0, today (Sun 13 Dec): DONE (verify from teammate boxes).**
 1. All 6 teammates are now **Admin** in Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Apoorv & Satwik: run `forge lint -e development` (PowerShell/cmd on Windows, never Git Bash) to confirm deploy access is active on your machines.
 
-**Sun 13 – Mon 14 Dec: prove `v2.4.0` on development** *(Satwik, Pratun, Apoorv)*
-2. Redeploy `main` to development (`v2.4.0` is `da36872` and lacks the changes approved since). Run BLUEPRINT section 25 smoke tests on `development` (`one-atlas-snol.atlassian.net` or a fresh dev install) before promoting to `production`.
+**Sun 13 – Mon 14 Dec: prove `main` on development** *(Satwik, Pratun, Apoorv)*
+2. Deploy `main` to development, then approve the upgrade on each test site (`forge install --upgrade`, or in the site's app settings). Run the BLUEPRINT section 25 smoke tests, plus: every War Room choice shows `?`; two drafts saved at the same moment both appear in the Library; Readiness still loads; about 5 minutes after the deploy `forge logs -e development` shows `firedrill-privacy-report: N reported, M closed` and no `failed`. Then promote to production.
 3. Install on a fresh site while another site is in use, and open every tab (FD-015 fix). FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
 
@@ -63,7 +62,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 6. Checklist, BLUEPRINT section 1: Load Demo Drills; DRILL-101 end to end (55 then 100); `match-past-incident` from Claude Code; Rovo builds one valid draft; Readiness shows `checkout-api`; **bring-your-own incident** from a judge-written issue with demo data cleared. Also ask "does it feel like a quiz?" (risk table). **If it fails, cut in this order: Confluence reading, then live mode, then the Readiness tab** (decide: P1). If V7 shows no positive Graph result, do not claim one in the video or Devpost; show demo responders labelled as demo *(proposed wording, decide with P1)*.
 
 **Thu 17 Dec: listing and security review**
-7. FD-055 (Apoorv): support email into `docs/privacy.html` and `docs/LISTING.md`; capture highlight 2, extras 3 and 4 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
+7. FD-055 (Apoorv): capture highlight 2, extras 3 and 4 into `docs/listing/`; re-run `node docs/listing/capture.mjs` after any UI change. FD-058 numbers are final (`docs/IMPACT.md`).
 8. `forge-security-review` / `forge-app-review`: manual pass done 13 Dec (section 3). Left: the FSRT and OpenGrep scanners, and `forge lint` from a machine with access. Re-check the privacy page against the code one more time, since it was wrong once.
 
 **Fri 18 Dec: Marketplace submission and feature freeze 11:59 PM IST** *(FD-006, P1 with P6)*
@@ -82,12 +81,12 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 **Audit findings for owners, still open.** These are code observations and local reproductions, not live Forge results.
 - **P3/P4, before using real data.** FD-025 excludes SQL-only real issues, including on search failure. The Jira search is capped at 100 resolved issues. FD-033 looks up a specific issue as the user. Live Mode runs as the app; since `d77daee` (Satwik) it only quotes demo data and incidents from the same project, though issue-level security can still hide one of those. Published drills remain separate shared content.
-- **P2/P4/P6, decided 13 Dec (Apoorv, `e92b70c`).** Assignee names are no longer stored. Copies saved by earlier versions stay in the database.
+- **P2/P4/P6, decided 13 Dec (Apoorv, `e92b70c`).** Assignee names are no longer stored. `7aa2bab` erases the copies saved by earlier versions.
 - **P5, fixed 13 Dec (Pratun, FD-040).** Every War Room choice now shows `?` until picked, and listing screenshots were regenerated.
 - **P4, fixed in `1767d6d` (Satwik).** `save-drill-scenario` refuses a source the user cannot open.
-- **P1, before 18 Dec.** Atlassian's [privacy guidelines](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) require apps that store personal data to report account IDs regularly. We store players' account IDs and do not report them. Needs the `report:personal-data` scope and probably a scheduled trigger; the docs do not say whether ID-only storage is exempt.
+- **P1, built in `7aa2bab`.** Player account IDs are reported weekly, as Atlassian's [privacy guidelines](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/) ask.
 - **Decided 13 Dec (Aayush):** any user can publish, change settings and load or clear demo data. Left as it is for the hackathon; disclosed in `SECURITY.md`.
-- **P1, before 18 Dec.** `read:graph:project:jira` and `read:graph:team:atlassian` are declared but no query uses them. Remove them on a development build, then recheck Readiness and V7.
+- **P1, done in `6342187`.** The two unused Graph scopes are gone. Recheck Readiness and V7 after the deploy.
 - **P1.** `npm audit`: 7 moderate (root) and 12 (UI, 5 high), all through `@forge/api` and `@forge/bridge`. `npm audit fix` changes nothing. **Decided 13 Dec (Aayush):** leave until after the hackathon.
 - **P3.** Jira text becomes `postmortem` and seeded INC-204 already has one, so neither exercises the page lookup in `getIncidentDetails.ts`.
 - **FD-032, fixed in `01bdf5b`.** Readiness ignores letter case.
@@ -107,7 +106,7 @@ Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's w
 
 ## 7. Waiting on a human
 ### Approvals
-Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.md` just points here. Until no row says `waiting`, Aayush avoids the files these items change. Teammates get an approvals zip from Aayush; their agents follow its `START_HERE.md` and update their rows here. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`. All four code patches are now applied.
+Aayush is captain since 13 Dec. All 13 items are closed, so the approvals zip is no longer needed. This table is the record; `docs/APPROVALS.md` just points here.
 
 | # | Item | Who | Status | Decision or commit | By, date |
 |---|---|---|---|---|---|
@@ -120,10 +119,10 @@ Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.m
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |
 | 8 | Check the new privacy wording | Apoorv | done | Yes, wording approved after item 7 (checked against the code) | Apoorv, 13 Dec |
 | 9 | Provide the support email | Apoorv | done | Yes, Apoorv's address in `docs/privacy.html` and `docs/LISTING.md` | Apoorv, 13 Dec |
-| 10 | How to handle personal-data reporting | Aayush (captain) | waiting | | |
+| 10 | How to handle personal-data reporting | Aayush (captain) | done | Build it now: `7aa2bab` | Aayush, 13 Dec |
 | 11 | Leave settings and publishing open to all users | Aayush (captain) | done | Yes, leave it for the hackathon | Aayush, 13 Dec |
 | 12 | Leave the npm warnings until after the hackathon | Aayush (captain) | done | Yes, leave them | Aayush, 13 Dec |
-| 13 | Remove two unused permissions | Aayush (captain) | waiting | | |
+| 13 | Remove two unused permissions | Aayush (captain) | done | Yes: `6342187` | Aayush, 13 Dec |
 
 ### Other
 - **Apoorv & Satwik:** confirm `forge lint -e development` now passes from your machines (all 6 accounts are Admin on `Auenchanters FireDrill` and both apps). Apoorv: take the three live-site screenshots (step 7).
@@ -134,7 +133,7 @@ Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.m
 
 ## 8. Environment notes
 - **This repo is public.** Don't write personal email addresses, tokens or passwords in `HANDOFF.md` or anywhere else; use names.
-- Live deployed sites: `https://one-atlas-snol.atlassian.net/jira` (Pratun dev site: Judge `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.4.0` + prod `v2.1.0`, Jira + Confluence + Rovo) and `https://chowdharyapoorv26txg.atlassian.net/jira/software/projects/KAN` (Apoorv site: Judge production `v2.1.0` verified live, demo drills loaded). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+- Live deployed sites: `https://one-atlas-snol.atlassian.net/jira` (Pratun dev site: Judge `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.5.0` + prod `v2.1.0`, Jira + Confluence + Rovo) and `https://chowdharyapoorv26txg.atlassian.net/jira/software/projects/KAN` (Apoorv site: Judge production `v2.1.0` verified live, demo drills loaded). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
 - **`static/main-ui` has its own `node_modules`.** Run `npm ci` at both root and `static/main-ui` on a fresh clone (UI pins TypeScript ^5.8.2 while root uses TS 7).
 - **Local UI preview works without Forge:** `npm --prefix static/main-ui run dev` → `http://localhost:5173`.
 - **Windows PowerShell note:** if execution policy blocks `npm.ps1`, invoke `npm.cmd`.
@@ -144,4 +143,4 @@ Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.m
 - **Rebuilding listing images:** start the preview (`npm --prefix static/main-ui run dev`), then `node docs/listing/capture.mjs` (`--only logo,banner,app` to pick). It finds Chrome or Edge on its own (`CHROME_PATH` to override) and shuts the browser down with `Browser.close`; killing headless Chrome instead leaves its temp profile locked under `%TEMP%\fd-capture-*`.
 
 ## 9. Usage at handoff
-Aayush / Claude Code: 5-hour 46%, weekly 77%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
+Aayush / Claude Code: 5-hour 55%, weekly 78%. Satwik / Codex: unavailable. Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
