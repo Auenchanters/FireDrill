@@ -1,19 +1,20 @@
 # HANDOFF
 
 ## 1. Status
-- 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds. **Deploy before sharing the install link:** the deployed build can skip database setup on a newly installed site (fixed in `eb00c56` FD-015). Both editions **170/170** tests and typecheck clean; UI build and 13 listing checks pass. Judge generated last. **Not deployed or checked live:** this machine has no Forge CLI or login.
-- 13 Dec 2026 · Apoorv / Claude Code · repo audit and build plan (section 5). `main` was at `8210a7d` (CI green, **154/154** tests, typecheck clean) when this was written; nothing of Apoorv's was unpushed. **Schedule position: 3 days to the 16 Dec milestone, 5 to the 18 Dec feature freeze, 9 to submission.**
-- **Critical path is access, not code.** No one on the team has confirmed deploy rights to the Judge app from a second machine: Apoorv's Forge login works but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`), and Satwik hit the same. Site admin on a Jira site is not app contributor access.
-- 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. Both editions passed 154/154 tests, typecheck, manifest checks and local rehearsal on Node 22.24.0. UI build and 13 listing checks passed. Judge generated last.
-- **V9 verified live.** Judge MCP returned 8/8 expected results. **V7 open.** The Judge app is absent from Satwik’s My apps. Earlier Forge CLI 16.1.0 authentication succeeded but listing Judge development installations and lint were denied. No new deployment.
-- Prior verified Judge deployment (Pravardhan, FD-054): development v2.3.0 and production v2.1.0, Runs on Atlassian eligible. War Room 55/100 paths, Blast Map, Library, Readiness, Settings, issue panel, Live Mode and Rovo draft previously verified across the two sites below.
-- Privacy page live (GitHub Pages from `main` /docs, reported HTTP 200 in `a340f13`). Content rechecked against the code on 13 Dec (section 3); only the support email is missing.
+- 13 Dec 2026, ~11:40 IST · Pratun (Antigravity) · **Gate 0 UNBLOCKED + dev `v2.4.0` deployed.** Added all 5 teammates as **Admin** on Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and verified all 6 accounts are **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Deployed `da36872` (including `eb00c56` per-installation migrations/cache) to Judge **`development` `v2.4.0`** (Runs on Atlassian eligible); **170/170** tests, typecheck, UI build, 13 listing checks, and `forge lint -e development` all green. **Production** is still at `v2.1.0` until `v2.4.0` is smoke-tested (do not re-share the prod install link until promoted).
+- 13 Dec 2026 · Aayush / Claude Code · step 8 review (section 3) after two audit rounds (`eb00c56` FD-015, `062f26f`, `0b0c695`, `a903f74`, `3f8f899`, `01bdf5b`, `2cc5da6`, `45945cb`).
+- 13 Dec 2026, 00:12 IST · Satwik / Codex · `7e48c3e` FD-005, runtime `31b2f0c` and `e018049`. **V9 verified live** (Judge MCP returned 8/8 expected results). **V7 open.**
+- Prior verified Judge deployment (Pravardhan, FD-054): production `v2.1.0`, Runs on Atlassian eligible. Privacy page live (GitHub Pages `/docs`, HTTP 200); only the support email is missing.
 
 ## 2. Goal right now
 - **First: close the approvals in section 7.** New feature work waits until then; deploying and live checks do not.
 - 16 Dec minimum winning version (BLUEPRINT section 1) on the team site, then feature freeze 18 Dec 11:59 PM IST. External MCP matching works. Still unproven live: the newest local fixes on a development build, a judge-created Jira incident becoming a playable drill, Graph (V7) and Confluence.
 
 ## 3. Done this session
+- **Pratun, 13 Dec (Gate 0 + dev deploy):**
+  - Added all 5 teammates (`reach.aayushsingh@gmail.com`, `chowdharyapoorv26txg@gmail.com`, `usy.joseph@gmail.com`, `pravardhan26@gmail.com`, `satwikkumar2007@gmail.com`) as **Admin** to Developer Space **`Auenchanters FireDrill`** (`495789af-9191-4d59-add8-118f1a2c801f`, now 6/6 Admins).
+  - Verified all 6 accounts are **Admin** contributors on Judge app `FireDrill` (`f3be7939-4a5e-4b32-a692-a221f60ea409`); upgraded Pravardhan (`Deployer` → `Admin`) and added Aayush, Apoorv, Satwik, Utkarsh as **Admin** on Marketplace app `FireDrill for Jira` (`8fba85a1-e582-472c-b812-dff16819b19c`, now 6/6 Admins).
+  - Deployed `da36872` (`eb00c56` tenant isolation + all 13 Dec fixes) to Judge **`development` `v2.4.0`** (`forge lint -e development` 0 issues, 170/170 tests green, Runs on Atlassian eligible).
 - **Aayush, 13 Dec, `eb00c56` FD-015 / FD-022: state shared between sites.** `db.ts` remembered "migrations done" and `jira.ts` cached issue types in one global variable each. Forge [reuses running instances](https://developer.atlassian.com/platform/forge/function-reference/nodejs-runtime/) and forbids tenant data in globals, so a second site on the same instance would have had no tables and the wrong issue types. Both are now keyed by installation (`src/services/installation.ts`). 3 tests in `test/services/tenant-isolation.test.ts` fail on the old code. Not seen live; found by review.
 - **Aayush, 13 Dec, step 8 review.** Followed Atlassian's published `forge-app-review` and `forge-security-review` checklists by hand. Clean: UI/resolver names, handlers, SQL parameters, JQL/CQL escaping, no unsafe HTML, no egress, read-only MCP. Search text no longer goes to the logs. `SECURITY.md` now says suggested fixes are unverified issue text. **Not run:** the skill's scanners (FSRT, OpenGrep), which download programs.
 - **Aayush, 13 Dec, `062f26f` FD-053 / FD-031: weak matches.** Matches under 30% no longer appear in the issue panel or the JSON block of `match-past-incident`; before, the text said "no match" while the JSON still carried a wrong trap and fix. The panel says "Possible match" below 60. New `usableMatches` in `src/shared/format.ts`.
@@ -42,11 +43,11 @@
 ## 5. Next steps, in order
 Dates and gates come from BLUEPRINT sections 24 and 26–28. **The blueprint's weekday names are one day off for 2026; the dates are right.** Items marked *(proposed)* are Apoorv's additions, not blueprint rules.
 
-**Gate 0, today (Sun 13 Dec): deploy rights.** Every other step needs it.
-1. Judge app admin adds each deployer as a [Developer contributor](https://developer.atlassian.com/platform/forge/manage-app-contributors/): Apoorv (Windows box), Satwik, anyone else who will run `forge deploy`. Apoorv: sign in at the Developer Console and check whether Judge `f3be7939-…` is listed under your account. *Not yet checked: the console sign-in was not completed on 13 Dec.* Done when `forge lint -e development` passes from that machine, in PowerShell or cmd.
+**Gate 0, today (Sun 13 Dec): DONE (verify from teammate boxes).**
+1. All 6 teammates are now **Admin** in Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) and **Admin** contributors on both `FireDrill` (`f3be7939-...`) and `FireDrill for Jira` (`8fba85a1-...`). Apoorv & Satwik: run `forge lint -e development` (PowerShell/cmd on Windows, never Git Bash) to confirm deploy access is active on your machines.
 
-**Sun 13 – Mon 14 Dec: prove the newest code on a development build** *(Satwik, Pratun)*
-2. Deploy to **development only**, explicitly (`npm run deploy:judge` regenerates the right edition first since `7e48c3e`). Run BLUEPRINT section 25.
+**Sun 13 – Mon 14 Dec: prove `v2.4.0` on development** *(Satwik, Pratun, Apoorv)*
+2. Development `v2.4.0` is now live (`da36872` / `eb00c56`). Run BLUEPRINT section 25 smoke tests on `development` (`one-atlas-snol.atlassian.net` or a fresh dev install) before promoting to `production`.
 3. Install on a fresh site while another site is in use, and open every tab (FD-015 fix). FD-025 / FD-033 visibility check with two users, one who can read the issue and one who cannot. FD-034 no-demo walkthrough on an empty installation, recording the real source issue, drill ID and Live Mode comment.
 4. FD-004 / V7: positive Teamwork Graph responder count, procedure in `docs/GRAPH_NOTES.md`. FD-024: Confluence runbook with a fixture that really calls Confluence.
 
@@ -105,8 +106,8 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 
 | # | Item | Who | Status | Decision or commit | By, date |
 |---|---|---|---|---|---|
-| 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | waiting | | |
-| 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | | |
+| 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | done | All 6 accounts set as Admin on Developer Space `Auenchanters FireDrill` + both apps | Pratun, 13 Dec |
+| 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | Judge `development` `v2.4.0` deployed (`da36872`/`eb00c56`); fresh-site check + prod promote left | Pratun, 13 Dec |
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | waiting | | |
 | 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
@@ -120,15 +121,14 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 | 13 | Remove two unused permissions | Aayush (captain) | waiting | | |
 
 ### Other
-- **Apoorv:** sign in at the Developer Console and report whether Judge shows under your account; supply the support email; take the three live-site screenshots (step 7).
-- **Pratun:** add Apoorv's Atlassian account to Developer Space `Auenchanters FireDrill` (`495789af-9191-4d59-add8-118f1a2c801f`) so `forge deploy`/`forge logs` work from Apoorv's box too (Pravardhan `pravardhan26@gmail.com` is now added and deployed successfully). **Confirmed 12 Dec ~20:30 IST:** Apoorv is logged in on the Windows box, but `forge lint -e development` returns `Permission denied` (requestId `5008830a37ef4464816ff68099f83ed9`) — Forge checks app access even for lint, so nothing Forge-side runs from that box until Apoorv is added.
+- **Apoorv & Satwik:** confirm `forge lint -e development` now passes from your machines (all 6 accounts are Admin on `Auenchanters FireDrill` and both apps). Apoorv: supply the support email and take the three live-site screenshots (step 7).
 - **Apoorv (site admin of `chowdharyapoorv26txg.atlassian.net`):** FireDrill is installed in `My Software Team` (`KAN`), demo drills are loaded, and Confluence is currently not enabled on that site; turn on Rovo if testing the Rovo coach there.
 - **Whole team (before submitting):** pick the **Devpost Representative** (paid and allocates prize), agree split in writing, and pick **4 of 6** participation-swag names.
 - **P1 (Aayush):** decide whether to wire `scripts/check-listing.mjs` into `package.json`; keep deployment + install link alive until at least **3 Feb 2027**.
 - **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
-- Live deployed sites: `https://one-atlas-snol.atlassian.net/jira` (Pratun dev site: Judge `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.3.0` + prod `v2.1.0`, Jira + Confluence + Rovo) and `https://chowdharyapoorv26txg.atlassian.net/jira/software/projects/KAN` (Apoorv site: Judge production `v2.1.0` verified live, demo drills loaded). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+- Live deployed sites: `https://one-atlas-snol.atlassian.net/jira` (Pratun dev site: Judge `f3be7939-4a5e-4b32-a692-a221f60ea409`, dev `v2.4.0` + prod `v2.1.0`, Jira + Confluence + Rovo) and `https://chowdharyapoorv26txg.atlassian.net/jira/software/projects/KAN` (Apoorv site: Judge production `v2.1.0` verified live, demo drills loaded). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
 - **`static/main-ui` has its own `node_modules`.** Run `npm ci` at both root and `static/main-ui` on a fresh clone (UI pins TypeScript ^5.8.2 while root uses TS 7).
 - **Local UI preview works without Forge:** `npm --prefix static/main-ui run dev` → `http://localhost:5173`.
 - **Windows PowerShell note:** if execution policy blocks `npm.ps1`, invoke `npm.cmd`.
