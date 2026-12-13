@@ -21,6 +21,8 @@ acknowledge reports within 72 hours.
   separate admin role yet.
 - The MCP server exposes **only read-only** tools. Writing a drill is available to the Rovo agent alone, and
   AI-written drills are validated and saved as drafts until a person publishes them.
+- Traps and fixes come from Jira issue text and published drills, so they are only as reliable as whoever wrote
+  them. FireDrill does not check them. Confirm a suggested fix before you, or a coding agent, act on it.
 - The only write to Jira is one Live Mode comment on a newly created incident issue.
 - Scopes are listed in [`manifest.template.yml`](manifest.template.yml); the Marketplace edition removes every
   Confluence scope.

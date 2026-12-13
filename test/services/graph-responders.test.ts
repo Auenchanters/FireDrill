@@ -15,6 +15,7 @@ vi.mock('@forge/api', () => ({
     asUser: () => ({ requestJira: userJira, requestTeamworkGraph: graph }),
     asApp: () => ({ requestJira: appJira }),
   },
+  getAppContext: () => ({ installationAri: 'installation/test' }),
   route: String.raw,
 }));
 vi.mock('../../src/services/db', () => ({

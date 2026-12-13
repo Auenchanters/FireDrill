@@ -1,6 +1,7 @@
 import api, { route } from '@forge/api';
 import type { IncidentMemory } from '../shared/types';
 import type { SettingsMap } from './db';
+import { installationKey } from './installation';
 
 export type AuthMode = 'asUser' | 'asApp';
 
@@ -207,15 +208,15 @@ function getClient(mode: AuthMode) {
   return mode === 'asApp' ? api.asApp() : api.asUser();
 }
 
-let cachedIssueTypes: { names: string[]; expiresAt: number } | null = null;
+const issueTypesByInstallation = new Map<string, { names: string[]; expiresAt: number }>();
 
 export async function getSiteIssueTypes(
   mode: AuthMode = 'asUser',
 ): Promise<string[]> {
   const now = Date.now();
-  if (cachedIssueTypes && cachedIssueTypes.expiresAt > now) {
-    return cachedIssueTypes.names;
-  }
+  const key = installationKey();
+  const cached = issueTypesByInstallation.get(key);
+  if (cached && cached.expiresAt > now) return cached.names;
 
   try {
     const res = await getClient(mode).requestJira(
@@ -231,7 +232,7 @@ export async function getSiteIssueTypes(
           .filter((n): n is string => Boolean(n)),
       ),
     );
-    cachedIssueTypes = { names, expiresAt: now + 5 * 60 * 1000 };
+    issueTypesByInstallation.set(key, { names, expiresAt: now + 5 * 60 * 1000 });
     return names;
   } catch (err) {
     console.warn('getSiteIssueTypes failed:', err);
@@ -290,7 +291,7 @@ async function runJqlSearch(
       },
     );
     if (!res.ok) {
-      console.warn(`JQL search returned ${res.status} for: ${jql}`);
+      console.warn(`JQL search returned ${res.status}`);
       return [];
     }
     const data = (await res.json()) as { issues?: JiraIssueLike[] };

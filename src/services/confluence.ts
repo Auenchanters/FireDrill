@@ -62,7 +62,7 @@ export async function findConfluencePage(
       lastUpdated: page.version?.when ?? null,
     };
   } catch (err) {
-    console.warn(`findConfluencePage(${trimmed}) failed:`, err);
+    console.warn('findConfluencePage failed:', err);
     return null;
   }
 }

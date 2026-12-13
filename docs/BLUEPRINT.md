@@ -682,7 +682,7 @@ Helpers (all async, all return shared types): `getDrill(id)`, `listDrills({statu
 
 Settings keys: `demoMode` (`"true"`/`"false"`), `matchThreshold` (`"60"`), `incidentIssueType` (`"Incident"`), `incidentLabel` (`"incident"`), `onboarded` (`"true"` after first run).
 
-**What counts as an incident (important for judges):** a judge's fresh Jira Software site usually has **no "Incident" issue type** (that type comes with Jira Service Management). So an issue is an incident if its type is `incidentIssueType` **or** it has the label `incidentLabel`. Build JQL dynamically: include `issuetype = "<type>"` **only if that type exists** on the site (check `GET /rest/api/3/issuetype` once and cache), because JQL with an unknown issue type returns an error. Always include `labels = "<label>"`. Shared helper: `isIncident(issue, settings)` in `src/services/jira.ts`.
+**What counts as an incident (important for judges):** a judge's fresh Jira Software site usually has **no "Incident" issue type** (that type comes with Jira Service Management). So an issue is an incident if its type is `incidentIssueType` **or** it has the label `incidentLabel`. Build JQL dynamically: include `issuetype = "<type>"` **only if that type exists** on the site (check `GET /rest/api/3/issuetype` and cache it per installation: Forge can reuse one running instance for several sites), because JQL with an unknown issue type returns an error. Always include `labels = "<label>"`. Shared helper: `isIncident(issue, settings)` in `src/services/jira.ts`.
 
 **Real-mode incident memory.** `listMergedIncidents()` starts with the caller's current Jira search
 (`(<type clause if the type exists> OR labels = "incident") AND statusCategory = Done ORDER BY resolved DESC`, max 100).

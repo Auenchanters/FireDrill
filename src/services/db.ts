@@ -5,6 +5,7 @@ import type {
   DrillScenario,
   IncidentMemory,
 } from '../shared/types';
+import { installationKey } from './installation';
 
 export interface SettingsMap {
   demoMode: boolean;
@@ -22,11 +23,14 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   onboarded: false,
 };
 
-let migrationsPromise: Promise<void> | null = null;
+// Each installation has its own database, so each one needs its own migration run.
+const migrationsByInstallation = new Map<string, Promise<void>>();
 
 export async function runMigrations(): Promise<void> {
-  if (!migrationsPromise) {
-    migrationsPromise = (async () => {
+  const key = installationKey();
+  let migrations = migrationsByInstallation.get(key);
+  if (!migrations) {
+    migrations = (async () => {
       migrationRunner
         .enqueue(
           'v001_create_drills',
@@ -90,11 +94,12 @@ export async function runMigrations(): Promise<void> {
         );
       await migrationRunner.run();
     })().catch((err) => {
-      migrationsPromise = null;
+      migrationsByInstallation.delete(key);
       throw err;
     });
+    migrationsByInstallation.set(key, migrations);
   }
-  await migrationsPromise;
+  await migrations;
 }
 
 interface DrillRow {
