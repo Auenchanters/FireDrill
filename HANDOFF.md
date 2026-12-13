@@ -30,7 +30,7 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 ## 5. Next steps, in order
 **Mon 14 – Tue 15 Dec: finish remaining v3 checks**
 1. Upgrade v2 sites to v3: Pratun on `firedrill-au.atlassian.net` & `one-atlas-snol.atlassian.net` (`development`). Apoorv's `chowdharyapoorv26txg.atlassian.net` (`production`) is done (13 Dec).
-2. Check `[PRIVACY]` in `forge logs -e development --since 24h` (`firedrill-privacy-report: N reported, M closed`, no `failed`), . Raw MCP JSON on v3 is done: 13 Dec, after Apoorv's upgrade, `match-past-incident` `RedisTimeoutError checkout-api` returned INC-204 (86) and INC-251 (47), no INC-231.
+2. Check `[PRIVACY]` in `forge logs -e development --since 24h` (`firedrill-privacy-report: N reported, M closed`, no `failed`). Raw MCP JSON on v3 is done: 13 Dec, after Apoorv's upgrade, `match-past-incident` `RedisTimeoutError checkout-api` returned INC-204 (86) and INC-251 (47), no INC-231.
 3. Satwik: two-user visibility & concurrent-save live checks (`FD-025`/`FD-033`).
 
 **Wed 16 – Thu 17 Dec: review, extra 3 shot, scanners**
