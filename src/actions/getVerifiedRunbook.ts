@@ -5,7 +5,7 @@ import {
 import { findConfluencePage } from '../services/confluence';
 import { listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
-import { listMergedIncidents } from '../services/incidents';
+import { listMergedIncidents, publishedDrillsBySource } from '../services/incidents';
 
 interface RunbookPayload {
   serviceName?: string;
@@ -30,8 +30,11 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     const matchingIncidents = incidents.filter(
       (i) => i.service.toLowerCase() === lower,
     );
-    const matchingDrills = drills.filter(
-      (d) => d.serviceName.toLowerCase() === lower,
+    // A visible Jira incident already includes its current drill's advice, except for
+    // lines removed from Jira. Reading the drill again would put those lines back.
+    const linked = new Set(matchingIncidents.filter((i) => !i.isDemo).map((i) => i.drillId));
+    const matchingDrills = Array.from(publishedDrillsBySource(drills).values()).filter(
+      (d) => d.serviceName.toLowerCase() === lower && !linked.has(d.drillId),
     );
 
     const verifiedSteps = Array.from(

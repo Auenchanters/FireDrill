@@ -169,6 +169,29 @@ describe('read-only MCP actions (FD-035)', () => {
     expect(listDrills).toHaveBeenCalledTimes(4); // One published snapshot per action.
   });
 
+  it('keeps other published sources but drops a replaced drill even when the service changed', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
+    const old: DrillScenario = {
+      ...checkout as DrillScenario, createdBy: 'rovo', drillId: 'DRILL-999', sourceIncidentId: 'OPS-18',
+      verifiedFixSummary: 'Old fix', doNotRepeatWarning: 'Old warning', runbookRef: 'Old manual',
+    };
+    const other = {
+      ...old, sourceIncidentId: 'OPS-19', drillId: 'DRILL-998',
+      verifiedFixSummary: 'Independent fix', doNotRepeatWarning: 'Independent warning', runbookRef: 'Other manual',
+    };
+    const replacement = {
+      ...old, sourceIncidentId: 'ops-18', drillId: 'DRILL-1000', serviceName: 'auth-service',
+      verifiedFixSummary: 'New fix', doNotRepeatWarning: 'New warning', runbookRef: 'New manual',
+    };
+    vi.mocked(listDrills).mockResolvedValue([replacement, other, old]);
+    expect(unpack(await getRunbook({ serviceName: old.serviceName })).data).toMatchObject({
+      verifiedSteps: ['Independent fix'], knownTraps: ['Independent warning'], runbookRef: 'Other manual',
+    });
+    expect(unpack(await getRunbook({ serviceName: replacement.serviceName })).data).toMatchObject({
+      verifiedSteps: ['New fix'], knownTraps: ['New warning'], runbookRef: 'New manual',
+    });
+  });
+
   it('adds the Confluence excerpt as the user in the judge edition', async () => {
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     vi.mocked(findConfluencePage).mockResolvedValue({

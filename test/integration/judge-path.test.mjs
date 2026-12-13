@@ -314,6 +314,83 @@ describe('judge walkthrough, end to end', () => {
     expect((await loadIncidentDetails(source)).incident.drillId).toBe(drillId);
   });
 
+  it('switches incident guidance only when a replacement is published (FD-025 / FD-033)', async () => {
+    const source = createBug(70, checkout, { done: true });
+    const serviceName = checkoutDrill.serviceName;
+    async function propose(version) {
+      const guidance = {
+        verifiedFixSummary: `Use the retry settings from revision ${version}.`,
+        doNotRepeatWarning: `Avoid the deprecated configuration ${version}.`,
+        runbookRef: `Checkout manual ${version}`,
+      };
+      const result = actionData(await saveDrill({
+        issueKey: source, scenarioJson: JSON.stringify({ ...checkoutDrill, ...guidance }),
+      }));
+      expect(result.ok).toBe(true);
+      return { drillId: result.drillId, ...guidance };
+    }
+
+    async function checkGuidance(id, current, pending) {
+      const issueKey = createBug(id, checkout);
+      const details = await getIncidentDetails({ issueKey: source });
+      const matches = await matchPastIncident({ symptom: checkout });
+      const panel = await call('getIssueMatch', { issueKey });
+      const runbook = await getRunbook({ serviceName });
+      await liveMode({ issue: { key: issueKey } });
+      const comments = world.comments.filter((c) => c.key === issueKey);
+      expect(comments).toHaveLength(1);
+      expect(comments[0].text).toContain(source);
+      const incident = actionData(details).incident;
+      expect(incident.id).toBe(source);
+      for (const item of [incident, actionData(matches)[0], panel.matches[0]]) {
+        expect(item.drillId).toBe(current?.drillId);
+        expect(item.verifiedFix).toBe(current?.verifiedFixSummary ?? '');
+        expect(item.trap).toBe(current?.doNotRepeatWarning ?? '');
+        expect(item.runbookRef).toBe(current?.runbookRef);
+      }
+      if (pending) {
+        for (const output of [details, matches, JSON.stringify(panel), runbook, comments[0].text]) {
+          for (const value of Object.values(pending)) expect(output).not.toContain(value);
+        }
+      }
+      const advice = actionData(runbook);
+      if (!current) {
+        expect(advice).toEqual({ service: serviceName, verifiedSteps: [], knownTraps: [] });
+        return;
+      }
+      for (const value of Object.values(current)) expect(comments[0].text).toContain(value);
+      expect(advice.runbookRef).toBe(current.runbookRef);
+      expect(advice.verifiedSteps).toEqual([current.verifiedFixSummary]);
+      expect(advice.knownTraps).toEqual([current.doNotRepeatWarning]);
+    }
+
+    const first = await propose('A');
+    await checkGuidance(71, null, first);
+    expect(await call('publishDrill', { drillId: first.drillId })).toEqual({ ok: true });
+    await checkGuidance(72, first);
+    const replacement = await propose('B');
+    await checkGuidance(73, first, replacement);
+    expect(await call('publishDrill', { drillId: replacement.drillId })).toEqual({ ok: true });
+    await checkGuidance(74, replacement);
+  });
+
+  it('does not restore withdrawn Jira guidance via the published drill in a runbook', async () => {
+    const { serviceName, verifiedFixSummary, doNotRepeatWarning } = checkoutDrill;
+    const source = createBug(75, checkout, {
+      done: true, body: `Fix: ${verifiedFixSummary}\nTrap: ${doNotRepeatWarning}`,
+    });
+    const { drillId } = actionData(await saveDrill({ issueKey: source, scenarioJson: JSON.stringify(checkoutDrill) }));
+    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
+    expect(actionData(await getRunbook({ serviceName }))).toMatchObject({
+      verifiedSteps: [verifiedFixSummary], knownTraps: [doNotRepeatWarning],
+    });
+    world.issues.get(source).fields.description = null;
+    expect(actionData(await getIncidentDetails({ issueKey: source })).incident).toMatchObject({
+      drillId, verifiedFix: '', trap: '',
+    });
+    expect(actionData(await getRunbook({ serviceName }))).toMatchObject({ verifiedSteps: [], knownTraps: [] });
+  });
+
   it('keeps every authorised draft when users save simultaneously', async () => {
     const source = createBug(60, summary, { done: true, body: description });
     const restricted = createBug(59, summary, { project: 'PRIVATE', done: true });

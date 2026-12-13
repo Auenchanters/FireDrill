@@ -114,7 +114,7 @@ export async function getRespondersForService(
   // enrichVisibleIncident. Search again only when such a drill could add someone.
   const found = new Set(withComponent.map((issue) => issue.key.toUpperCase()));
   const sources = new Set(
-    drills
+    Array.from(publishedDrillsBySource(drills).values())
       .filter((d) => d.createdBy !== 'demo' && d.serviceName.toLowerCase() === service.toLowerCase())
       .map((d) => d.sourceIncidentId.trim().toUpperCase())
       .filter((key) => !found.has(key)),

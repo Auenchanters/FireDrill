@@ -236,7 +236,8 @@ describe('resolved incident responders (FD-004)', () => {
     graph.mockResolvedValue(ok({ data: {} }));
     vi.mocked(listDrills).mockResolvedValue([
       drill('ops-41'),
-      drill('OPS-43', { serviceName: 'billing' }),
+      drill('OPS-43'), // Replaced by a published drill correcting the service.
+      drill('ops-43', { serviceName: 'billing', drillId: 'DRILL-104' }),
       drill('OPS-99'), // Its issue is hidden from this user or no longer resolved.
     ]);
 
