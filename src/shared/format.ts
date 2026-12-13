@@ -1,5 +1,14 @@
 import type { IncidentMemory, MatchResult, ServiceReadiness } from './types';
 
+// Below this score a match is coincidence, such as one shared word. Showing its fix could
+// send someone the wrong way, so every caller treats it as no match.
+export const MIN_MATCH_SCORE = 30;
+export const STRONG_MATCH_SCORE = 60;
+
+export function usableMatches(matches: MatchResult[]): MatchResult[] {
+  return matches.filter((m) => m.score >= MIN_MATCH_SCORE);
+}
+
 export function formatActionOutput(text: string, data: unknown): string {
   return `${text}\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``;
 }
@@ -9,7 +18,7 @@ export function formatMatchDetails(
   resolvedByNames: string[] = [],
   opts?: { strongThreshold?: number },
 ): string {
-  const strongThreshold = opts?.strongThreshold ?? 60;
+  const strongThreshold = opts?.strongThreshold ?? STRONG_MATCH_SCORE;
   const header =
     match.score >= strongThreshold ? 'Best match' : 'Possible match';
   const lines: string[] = [
@@ -38,7 +47,7 @@ export function formatMatchPastIncidentText(
   totalIncidentsInMemory: number,
   resolvedByByIncidentId: Record<string, string[]> = {},
 ): string {
-  if (matches.length === 0 || matches[0].score < 30) {
+  if (matches.length === 0 || matches[0].score < MIN_MATCH_SCORE) {
     return `No past incident matches "${symptom}". FireDrill has ${totalIncidentsInMemory} incidents in memory.`;
   }
 

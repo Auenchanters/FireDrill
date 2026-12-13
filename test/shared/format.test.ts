@@ -8,6 +8,7 @@ import {
   formatRunbookSummary,
   formatSaveDrillFailure,
   formatSaveDrillSuccess,
+  usableMatches,
 } from '../../src/shared/format';
 import type { MatchResult, ServiceReadiness } from '../../src/shared/types';
 
@@ -24,6 +25,12 @@ const sampleMatch: MatchResult = {
 };
 
 describe('formatters (FD-030)', () => {
+  it('drops matches below 30 and keeps the rest in order', () => {
+    const scored = [91, 30, 29, 3].map((score) => ({ ...sampleMatch, score }));
+    expect(usableMatches(scored).map((m) => m.score)).toEqual([91, 30]);
+    expect(usableMatches([])).toEqual([]);
+  });
+
   it('formats match-past-incident strong match using section 13 template', () => {
     const out = formatMatchPastIncidentText(
       'RedisTimeoutError checkout-api',

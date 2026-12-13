@@ -80,6 +80,14 @@ describe('read-only MCP actions (FD-035)', () => {
     expect(result.text).toContain('Restore the alias');
   });
 
+  it('leaves a coincidental match out of the structured result as well as the text', async () => {
+    const { text, data } = unpack(await match({
+      symptom: 'Image uploads fail for large files after the CDN change',
+    }));
+    expect(text).toContain('No past incident matches');
+    expect(data).toEqual([]);
+  });
+
   it('returns no suggestions when demo mode is off and Jira has no matches', async () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
     const { text, data } = unpack(await match({ symptom: 'RedisTimeoutError checkout-api' }));

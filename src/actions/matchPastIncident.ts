@@ -1,6 +1,7 @@
 import {
   formatActionOutput,
   formatMatchPastIncidentText,
+  usableMatches,
 } from '../shared/format';
 import { matchIncidents } from '../shared/matcher';
 import { listMergedIncidents } from '../services/incidents';
@@ -18,7 +19,7 @@ export async function handler(payload: MatchPayload): Promise<string> {
     }
 
     const memory = await listMergedIncidents('asUser');
-    const matches = matchIncidents(symptom, memory, { limit: 3 });
+    const matches = usableMatches(matchIncidents(symptom, memory, { limit: 3 }));
 
     const resolvedByById: Record<string, string[]> = {};
     for (const inc of memory) {

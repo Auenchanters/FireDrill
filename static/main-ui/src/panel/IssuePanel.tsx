@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
 import type { MatchResult, ServiceReadiness } from '@shared/types';
 import { getIssueMatch, getReadiness, openRovoCoach } from '../lib/api';
 
@@ -21,9 +22,10 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     try {
       const res = await getIssueMatch({ issueKey });
       setIsIncident(res.isIncident);
-      setMatches(res.matches);
-      if (res.isIncident && res.matches[0]?.service) {
-        const svcRows = await getReadiness({ service: res.matches[0].service });
+      const usable = usableMatches(res.matches);
+      setMatches(usable);
+      if (res.isIncident && usable[0]?.service) {
+        const svcRows = await getReadiness({ service: usable[0].service });
         setReadiness(svcRows[0] ?? null);
       } else {
         setReadiness(null);
@@ -103,7 +105,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
                 <strong>
-                  Best match: {best.incidentId} ({best.score}%)
+                  {best.score >= STRONG_MATCH_SCORE ? 'Best match' : 'Possible match'}: {best.incidentId} ({best.score}%)
                 </strong>{' '}
                 — {best.title}
               </div>
