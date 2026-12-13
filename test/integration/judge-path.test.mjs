@@ -323,16 +323,14 @@ describe('judge walkthrough, end to end', () => {
         doNotRepeatWarning: `Avoid the deprecated configuration ${version}.`,
         runbookRef: `Checkout manual ${version}`,
       };
-      const result = actionData(await saveDrill({
-        issueKey: source, scenarioJson: JSON.stringify({ ...checkoutDrill, ...guidance }),
-      }));
+      const result = await saveDraftScenario(source, { ...checkoutDrill, ...guidance }, 'template');
       expect(result.ok).toBe(true);
       return { drillId: result.drillId, ...guidance };
     }
 
     async function checkGuidance(id, current, pending) {
       const issueKey = createBug(id, checkout);
-      const details = await getIncidentDetails({ issueKey: source });
+      const details = await loadIncidentDetails(source);
       const matches = await matchPastIncident({ symptom: checkout });
       const panel = await call('getIssueMatch', { issueKey });
       const runbook = await getRunbook({ serviceName });
@@ -340,7 +338,7 @@ describe('judge walkthrough, end to end', () => {
       const comments = world.comments.filter((c) => c.key === issueKey);
       expect(comments).toHaveLength(1);
       expect(comments[0].text).toContain(source);
-      const incident = actionData(details).incident;
+      const { incident } = details;
       expect(incident.id).toBe(source);
       for (const item of [incident, actionData(matches)[0], panel.matches[0]]) {
         expect(item.drillId).toBe(current?.drillId);
@@ -349,7 +347,7 @@ describe('judge walkthrough, end to end', () => {
         expect(item.runbookRef).toBe(current?.runbookRef);
       }
       if (pending) {
-        for (const output of [details, matches, JSON.stringify(panel), runbook, comments[0].text]) {
+        for (const output of [JSON.stringify(details), matches, JSON.stringify(panel), runbook, comments[0].text]) {
           for (const value of Object.values(pending)) expect(output).not.toContain(value);
         }
       }
@@ -379,13 +377,13 @@ describe('judge walkthrough, end to end', () => {
     const source = createBug(75, checkout, {
       done: true, body: `Fix: ${verifiedFixSummary}\nTrap: ${doNotRepeatWarning}`,
     });
-    const { drillId } = actionData(await saveDrill({ issueKey: source, scenarioJson: JSON.stringify(checkoutDrill) }));
+    const { drillId } = await saveDraftScenario(source, checkoutDrill, 'template');
     expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
     expect(actionData(await getRunbook({ serviceName }))).toMatchObject({
       verifiedSteps: [verifiedFixSummary], knownTraps: [doNotRepeatWarning],
     });
     world.issues.get(source).fields.description = null;
-    expect(actionData(await getIncidentDetails({ issueKey: source })).incident).toMatchObject({
+    expect((await loadIncidentDetails(source)).incident).toMatchObject({
       drillId, verifiedFix: '', trap: '',
     });
     expect(actionData(await getRunbook({ serviceName }))).toMatchObject({ verifiedSteps: [], knownTraps: [] });

@@ -172,7 +172,7 @@ describe('read-only MCP actions (FD-035)', () => {
   it('keeps other published sources but drops a replaced drill even when the service changed', async () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
     const old: DrillScenario = {
-      ...checkout as DrillScenario, createdBy: 'rovo', drillId: 'DRILL-999', sourceIncidentId: 'OPS-18',
+      ...checkout as DrillScenario, createdBy: 'template', drillId: 'DRILL-999', sourceIncidentId: 'OPS-18',
       verifiedFixSummary: 'Old fix', doNotRepeatWarning: 'Old warning', runbookRef: 'Old manual',
     };
     const other = {

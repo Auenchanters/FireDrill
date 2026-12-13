@@ -16,9 +16,9 @@ Two options (both come with Jira Cloud and Confluence Cloud, and make you site a
 ## 2. Install FireDrill
 
 - **Judges (install link):** Open the Judge production shareable install link while signed in as a **site admin**, and install FireDrill into **Jira** (and optionally **Confluence** for postmortem/runbook reading).
-- **Teammates (development build):** needs Developer contributor access to the Judge app. `deploy:judge` builds, tests, lints and deploys the current code to `development`; run it from PowerShell or cmd, never Git Bash.
+- **Teammates (development build)** need Developer contributor access to the Judge app. On Windows use PowerShell or cmd. Running the deploy script from Git Bash can remove the Forge login. The example targets the shared `development` environment explicitly. Otherwise [Forge uses your default development environment](https://developer.atlassian.com/platform/forge/environments-and-versions/), which can differ between teammates.
   ```powershell
-  npm run deploy:judge
+  npm run deploy:judge -- -e development
   forge install --site <your-site>.atlassian.net -p Jira -e development
   forge install --site <your-site>.atlassian.net -p Confluence -e development
   ```
@@ -52,3 +52,33 @@ External MCP access is **off by default** on every site for security:
 2. Select **FireDrill** and turn on **Expose tools via external MCP endpoint**.
 3. Enable all four read-only tools (`match-past-incident`, `get-verified-runbook`, `find-service-responders`, `get-service-readiness`).
 4. Copy the MCP URL from FireDrill's **Settings** tab (`https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`) and connect your coding agent over OAuth 2.1. Full step-by-step instructions are in [MCP.md](MCP.md).
+
+## 7. Two-user checks on a developer site (FD-025 and FD-033)
+
+Use separate browser profiles for A and B. Both must have access to FireDrill in a shared project.
+Only A should be able to browse a second project. Verify both permissions in Jira before testing.
+Use synthetic material throughout. The Drill Library shares drafts and published drills across the site.
+
+1. In the restricted project, A creates a Bug labelled `incident` with summary
+   `WarehouseSyncError warehouse-sync` and separate description lines `Wrong move: Flushed the warehouse queue.` and `Fix: Reset the warehouse cursor.`.
+   Assign it to A and move it to Done. Verify B cannot open the key directly.
+2. In the shared project, create a follow-up with the same summary and label. Leave it open.
+   Have A, then B, then A again check the incident picker, the follow-up's FireDrill panel
+   and MCP match with the same symptom. The picker should list the source only for A. Only A should
+   see the source and fix in matches. A Live Mode comment must never quote another project's issue.
+3. B should have no way to select the restricted issue. To check a denied save, open the picker
+   as A, have a site admin remove A's access to the restricted test project, verify Jira denies
+   direct access, then click **Turn into drill** on the stale selection. Expect a refusal and no draft.
+   Restore the original developer-site access afterwards.
+   Where the projects have different issue types, compare each user's Settings list to their Jira access.
+4. In the shared project create two resolved synthetic incidents with distinct summaries, each with
+   a wrong move and a fix. Both users click **Turn into drill** together, one on each issue. Refresh the Library
+   and check that each response's drill ID opens its own title and the correct source.
+   Check invocation times for overlap before recording a simultaneous-save pass.
+5. On an issue with no component, put a distinctive service in the `Services:` line.
+   Jira guidance may already appear. The draft ID and inferred service should only appear on incident
+   matches after publication. Change the service in Jira, draft again, check that the earlier published
+   service and ID still match, then publish and verify both switch together.
+
+Record version, time, synthetic keys, drill IDs and observed results in the ticket board.
+Keep personal details, credentials and raw logs out of the repository.
