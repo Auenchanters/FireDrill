@@ -1,18 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import checkoutDrill from '../../src/demo/drills/DRILL-101.json';
 import { handler as getIncidentDetails } from '../../src/actions/getIncidentDetails';
 import { handler as matchPastIncident } from '../../src/actions/matchPastIncident';
 import { handler as saveDrill } from '../../src/actions/saveDrillScenario';
 import { handler as resolver } from '../../src/resolvers/index';
-import { claimLiveComment, insertDrill } from '../../src/services/db';
+import { claimLiveComment, getIncident, insertDrill, listAttempts, upsertIncident } from '../../src/services/db';
 import { textToAdf } from '../../src/services/jira';
 import { handler as liveMode } from '../../src/triggers/liveMode';
+import { handler as privacyReport } from '../../src/triggers/privacyReport';
 
 // The judge walkthrough end to end. Only the platform is simulated: Jira is a map of issues and
 // Forge SQL is SQLite. Resolvers, actions, the trigger and every SQL statement are the real ones.
-const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [], commentStatus: 200 }));
+const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [], commentStatus: 200, report: null }));
 
 vi.mock('@forge/sql', async (importActual) => {
   const { ForgeSQLAPIError } = await importActual();
@@ -73,6 +74,7 @@ vi.mock('@forge/api', () => {
   const client = { requestJira, requestConfluence: unavailable, requestTeamworkGraph: unavailable };
   return {
     default: { asUser: () => client, asApp: () => client },
+    privacy: { reportPersonalData: (accounts) => world.report(accounts) },
     getAppContext: () => ({ appAri: 'app/test', installationAri: `installation/${world.site}` }),
     route: String.raw,
   };
@@ -86,8 +88,9 @@ const followUp = example(/\*\*Search follow-up\*\* `([^`]+)`/);
 const checkout = example(/\*\*Checkout summary\*\* `([^`]+)`/);
 
 const judge = { accountId: 'judge-1', displayName: 'Judge' };
-const call = (functionKey, payload = {}) =>
-  resolver({ call: { functionKey, payload }, context: { accountId: judge.accountId, cloudId: 'cloud-1' } });
+const call = (functionKey, payload = {}, accountId = judge.accountId) =>
+  // Forge sends the signed-in person as the principal, outside the context.
+  resolver({ call: { functionKey, payload }, context: { cloudId: 'cloud-1' } }, { principal: { accountId } });
 
 function createBug(id, text, { done = false, body = '' } = {}) {
   const key = `OPS-${id}`;
@@ -99,11 +102,11 @@ function createBug(id, text, { done = false, body = '' } = {}) {
   return key;
 }
 
-async function play(drillId, choices) {
+async function play(drillId, choices, accountId) {
   let state = await call('startAttempt', { drillId });
   for (const choiceId of choices) state = await call('choose', { drillId, state, choiceId });
   expect(state.resolved).toBe(true);
-  return call('finishAttempt', { drillId, state });
+  return call('finishAttempt', { drillId, state }, accountId);
 }
 
 describe('judge walkthrough, end to end', () => {
@@ -111,6 +114,7 @@ describe('judge walkthrough, end to end', () => {
 
   beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
     site += 1;
     Object.assign(world, {
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), comments: [], commentStatus: 200,
@@ -144,7 +148,7 @@ describe('judge walkthrough, end to end', () => {
 
     const [row] = await call('getReadiness');
     expect(row).toMatchObject({ service: 'search-api' });
-    expect(row.responders).toHaveLength(1);
+    expect(row.responders).toEqual([expect.objectContaining({ ...judge, drilled: true })]);
     expect(JSON.stringify(row)).toContain(drillId);
 
     const next = createBug(42, followUp);
@@ -215,5 +219,82 @@ describe('judge walkthrough, end to end', () => {
     world.db.exec('DROP TABLE drills; DROP TABLE live_comments');
     await expect(insertDrill(checkoutDrill)).rejects.toThrow('no such table');
     await expect(claimLiveComment('OPS-1', 'INC-204')).rejects.toThrow('no such table');
+  });
+
+  describe('weekly personal data report', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const start = Date.parse('2026-12-14T10:00:00.000Z');
+    const at = (days) => vi.setSystemTime(start + days * DAY);
+    const winning = ['c1a', 'c2c', 'c3a'];
+
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); at(0); world.report = vi.fn(async () => []); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('reports each real player once a week, dated from their oldest attempt', async () => {
+      await call('loadDemoDrills');
+      await play('DRILL-101', winning);
+      at(1);
+      await play('DRILL-101', winning);
+      await play('DRILL-101', winning, 'player-2');
+      await play('DRILL-101', winning, 'unknown');
+
+      await privacyReport();
+      await privacyReport();
+      at(7.9);
+      await privacyReport();
+      expect(world.report).toHaveBeenCalledTimes(1);
+      const [accounts] = world.report.mock.calls[0];
+      expect(accounts).toHaveLength(2);
+      expect(accounts).toEqual(expect.arrayContaining([
+        { accountId: 'judge-1', updatedAt: '2026-12-14T10:00:00.000Z' },
+        { accountId: 'player-2', updatedAt: '2026-12-15T10:00:00.000Z' },
+      ]));
+
+      at(8);
+      await privacyReport();
+      expect(world.report).toHaveBeenCalledTimes(2);
+    });
+
+    it('erases the attempts of closed accounts only', async () => {
+      await call('loadDemoDrills');
+      const demo = (await listAttempts()).length;
+      await play('DRILL-101', winning);
+      await play('DRILL-101', winning, 'player-2');
+      world.report = vi.fn(async () => [
+        { accountId: 'player-2', status: 'closed' }, { accountId: 'judge-1', status: 'updated' },
+      ]);
+
+      await privacyReport();
+      const left = await listAttempts();
+      expect(left).toHaveLength(demo + 1);
+      expect(left.map((a) => a.accountId)).toContain('judge-1');
+      expect(left.map((a) => a.accountId)).not.toContain('player-2');
+    });
+
+    it('tries again the next day when Atlassian cannot take the report', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await call('loadDemoDrills');
+      await play('DRILL-101', winning);
+      world.report = vi.fn().mockRejectedValueOnce({ status: 503 }).mockResolvedValue([]);
+      await privacyReport();
+      expect(log).toHaveBeenCalledWith('firedrill-privacy-report failed:', 503);
+      at(1);
+      await privacyReport();
+      expect(world.report).toHaveBeenCalledTimes(2);
+      log.mockRestore();
+    });
+
+    it('sends nothing without players, and erases names saved by older versions', async () => {
+      await call('loadDemoDrills');
+      const person = [{ accountId: 'acc-9', displayName: 'Real Person' }];
+      await upsertIncident({
+        id: 'OPS-1', jiraIssueKey: 'OPS-1', service: 'search-api', title: 'Old', symptoms: 'Old', trap: '',
+        verifiedFix: '', resolvedBy: person, occurredAt: '2026-12-01T00:00:00Z', isDemo: false,
+      });
+      await privacyReport();
+      expect(world.report).not.toHaveBeenCalled();
+      expect((await getIncident('OPS-1')).resolvedBy).toEqual([]);
+      expect((await getIncident('INC-204')).resolvedBy).not.toEqual([]);
+    });
   });
 });

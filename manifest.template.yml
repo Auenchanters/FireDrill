@@ -35,6 +35,10 @@ modules:
       function: live-mode-fn
       events:
         - avi:jira:created:issue
+  scheduledTrigger:
+    - key: firedrill-privacy-report
+      function: privacy-report-fn
+      interval: day
   sql:
     - key: firedrill-db
       engine: mysql
@@ -158,6 +162,8 @@ modules:
       handler: resolvers/index.handler
     - key: live-mode-fn
       handler: triggers/liveMode.handler
+    - key: privacy-report-fn
+      handler: triggers/privacyReport.handler
     - key: match-past-incident-fn
       handler: actions/matchPastIncident.handler
     - key: get-verified-runbook-fn
@@ -183,6 +189,7 @@ permissions:
     - write:jira-work                     # one live-mode comment
     - read:jira-user
     - storage:app
+    - report:personal-data                # account IDs of players, see privacyReport.ts
     - read:graph:issue:jira
     - read:graph:user:atlassian
     - read:confluence-content.summary     # judge-only

@@ -176,6 +176,8 @@ Use these for the listing's data questions and the security self-assessment. The
 - **Does the app use AI?** Rovo, Atlassian's own AI, writes drill drafts. The app makes no LLM calls of its
   own and sends nothing to any AI service outside Atlassian. A deterministic validator, not a model, decides
   whether a drill is publishable, and a human publishes it.
+- **Personal data reporting:** about once a week the app reports the stored account IDs through Atlassian's privacy
+  API (`report:personal-data`) and deletes the attempts of closed accounts.
 - **Deletion:** uninstalling hands deletion to the Forge platform — Atlassian soft-deletes the app's storage,
   keeps a recoverable copy for a limited period, then destroys it
   (<https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/>).

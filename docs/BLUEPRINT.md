@@ -345,6 +345,7 @@ firedrill/
       index.ts                  # all resolvers (P5 War Room ones, P6 the rest)
     triggers/
       liveMode.ts               # (P4)
+      privacyReport.ts          # weekly personal data report (P1)
     demo/                       # demo content as JSON (P2) — section 21
       drills/DRILL-101.json  DRILL-102.json  DRILL-103.json
       incidents.json
@@ -779,6 +780,12 @@ Owner P4 (`src/triggers/liveMode.ts`). Runs **as the app** (no Teamwork Graph).
 
 Never comment twice. Never comment on non-incidents. Log errors, never throw.
 
+**Weekly personal data report** (`src/triggers/privacyReport.ts`, P1). A daily scheduled trigger does nothing until 7 days have passed since the last successful report (`settings.privacyReportedAt`), so a failed run is retried the next day and a redeploy never reports early. It then:
+
+1. Erases assignees that versions before 13 Dec saved in `incidents.resolved_by` (demo rows stay).
+2. Sends each real player's account ID with the date of their oldest attempt to [`privacy.reportPersonalData`](https://developer.atlassian.com/platform/forge/runtime-reference/privacy-api/). Demo players and `unknown` are left out.
+3. Deletes the attempts of accounts returned as `closed`. `updated` needs nothing, because no profile data is stored.
+
 ---
 
 ## 16. Teamwork Graph, Jira and Confluence access
@@ -890,6 +897,10 @@ modules:
       function: live-mode-fn
       events:
         - avi:jira:created:issue
+  scheduledTrigger:
+    - key: firedrill-privacy-report
+      function: privacy-report-fn
+      interval: day
   sql:                                    # replace with the exact output of `forge module add`
     - key: firedrill-db
   rovo:agent:
@@ -1012,6 +1023,8 @@ modules:
       handler: resolvers/index.handler
     - key: live-mode-fn
       handler: triggers/liveMode.handler
+    - key: privacy-report-fn
+      handler: triggers/privacyReport.handler
     - key: match-past-incident-fn
       handler: actions/matchPastIncident.handler
     - key: get-verified-runbook-fn
@@ -1037,10 +1050,9 @@ permissions:
     - write:jira-work                     # one live-mode comment
     - read:jira-user
     - storage:app
+    - report:personal-data                # account IDs of players, see privacyReport.ts
     - read:graph:issue:jira
-    - read:graph:project:jira
     - read:graph:user:atlassian
-    - read:graph:team:atlassian
     - read:confluence-content.summary     # judge-only
     - read:confluence-content.all         # judge-only
     - search:confluence                   # judge-only
@@ -1622,7 +1634,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
 | V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | **Verified live** (FD-035, 12 Dec 2026). Claude Code 2.1.346 authenticated to the Judge endpoint and listed exactly the four read-only tools. All 8 scripted calls passed. Five searches returned INC-204 at 86% with DRILL-101. The runbook returned RB-checkout step 4. Responders and readiness both returned 2 of 5 drilled. [Redacted terminal report](evidence/fd-004-mcp.png) · [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
 | V10 | Trigger event payload for `avi:jira:created:issue` | P4 | Verified live on `one-atlas-snol.atlassian.net`: creating Story `PLAT-33510` with label `incident` fired `firedrill-live-mode` (`event.issue.key`) and posted exactly 1 matching comment (`INC-204`, 89%, `DRILL-101`) |
-| V11 | Installing as admin on a fresh site works with all scopes | P1 | Verified live: `forge install --demo-site -p jira -e development` and `-p Confluence` installed cleanly on `one-atlas-snol.atlassian.net` with all 12 scopes (Jira + SQL + 5 Graph scopes + Confluence) |
+| V11 | Installing as admin on a fresh site works with all scopes | P1 | Verified live: `forge install --demo-site -p jira -e development` and `-p Confluence` installed cleanly on `one-atlas-snol.atlassian.net` with all 12 scopes (Jira + SQL + 5 Graph scopes + Confluence). **Changed 13 Dec:** two unused Graph scopes removed and `report:personal-data` added, 11 in all. Recheck the install and upgrade |
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | |
 | V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | |
 | V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |

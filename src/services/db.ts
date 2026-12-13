@@ -330,6 +330,36 @@ export async function listAttempts(filter?: {
   }));
 }
 
+/** Every real person with stored attempts, dated from their oldest one. Demo players are invented. */
+export async function listPlayerAccounts(): Promise<{ accountId: string; updatedAt: string }[]> {
+  await runMigrations();
+  const res = await sql
+    .prepare<{ account_id: string; since: string }>(
+      `SELECT account_id, MIN(completed_at) AS since FROM attempts
+       WHERE attempt_id NOT LIKE 'demo-%' AND account_id <> 'unknown'
+       GROUP BY account_id`,
+    )
+    .execute();
+  return res.rows.map((r) => ({ accountId: r.account_id, updatedAt: r.since }));
+}
+
+export async function deleteAttemptsByAccounts(accountIds: string[]): Promise<void> {
+  if (accountIds.length === 0) return;
+  await runMigrations();
+  await sql
+    .prepare(`DELETE FROM attempts WHERE account_id IN (${accountIds.map(() => '?').join(', ')})`)
+    .bindParams(...accountIds)
+    .execute();
+}
+
+/** Versions before 13 Dec 2026 saved the assignee of a real incident. Nothing reads that copy. */
+export async function eraseSavedAssignees(): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare("UPDATE incidents SET resolved_by = '[]' WHERE is_demo = 0 AND resolved_by <> '[]'")
+    .execute();
+}
+
 function mapIncidentRow(r: IncidentRow): IncidentMemory {
   return {
     id: r.id,
