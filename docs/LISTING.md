@@ -135,11 +135,9 @@ The Readiness tab: for each service, how many of its responders have passed its 
 2. **Drill Library** ([extra-2-library.png](listing/extra-2-library.png)) — "The Drill Library: every published
    drill with its service and source incident, one click to play, and New drill from an incident to have Rovo
    draft the next one."
-3. **Rovo coach** (*capture on the live site, in Rovo chat*) — "Ask the FireDrill Incident Coach to turn an incident into a drill. Rovo writes the draft,
-   our validator decides whether it is playable, and a human publishes it."
-4. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), verbatim output of two live calls to the Judge MCP server, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
+3. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), verbatim output of two live calls to the Judge MCP server, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
    coding agent can match an error to the past incident, the trap and the verified fix."
-5. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
+4. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
    button seeds three demo drills and their past incidents, so a new site has something to play straight away."
 
 ---
@@ -202,7 +200,7 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Done — live site, 13 Dec (`capture-live.mjs`) |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
-| Extra 3 (Rovo coach) | 1840×900 | To do — needs a site with Rovo (Apoorv's free site has none; Pratun's `one-atlas-snol` has it) |
+| ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec: the team is not using a Rovo screenshot. File names keep their numbers. |
 | `extra-4-mcp.png` | 1840×900 | Done — live `match-past-incident` and `get-verified-runbook` output, 13 Dec |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
@@ -211,4 +209,4 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- **Extra 3** — Rovo chat on a site with Rovo: open the issue panel, click Turn into drill, capture with `capture-live.mjs`.
+- None. Every image in the table is done; paste them into the listing form with the captions above.
