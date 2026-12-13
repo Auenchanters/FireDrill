@@ -9,7 +9,7 @@ the approvals zip. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`
 | 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | | |
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
-| 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
+| 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
 | 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
 | 7 | Stop storing assignee names | Apoorv | waiting | | |
 | 8 | Check the new privacy wording | Apoorv | waiting | | |

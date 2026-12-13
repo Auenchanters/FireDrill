@@ -6,6 +6,7 @@ import {
 import type { DrillScenario } from '../shared/types';
 import { validateScenario } from '../shared/validate';
 import {
+  getAllSettings,
   getIncident,
   nextDrillId,
   upsertDrill,
@@ -63,6 +64,15 @@ export async function handler(payload: SaveDrillPayload): Promise<string> {
       });
     }
 
+    // A published drill attaches its advice to this source for everyone, so the source must be
+    // an issue this user can open or an enabled demo incident. Same rule as get-incident-details.
+    const jiraIssue = await getJiraIssue(issueKey, 'asUser');
+    const saved = await getIncident(issueKey);
+    if (!jiraIssue && !(saved?.isDemo && saved.id === issueKey && (await getAllSettings()).demoMode)) {
+      const errors = [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`];
+      return formatActionOutput(formatSaveDrillFailure(errors), { ok: false, errors });
+    }
+
     const assignedId = await nextDrillId();
     const candidate = {
       ...(parsed as Record<string, unknown>),
@@ -86,11 +96,8 @@ export async function handler(payload: SaveDrillPayload): Promise<string> {
 
     // Only the drill stores proposed advice. Incident reads attach it after publication.
     // Leave existing incident and demo records intact when drafting a replacement.
-    if (!(await getIncident(issueKey))) {
-      const jiraIssue = await getJiraIssue(issueKey, 'asUser');
-      // People are looked up in Jira or the Teamwork Graph on every read, so keep no copy here.
-      if (jiraIssue) await upsertIncident({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] });
-    }
+    // People are looked up in Jira or the Teamwork Graph on every read, so keep no copy here.
+    if (!saved && jiraIssue) await upsertIncident({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] });
 
     const text = formatSaveDrillSuccess(
       scenario.drillId,

@@ -717,7 +717,7 @@ Owner P4 (`src/actions/*`). Each handler:
 | `find-service-responders` | GET | `serviceName` | Graph (as user) or demo responders → `readiness()` | `ServiceReadiness` | agent, **MCP** |
 | `get-service-readiness` | GET | `serviceName` | same data, summary-first wording | `ServiceReadiness` | agent, **MCP** |
 | `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Confluence in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
-| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, save the draft and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
+| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → refuse a source the user cannot open (enabled demo incidents are allowed) → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, save the draft and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
 
 **Text templates** (in `src/shared/format.ts`):
 

@@ -8,8 +8,10 @@ const upsertIncidentMock = vi.fn();
 const getIncidentMock = vi.fn();
 const nextDrillIdMock = vi.fn();
 const getJiraIssueMock = vi.fn();
+const getAllSettingsMock = vi.fn();
 
 vi.mock('../../src/services/db', () => ({
+  getAllSettings: (...args: unknown[]) => getAllSettingsMock(...args),
   nextDrillId: (...args: unknown[]) => nextDrillIdMock(...args),
   upsertDrill: (...args: unknown[]) => upsertDrillMock(...args),
   upsertIncident: (...args: unknown[]) => upsertIncidentMock(...args),
@@ -28,7 +30,24 @@ describe('save-drill-scenario action (FD-033)', () => {
     vi.clearAllMocks();
     nextDrillIdMock.mockResolvedValue('DRILL-104');
     getIncidentMock.mockResolvedValue(null);
+    getJiraIssueMock.mockImplementation(async (key: string) => ({ key, fields: { summary: 'Visible' } }));
+    getAllSettingsMock.mockResolvedValue({ demoMode: false });
+  });
+
+  it('refuses a source the user cannot open, unless it is an enabled demo incident', async () => {
     getJiraIssueMock.mockResolvedValue(null);
+    const save = (issueKey: string) =>
+      saveDrillHandler({ issueKey, scenarioJson: JSON.stringify(drill101Json) });
+
+    // An unknown key, a cached real issue after access was revoked, and demo data switched off.
+    for (const saved of [null, { ...incidents[0], id: 'OPS-7', isDemo: false }, incidents[0]]) {
+      getIncidentMock.mockResolvedValue(saved);
+      expect(await save(saved?.id ?? 'OPS-404')).toContain('does not exist or you cannot open it');
+    }
+    expect(upsertDrillMock).not.toHaveBeenCalled();
+
+    getAllSettingsMock.mockResolvedValue({ demoMode: true });
+    expect(await save(incidents[0].id)).toContain('Saved draft DRILL-104');
   });
 
   it('assigns nextDrillId, forces draft/rovo, validates, and saves valid scenario JSON', async () => {
