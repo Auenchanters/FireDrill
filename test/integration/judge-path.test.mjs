@@ -6,14 +6,16 @@ import { handler as getIncidentDetails } from '../../src/actions/getIncidentDeta
 import { handler as matchPastIncident } from '../../src/actions/matchPastIncident';
 import { handler as saveDrill } from '../../src/actions/saveDrillScenario';
 import { handler as resolver } from '../../src/resolvers/index';
+import { claimLiveComment, insertDrill } from '../../src/services/db';
 import { textToAdf } from '../../src/services/jira';
 import { handler as liveMode } from '../../src/triggers/liveMode';
 
 // The judge walkthrough end to end. Only the platform is simulated: Jira is a map of issues and
 // Forge SQL is SQLite. Resolvers, actions, the trigger and every SQL statement are the real ones.
-const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [] }));
+const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [], commentStatus: 200 }));
 
-vi.mock('@forge/sql', () => {
+vi.mock('@forge/sql', async (importActual) => {
+  const { ForgeSQLAPIError } = await importActual();
   const toSqlite = (query) => query
     .replace('ON DUPLICATE KEY UPDATE', 'ON CONFLICT DO UPDATE SET')
     .replace(/ = VALUES\((\w+)\)/g, ' = excluded.$1');
@@ -29,7 +31,16 @@ vi.mock('@forge/sql', () => {
         let params = [];
         const statement = {
           bindParams(...values) { params = values; return statement; },
-          async execute() { return { rows: world.db.prepare(toSqlite(query)).all(...params) }; },
+          async execute() {
+            try {
+              return { rows: world.db.prepare(toSqlite(query)).all(...params) };
+            } catch (err) {
+              if (!/UNIQUE constraint/.test(err.message)) throw err;
+              throw new ForgeSQLAPIError({ status: 400 }, {
+                code: 'SQL_EXECUTION_ERROR', message: err.message, debug: { code: 'ER_DUP_ENTRY', errno: 1062 },
+              });
+            }
+          },
         };
         return statement;
       },
@@ -54,6 +65,7 @@ vi.mock('@forge/api', () => {
     if (!world.issues.has(key)) return { ok: false, status: 404 };
     if (!comment) return ok(world.issues.get(key));
     const lines = JSON.parse(init.body).body.content.map((p) => p.content[0].text);
+    if (world.commentStatus !== 200) return { ok: false, status: world.commentStatus };
     world.comments.push({ key, text: lines.join('\n') });
     return ok({});
   }
@@ -101,7 +113,7 @@ describe('judge walkthrough, end to end', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     site += 1;
     Object.assign(world, {
-      site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), comments: [],
+      site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), comments: [], commentStatus: 200,
     });
   });
 
@@ -166,5 +178,42 @@ describe('judge walkthrough, end to end', () => {
     await call('clearDemo');
     expect((await call('listDrills')).map((d) => d.drillId)).toEqual([drillId]);
     expect(await matchPastIncident({ symptom: checkout })).not.toContain('INC-204');
+  });
+
+  it('keeps every draft when several are saved at the same moment', async () => {
+    const source = createBug(60, summary, { done: true, body: description });
+    const titles = ['Draft A', 'Draft B', 'Draft C'];
+    const replies = await Promise.all(titles.map((title) =>
+      saveDrill({ issueKey: source, scenarioJson: JSON.stringify({ ...checkoutDrill, title }) })));
+
+    const saved = (await call('listDrills')).map((d) => [d.drillId, d.title]);
+    expect(saved.map(([, title]) => title).sort()).toEqual(titles);
+    // Each reply names the drill that really holds that draft.
+    expect(new Map(replies.map((reply, i) => [/DRILL-\d+/.exec(reply)[0], titles[i]]))).toEqual(new Map(saved));
+  });
+
+  it('posts one comment when Jira delivers the same event twice at once', async () => {
+    await call('loadDemoDrills');
+    const event = { issue: { key: createBug(61, checkout) } };
+    await Promise.all([liveMode(event), liveMode(event), liveMode(event)]);
+    expect(world.comments).toHaveLength(1);
+  });
+
+  it('can still comment later when Jira refuses the first attempt', async () => {
+    await call('loadDemoDrills');
+    const event = { issue: { key: createBug(62, checkout) } };
+    world.commentStatus = 503;
+    await liveMode(event);
+    expect(world.comments).toHaveLength(0);
+    world.commentStatus = 200;
+    await liveMode(event);
+    expect(world.comments).toHaveLength(1);
+  });
+
+  it('reports a database failure instead of treating it as a taken ID', async () => {
+    await call('listDrills'); // Runs the migrations.
+    world.db.exec('DROP TABLE drills; DROP TABLE live_comments');
+    await expect(insertDrill(checkoutDrill)).rejects.toThrow('no such table');
+    await expect(claimLiveComment('OPS-1', 'INC-204')).rejects.toThrow('no such table');
   });
 });

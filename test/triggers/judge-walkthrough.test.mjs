@@ -8,7 +8,7 @@ import {
   hasLiveComment,
   listDrills,
   listIncidents,
-  recordLiveComment,
+  claimLiveComment,
 } from '../../src/services/db';
 import {
   getJiraIssue,
@@ -26,7 +26,7 @@ vi.mock('../../src/services/db', async (importOriginal) => ({
   listDrills: vi.fn(),
   listIncidents: vi.fn(),
   hasLiveComment: vi.fn(),
-  recordLiveComment: vi.fn(),
+  claimLiveComment: vi.fn(),
 }));
 
 vi.mock('../../src/services/jira', async (importOriginal) => ({
@@ -75,8 +75,8 @@ async function expectOneComment(summary, incidentId, drillId) {
 
   expect(postJiraComment).toHaveBeenCalledTimes(1);
   expect(postJiraComment).toHaveBeenCalledWith(issue.key, expect.any(String), 'asApp');
-  expect(recordLiveComment).toHaveBeenCalledTimes(1);
-  expect(recordLiveComment).toHaveBeenCalledWith(issue.key, incidentId);
+  expect(claimLiveComment).toHaveBeenCalledTimes(1);
+  expect(claimLiveComment).toHaveBeenCalledWith(issue.key, incidentId);
   const text = postJiraComment.mock.calls[0][1];
   expect(text).toContain(`Best match: ${incidentId} (`);
   expect(text).toContain(`Practise it: ${drillId}`);
@@ -89,7 +89,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     listDrills.mockResolvedValue([checkoutDrill]);
     const recorded = new Set();
     hasLiveComment.mockImplementation(async (key) => recorded.has(key));
-    recordLiveComment.mockImplementation(async (key) => { recorded.add(key); });
+    claimLiveComment.mockImplementation(async (key) => { recorded.add(key); return true; });
     postJiraComment.mockResolvedValue(true);
   });
 

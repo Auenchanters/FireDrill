@@ -8,11 +8,13 @@ import { validateScenario } from '../shared/validate';
 import {
   getAllSettings,
   getIncident,
+  insertDrill,
   nextDrillId,
-  upsertDrill,
   upsertIncident,
 } from '../services/db';
 import { getJiraIssue, mapJiraIssueToIncident } from '../services/jira';
+
+const MAX_ID_ATTEMPTS = 10;
 
 interface SaveDrillPayload {
   issueKey?: string;
@@ -91,8 +93,13 @@ export async function handler(payload: SaveDrillPayload): Promise<string> {
       });
     }
 
-    const scenario = candidate as unknown as DrillScenario;
-    await upsertDrill(scenario);
+    // Someone else can save at the same moment and take this ID. Never overwrite their draft:
+    // pick the next free ID and try again.
+    let scenario = candidate as unknown as DrillScenario;
+    for (let attempt = 1; !(await insertDrill(scenario)); attempt += 1) {
+      if (attempt === MAX_ID_ATTEMPTS) throw new Error('No free drill ID after repeated attempts.');
+      scenario = { ...scenario, drillId: await nextDrillId() };
+    }
 
     // Only the drill stores proposed advice. Incident reads attach it after publication.
     // Leave existing incident and demo records intact when drafting a replacement.

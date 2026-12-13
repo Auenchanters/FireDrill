@@ -4,7 +4,7 @@ import type { IncidentMemory } from '../../src/shared/types';
 
 const getAllSettingsMock = vi.fn();
 const hasLiveCommentMock = vi.fn();
-const recordLiveCommentMock = vi.fn();
+const claimLiveCommentMock = vi.fn();
 const listMergedIncidentsMock = vi.fn();
 const getJiraIssueMock = vi.fn();
 const postJiraCommentMock = vi.fn();
@@ -12,7 +12,7 @@ const postJiraCommentMock = vi.fn();
 vi.mock('../../src/services/db', () => ({
   getAllSettings: (...args: unknown[]) => getAllSettingsMock(...args),
   hasLiveComment: (...args: unknown[]) => hasLiveCommentMock(...args),
-  recordLiveComment: (...args: unknown[]) => recordLiveCommentMock(...args),
+  claimLiveComment: (...args: unknown[]) => claimLiveCommentMock(...args),
 }));
 
 vi.mock('../../src/services/incidents', () => ({
@@ -45,11 +45,12 @@ describe('live-mode trigger (FD-036)', () => {
       onboarded: true,
     });
     hasLiveCommentMock.mockResolvedValue(false);
+    claimLiveCommentMock.mockResolvedValue(true);
     listMergedIncidentsMock.mockResolvedValue(demoIncidents);
     postJiraCommentMock.mockResolvedValue(true);
   });
 
-  it('posts exactly one comment on a matching Bug with label incident and records live_comments', async () => {
+  it('posts exactly one comment on a matching Bug with label incident and claims it in live_comments', async () => {
     getJiraIssueMock.mockResolvedValue({
       key: 'SHOP-99',
       fields: {
@@ -69,7 +70,7 @@ describe('live-mode trigger (FD-036)', () => {
     expect(mode).toBe('asApp');
     expect(text).toContain('INC-204');
     expect(text).toContain('DRILL-101');
-    expect(recordLiveCommentMock).toHaveBeenCalledWith('SHOP-99', 'INC-204');
+    expect(claimLiveCommentMock).toHaveBeenCalledWith('SHOP-99', 'INC-204');
   });
 
   it('ignores non-incident issues and never comments twice', async () => {
@@ -130,6 +131,6 @@ describe('live-mode trigger (FD-036)', () => {
 
     await liveModeHandler({ issue: { key: 'SHOP-101' } });
     expect(postJiraCommentMock).not.toHaveBeenCalled();
-    expect(recordLiveCommentMock).not.toHaveBeenCalled();
+    expect(claimLiveCommentMock).not.toHaveBeenCalled();
   });
 });

@@ -3,7 +3,7 @@ import drill101Json from '../../src/demo/drills/DRILL-101.json';
 import incidents from '../../src/demo/incidents.json';
 import { mapJiraIssueToIncident } from '../../src/services/jira';
 
-const upsertDrillMock = vi.fn();
+const insertDrillMock = vi.fn();
 const upsertIncidentMock = vi.fn();
 const getIncidentMock = vi.fn();
 const nextDrillIdMock = vi.fn();
@@ -13,7 +13,7 @@ const getAllSettingsMock = vi.fn();
 vi.mock('../../src/services/db', () => ({
   getAllSettings: (...args: unknown[]) => getAllSettingsMock(...args),
   nextDrillId: (...args: unknown[]) => nextDrillIdMock(...args),
-  upsertDrill: (...args: unknown[]) => upsertDrillMock(...args),
+  insertDrill: (...args: unknown[]) => insertDrillMock(...args),
   upsertIncident: (...args: unknown[]) => upsertIncidentMock(...args),
   getIncident: (...args: unknown[]) => getIncidentMock(...args),
 }));
@@ -29,6 +29,7 @@ describe('save-drill-scenario action (FD-033)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     nextDrillIdMock.mockResolvedValue('DRILL-104');
+    insertDrillMock.mockResolvedValue(true);
     getIncidentMock.mockResolvedValue(null);
     getJiraIssueMock.mockImplementation(async (key: string) => ({ key, fields: { summary: 'Visible' } }));
     getAllSettingsMock.mockResolvedValue({ demoMode: false });
@@ -44,7 +45,7 @@ describe('save-drill-scenario action (FD-033)', () => {
       getIncidentMock.mockResolvedValue(saved);
       expect(await save(saved?.id ?? 'OPS-404')).toContain('does not exist or you cannot open it');
     }
-    expect(upsertDrillMock).not.toHaveBeenCalled();
+    expect(insertDrillMock).not.toHaveBeenCalled();
 
     getAllSettingsMock.mockResolvedValue({ demoMode: true });
     expect(await save(incidents[0].id)).toContain('Saved draft DRILL-104');
@@ -64,12 +65,21 @@ describe('save-drill-scenario action (FD-033)', () => {
     expect(out).toContain('Saved draft DRILL-104');
     expect(out).toContain('"ok": true');
     expect(out).toContain('"drillId": "DRILL-104"');
-    expect(upsertDrillMock).toHaveBeenCalledTimes(1);
-    const saved = upsertDrillMock.mock.calls[0][0];
+    expect(insertDrillMock).toHaveBeenCalledTimes(1);
+    const saved = insertDrillMock.mock.calls[0][0];
     expect(saved.drillId).toBe('DRILL-104');
     expect(saved.status).toBe('draft');
     expect(saved.createdBy).toBe('rovo');
     expect(saved.sourceIncidentId).toBe('INC-251');
+  });
+
+  it('gives up without claiming success when no drill ID can be reserved', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+    insertDrillMock.mockResolvedValue(false);
+    const out = await saveDrillHandler({ issueKey: 'INC-251', scenarioJson: JSON.stringify(drill101Json) });
+    expect(out).toContain("couldn't save the drill");
+    expect(out).not.toContain('Saved draft');
+    expect(upsertIncidentMock).not.toHaveBeenCalled();
   });
 
   it('returns numbered validation errors and does NOT save invalid scenarios', async () => {
@@ -84,7 +94,7 @@ describe('save-drill-scenario action (FD-033)', () => {
     expect(out).toContain('The drill was NOT saved.');
     expect(out).toContain("nextNodeId 'n9' does not exist");
     expect(out).toContain('"ok": false');
-    expect(upsertDrillMock).not.toHaveBeenCalled();
+    expect(insertDrillMock).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -94,7 +104,7 @@ describe('save-drill-scenario action (FD-033)', () => {
     getIncidentMock.mockResolvedValue(incident);
     const out = await saveDrillHandler({ issueKey: incident.id, scenarioJson: JSON.stringify(drill101Json) });
     expect(out).toContain('Saved draft DRILL-104');
-    expect(upsertDrillMock).toHaveBeenCalledOnce();
+    expect(insertDrillMock).toHaveBeenCalledOnce();
     expect(upsertIncidentMock).not.toHaveBeenCalled();
   });
 
@@ -119,6 +129,6 @@ describe('save-drill-scenario action (FD-033)', () => {
 
     expect(out).toContain('The drill was NOT saved.');
     expect(out).toContain('not valid JSON');
-    expect(upsertDrillMock).not.toHaveBeenCalled();
+    expect(insertDrillMock).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,10 @@
 import { formatLiveModeCommentText } from '../shared/format';
 import { matchIncidents } from '../shared/matcher';
 import {
+  claimLiveComment,
   getAllSettings,
   hasLiveComment,
-  recordLiveComment,
+  releaseLiveComment,
 } from '../services/db';
 import { listMergedIncidents } from '../services/incidents';
 import {
@@ -73,9 +74,12 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
       matchedInc?.resolvedBy.map((p) => p.displayName) ?? [];
 
     const commentText = formatLiveModeCommentText(top, resolvedByNames);
+    // Jira can deliver one event twice at the same moment. Claim the issue before posting, so
+    // only one delivery comments, and release the claim if Jira refuses the comment.
+    if (!(await claimLiveComment(issueKey, top.incidentId))) return;
     const posted = await postJiraComment(issueKey, commentText, 'asApp');
-    if (posted) {
-      await recordLiveComment(issueKey, top.incidentId);
+    if (!posted) {
+      await releaseLiveComment(issueKey);
     }
   } catch (err) {
     // Log errors, never throw from live-mode trigger.

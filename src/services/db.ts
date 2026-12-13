@@ -148,6 +148,23 @@ function safeJsonParse<T>(raw: string, fallback: T): T {
   }
 }
 
+// Forge SQL documents the cause as `debug.code`; @forge/sql 4 exposes it as `context.debug.code`.
+function isDuplicateKey(err: unknown): boolean {
+  const e = err as { debug?: { code?: string }; context?: { debug?: { code?: string } } } | null;
+  return (e?.debug ?? e?.context?.debug)?.code === 'ER_DUP_ENTRY';
+}
+
+// Runs a plain INSERT. The primary key decides between simultaneous callers: only one gets true.
+async function insertNew(query: string, params: unknown[]): Promise<boolean> {
+  try {
+    await sql.prepare(query).bindParams(...params).execute();
+    return true;
+  } catch (err) {
+    if (isDuplicateKey(err)) return false;
+    throw err;
+  }
+}
+
 export async function getDrill(id: string): Promise<DrillScenario | null> {
   await runMigrations();
   const res = await sql
@@ -184,13 +201,33 @@ export async function listDrills(filter?: {
   return res.rows.map((r) => JSON.parse(r.json) as DrillScenario);
 }
 
+const INSERT_DRILL = `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+
+function drillParams(s: DrillScenario): unknown[] {
+  return [
+    s.drillId,
+    s.title.slice(0, 200),
+    s.serviceName.slice(0, 100),
+    s.sourceIncidentId.slice(0, 32),
+    s.status,
+    s.createdBy,
+    JSON.stringify(s),
+    new Date().toISOString(),
+  ];
+}
+
+/** Saves a new drill. Returns false, and changes nothing, if its ID is already taken. */
+export async function insertDrill(s: DrillScenario): Promise<boolean> {
+  await runMigrations();
+  return insertNew(INSERT_DRILL, drillParams(s));
+}
+
 export async function upsertDrill(s: DrillScenario): Promise<void> {
   await runMigrations();
-  const updatedAt = new Date().toISOString();
   await sql
     .prepare(
-      `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `${INSERT_DRILL}
        ON DUPLICATE KEY UPDATE
          title = VALUES(title),
          service = VALUES(service),
@@ -200,16 +237,7 @@ export async function upsertDrill(s: DrillScenario): Promise<void> {
          json = VALUES(json),
          updated_at = VALUES(updated_at)`,
     )
-    .bindParams(
-      s.drillId,
-      s.title.slice(0, 200),
-      s.serviceName.slice(0, 100),
-      s.sourceIncidentId.slice(0, 32),
-      s.status,
-      s.createdBy,
-      JSON.stringify(s),
-      updatedAt,
-    )
+    .bindParams(...drillParams(s))
     .execute();
 }
 
@@ -394,22 +422,24 @@ export async function hasLiveComment(issueKey: string): Promise<boolean> {
   return res.rows.length > 0;
 }
 
-export async function recordLiveComment(
+/** Reserves the one Live Mode comment for an issue. Returns false if another event already has it. */
+export async function claimLiveComment(
   issueKey: string,
   incidentId: string,
-): Promise<void> {
+): Promise<boolean> {
+  await runMigrations();
+  return insertNew(
+    'INSERT INTO live_comments (issue_key, incident_id, posted_at) VALUES (?, ?, ?)',
+    [issueKey.slice(0, 32), incidentId.slice(0, 32), new Date().toISOString()],
+  );
+}
+
+/** Gives the reservation back when the comment could not be posted. */
+export async function releaseLiveComment(issueKey: string): Promise<void> {
   await runMigrations();
   await sql
-    .prepare(
-      `INSERT INTO live_comments (issue_key, incident_id, posted_at)
-       VALUES (?, ?, ?)
-       ON DUPLICATE KEY UPDATE incident_id = VALUES(incident_id), posted_at = VALUES(posted_at)`,
-    )
-    .bindParams(
-      issueKey.slice(0, 32),
-      incidentId.slice(0, 32),
-      new Date().toISOString(),
-    )
+    .prepare('DELETE FROM live_comments WHERE issue_key = ?')
+    .bindParams(issueKey.slice(0, 32))
     .execute();
 }
 

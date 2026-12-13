@@ -678,7 +678,7 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 ```
 
-Helpers (all async, all return shared types): `getDrill(id)`, `listDrills({status?, service?})`, `upsertDrill(s)`, `publishDrill(id)`, `nextDrillId()` (DRILL-104, 105, …), `insertAttempt(a)`, `listAttempts({drillIds})`, `listIncidents()`, `upsertIncident(i)`, `hasLiveComment(key)`, `recordLiveComment(key, incidentId)`, `getSetting(k)`, `setSetting(k, v)`, `runMigrations()`.
+Helpers (all async, all return shared types): `getDrill(id)`, `listDrills({status?, service?})`, `upsertDrill(s)`, `insertDrill(s)` (false if the ID is taken), `publishDrill(id)`, `nextDrillId()` (DRILL-104, 105, …), `insertAttempt(a)`, `listAttempts({drillIds})`, `listIncidents()`, `upsertIncident(i)`, `hasLiveComment(key)`, `claimLiveComment(key, incidentId)` (false if already claimed), `releaseLiveComment(key)`, `getSetting(k)`, `setSetting(k, v)`, `runMigrations()`.
 
 Settings keys: `demoMode` (`"true"`/`"false"`), `matchThreshold` (`"60"`), `incidentIssueType` (`"Incident"`), `incidentLabel` (`"incident"`), `onboarded` (`"true"` after first run).
 
@@ -717,7 +717,7 @@ Owner P4 (`src/actions/*`). Each handler:
 | `find-service-responders` | GET | `serviceName` | Graph (as user) or demo responders → `readiness()` | `ServiceReadiness` | agent, **MCP** |
 | `get-service-readiness` | GET | `serviceName` | same data, summary-first wording | `ServiceReadiness` | agent, **MCP** |
 | `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Confluence in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
-| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → refuse a source the user cannot open (enabled demo incidents are allowed) → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, save the draft and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
+| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → refuse a source the user cannot open (enabled demo incidents are allowed) → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, insert the draft (with the next free ID if that one was just taken) and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
 
 **Text templates** (in `src/shared/format.ts`):
 
@@ -774,8 +774,8 @@ Owner P4 (`src/triggers/liveMode.ts`). Runs **as the app** (no Teamwork Graph).
 4. Stop if `hasLiveComment(issueKey)`.
 5. `matchIncidents(summary + description text, listIncidents(), { service: first component name })`, using only demo incidents and incidents from the new issue's own project. The app can read projects that the issue's readers cannot.
 6. Stop unless top score ≥ `matchThreshold` (60).
-7. POST one comment (ADF) with the template from section 13, ending with: *"— FireDrill (automatic, posted once). Practise it: <the matched incident's drillId>."* If the match has no drill, end with *"No drill yet: open the FireDrill panel → Turn into drill."* **Never hardcode a drill ID.**
-8. `recordLiveComment(issueKey, incidentId)`.
+7. Stop if `claimLiveComment(issueKey, incidentId)` returns false: another delivery of this event is posting. Otherwise POST one comment (ADF) with the template from section 13, ending with: *"— FireDrill (automatic, posted once). Practise it: <the matched incident's drillId>."* If the match has no drill, end with *"No drill yet: open the FireDrill panel → Turn into drill."* **Never hardcode a drill ID.**
+8. If Jira refuses the comment, `releaseLiveComment(issueKey)` so a later delivery can try again.
 
 Never comment twice. Never comment on non-incidents. Log errors, never throw.
 
@@ -1578,8 +1578,8 @@ link and fix remain paired until the replacement is published.
 | Graph returns nothing on test sites | Day-1 proof | Demo responders; team resolves SHOP incidents on team site | P3 |
 | `rovo:skill` / `app.rovo` lint errors | `forge lint` | Latest CLI; else deploy without the skill (agent + actions still qualify) | P4 |
 | External MCP blocked | No tools in Claude Code | Record on team site; show the same tool through Rovo chat | P4 |
-| Duplicate live comments | Two comments | `live_comments` guard covers redelivery one after another. Two events for one issue at the same moment can still both post **(decide: P4)** | P4 |
-| Two drills saved at the same moment | One draft missing from the Library | Both can get the same `nextDrillId()`, and the later save replaces the earlier one. Ask Rovo to save again **(decide: P2, P4)** | P2, P4 |
+| Duplicate live comments | Two comments | Fixed: the trigger claims the issue in `live_comments` before posting, and the primary key lets only one event win. A refused comment releases the claim. If the function dies between claiming and posting, that issue gets no comment | P4 |
+| Two drills saved at the same moment | One draft missing from the Library | Fixed: a new draft is inserted, never upserted. If its ID was just taken, the save picks the next one | P2, P4 |
 | Install link broken | Clean-site test | Fix before 21 Dec; outranks all features | P1 |
 | Judges see only demo data ("single hardcoded demo path") | 16 Dec review | Bring-your-own path (judge step 4) + "New drill from an incident" button + real SHOP issue in the video | P4, P6 |
 | Judge site has no Incident issue type | Clean-site test | Label-based detection (section 12); onboarding points to Settings | P3, P6 |
