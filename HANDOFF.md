@@ -112,7 +112,7 @@ Aayush is captain since 13 Dec. This table is the only record; `docs/APPROVALS.m
 | # | Item | Who | Status | Decision or commit | By, date |
 |---|---|---|---|---|---|
 | 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | done | All 6 accounts set as Admin on Developer Space `Auenchanters FireDrill` + both apps | Pratun, 13 Dec |
-| 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | Judge `development` `v2.4.0` deployed (`da36872`/`eb00c56`); fresh-site check + prod promote left | Pratun, 13 Dec |
+| 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | done | Yes — Judge `development` `v2.5.0` deployed (`ea45088`/`eb00c56`); fresh site `firedrill-au.atlassian.net` verified alongside `one-atlas-snol.atlassian.net` (all tabs, demo drill to debrief, `KAN-2` Bug got 1 FireDrill comment; note `d77daee`/`1767d6d`/`e92b70c`/`4d9ef0a` landed after `v2.5.0` and still need a redeploy) | Pratun, 13 Dec |
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
 | 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | done | Yes, require Jira access to the source unless it is an enabled demo incident | Satwik, 13 Dec |
