@@ -88,7 +88,8 @@ export async function handler(payload: SaveDrillPayload): Promise<string> {
     // Leave existing incident and demo records intact when drafting a replacement.
     if (!(await getIncident(issueKey))) {
       const jiraIssue = await getJiraIssue(issueKey, 'asUser');
-      if (jiraIssue) await upsertIncident(mapJiraIssueToIncident(jiraIssue));
+      // People are looked up in Jira or the Teamwork Graph on every read, so keep no copy here.
+      if (jiraIssue) await upsertIncident({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] });
     }
 
     const text = formatSaveDrillSuccess(

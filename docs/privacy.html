@@ -69,8 +69,8 @@
           <strong>In short:</strong> FireDrill runs entirely on Atlassian Forge. Your drills, drill attempts and
           incident notes are stored in Forge SQL inside Atlassian's cloud. The app sends no data to any server
           outside Atlassian — there are no external services, no analytics and no tracking. The only personal
-          data it stores is Atlassian account IDs (who played a drill) and the display names of the people who
-          resolved past incidents. It does not collect email addresses. Nothing is ever sold or used for marketing.
+          data it records is the Atlassian account ID of each person who played a drill. Drill text can also name
+          colleagues. It does not collect email addresses. Nothing is ever sold or used for marketing.
         </p>
       </div>
 
@@ -93,8 +93,7 @@
           <th>Incident memory</th>
           <td>When Rovo saves a drill from a Jira issue, a copy of that issue: its key, service, title and
             description text, the misstep to avoid and the verified fix if the description names them, when it
-            was resolved or created, and the Atlassian account ID and display name of its assignee. Demo
-            incidents are stored the same way, with made-up people.</td>
+            was resolved or created. Not its assignee. Demo incidents also include made-up people.</td>
         </tr>
         <tr>
           <th>Live-mode records</th>
@@ -120,11 +119,10 @@
 
       <h2>Personal data</h2>
       <p>
-        FireDrill stores personal data in three places. <strong>Drill attempts</strong> record the Atlassian account
+        FireDrill stores personal data in two places. <strong>Drill attempts</strong> record the Atlassian account
         ID of the person who played, an opaque identifier Atlassian already uses across your site.
-        <strong>Incident memory</strong> records the Atlassian account ID and the display name Jira shows for the
-        assignee of an issue that was turned into a drill. The responders shown on screen are looked up in Jira
-        and the Teamwork Graph each time, not read from this copy. <strong>Drill text</strong> can also name
+        The responders shown on screen are looked up in Jira and the Teamwork Graph each time and are not stored.
+        <strong>Drill text</strong> can also name
         people: a draft may suggest asking a colleague who resolved the incident. FireDrill does not collect email addresses, avatars or any
         other profile field, but text copied from an issue is stored as written.
       </p>

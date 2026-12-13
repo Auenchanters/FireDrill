@@ -167,8 +167,8 @@ Use these for the listing's data questions and the security self-assessment. The
 - **Does the app send data outside Atlassian?** No. No external servers, no third-party endpoints, no
   analytics, no tracking, no egress of any kind. The Marketplace edition makes no requests to non-Atlassian
   hosts.
-- **What personal data is stored?** Three things. On a drill attempt, the Atlassian account ID of the player.
-  On an incident record, the Atlassian account ID and Jira display name of the issue's assignee. In
+- **What personal data is stored?** Two things. On a drill attempt, the Atlassian account ID of the player.
+  In
   drill text, the names of colleagues a draft suggests asking. The app collects no email addresses, avatars or
   other profile data, but text copied from an issue is stored as written. A drill records only whether it came from the demo set, Rovo
   or a person, not who.

@@ -82,12 +82,14 @@ describe('save-drill-scenario action (FD-033)', () => {
   it('stores only the Jira snapshot for a new source, without proposed guidance or a draft link', async () => {
     const issue = { key: 'OPS-7', fields: {
       summary: 'Indexing stopped', description: 'Trap: Restarting the indexer', created: '2026-12-01T09:00:00Z',
+      assignee: { accountId: 'acc-1', displayName: 'Real Person' },
     } };
     getJiraIssueMock.mockResolvedValue(issue);
     const out = await saveDrillHandler({ issueKey: issue.key, scenarioJson: JSON.stringify(drill101Json) });
     expect(out).toContain('Saved draft DRILL-104');
     expect(getJiraIssueMock).toHaveBeenCalledWith(issue.key, 'asUser');
-    expect(upsertIncidentMock).toHaveBeenCalledWith(mapJiraIssueToIncident(issue));
+    expect(upsertIncidentMock).toHaveBeenCalledWith({ ...mapJiraIssueToIncident(issue), resolvedBy: [] });
+    expect(JSON.stringify(upsertIncidentMock.mock.calls)).not.toMatch(/acc-1|Real Person/);
   });
 
   it('returns structured error without throwing on malformed JSON', async () => {
