@@ -62,7 +62,7 @@
   <body>
     <main>
       <h1>FireDrill — Privacy Policy</h1>
-      <p class="meta">Last updated 11 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
+      <p class="meta">Last updated 13 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
 
       <div class="card">
         <p>
@@ -70,12 +70,12 @@
           incident notes are stored in Forge SQL inside Atlassian's cloud. The app sends no data to any server
           outside Atlassian — there are no external services, no analytics and no tracking. The only personal
           data it stores is Atlassian account IDs (who played a drill) and the display names of the people who
-          resolved past incidents. It stores no email addresses. Nothing is ever sold or used for marketing.
+          resolved past incidents. It does not collect email addresses. Nothing is ever sold or used for marketing.
         </p>
       </div>
 
       <h2>What FireDrill stores</h2>
-      <p>All of it lives in Forge SQL and Forge app storage, provisioned by Atlassian for your site:</p>
+      <p>All of it lives in Forge SQL, provisioned by Atlassian for your site:</p>
       <table>
         <tr>
           <th>Drills</th>
@@ -86,22 +86,25 @@
         <tr>
           <th>Drill attempts</th>
           <td>Which drill was played, the Atlassian account ID of the player, the choices made, the simulated
-            time taken, the score and band, and which mistakes were hit.</td>
+            time taken, the score and band, which mistakes were hit, and when it finished. Playing a draft preview to the
+            end is recorded too.</td>
         </tr>
         <tr>
           <th>Incident memory</th>
-          <td>For each past incident: the Jira issue key, service, title, symptoms, the misstep to avoid, the
-            verified fix, an excerpt of the postmortem or a reference to the runbook, when it happened, and the
-            Atlassian account ID and display name of each person who resolved it.</td>
+          <td>When Rovo saves a drill from a Jira issue, a copy of that issue: its key, service, title and
+            description text, the misstep to avoid and the verified fix if the description names them, when it
+            was resolved or created, and the Atlassian account ID and display name of its assignee. Demo
+            incidents are stored the same way, with made-up people.</td>
         </tr>
         <tr>
           <th>Live-mode records</th>
-          <td>The issue keys FireDrill has already commented on, so it never comments twice.</td>
+          <td>The issue keys FireDrill has already commented on, which past incident it named and when, so it does
+            not repeat itself.</td>
         </tr>
         <tr>
           <th>Settings</th>
-          <td>Your choices for how an incident is recognised (issue type and label) and the match threshold for
-            live mode.</td>
+          <td>Your choices for how an incident is recognised (issue type and label), the match threshold for live
+            mode, and whether demo data and the welcome message are on.</td>
         </tr>
       </table>
       <p>
@@ -109,34 +112,47 @@
         to turn into drills. Please do not paste anything into an incident or a drill that you would not want
         stored alongside your Jira data.
       </p>
+      <p>
+        <strong>Who can see it.</strong> Drills, including drafts, are shared with everyone who can open FireDrill on
+        your site, even people who cannot open the Jira issue a drill came from. Check a draft for anything
+        sensitive before you publish it.
+      </p>
 
       <h2>Personal data</h2>
       <p>
-        FireDrill stores two kinds of personal data. <strong>Drill attempts</strong> record the Atlassian account
+        FireDrill stores personal data in three places. <strong>Drill attempts</strong> record the Atlassian account
         ID of the person who played, an opaque identifier Atlassian already uses across your site.
-        <strong>Incident memory</strong> records, for each person who resolved a past incident, their Atlassian
-        account ID and the display name Jira shows for them, so the Readiness tab and the debrief can say who to
-        ask without a lookup on every screen. FireDrill does not store email addresses, avatars or any other
-        profile field.
+        <strong>Incident memory</strong> records the Atlassian account ID and the display name Jira shows for the
+        assignee of an issue that was turned into a drill. The responders shown on screen are looked up in Jira
+        and the Teamwork Graph each time, not read from this copy. <strong>Drill text</strong> can also name
+        people: a draft may suggest asking a colleague who resolved the incident. FireDrill does not collect email addresses, avatars or any
+        other profile field, but text copied from an issue is stored as written.
       </p>
       <p>
         FireDrill shows readiness <strong>per service</strong>: how many of a service's responders have passed
-        its drills. It does not rank, score or compare individual people, and it has no leaderboard.
+        its drills, and which of them have. Your own score appears in your debrief and is not shown to others.
+        FireDrill does not rank or compare individual people, and it has no leaderboard.
       </p>
 
       <h2>What FireDrill reads</h2>
       <ul>
-        <li><strong>Jira</strong> — issues, their fields and comments, and user display names, through Atlassian's
-          Jira REST API with the scopes shown when you install the app. FireDrill writes to Jira in exactly two
-          cases: the single live-mode comment on a matching incident, and the demo content you ask it to create.</li>
+        <li><strong>Jira</strong> — issues and their fields, including the assignee's display name, through Atlassian's
+          Jira REST API with the scopes shown when you install the app. Screens, Rovo and coding agents read Jira
+          <em>as you</em>. FireDrill writes to Jira in exactly one case: the live-mode comment on a matching
+          incident.</li>
+        <li><strong>Live mode</strong> — when an incident issue is created, FireDrill reads resolved incidents
+          <em>as the app</em>, not as a person, and may comment with the key, title, misstep, fix and assignee
+          of the closest match. If the app can read projects that some people cannot, that comment can show them
+          details from an issue they could not open themselves.</li>
         <li><strong>Atlassian Teamwork Graph</strong> — people who resolved a service's incidents, and linked
-          pages. These queries run <em>as you</em>, with your own permissions, from a screen you have open; they
-          never run in the background.</li>
+          pages. These queries run <em>as you</em>, with your own permissions, when you open a screen or ask
+          Rovo or a connected coding agent; they never run in the background.</li>
         <li><strong>Rovo</strong> — when you ask the FireDrill Incident Coach to turn an incident into a drill,
           Rovo (Atlassian's own AI) reads that incident and writes a draft. FireDrill makes no AI calls of its
           own and sends nothing to any AI service outside Atlassian. Whether a draft is legal is decided by a
-          deterministic validator in the app, not by a model, and a person has to publish it before anyone can
-          play it.</li>
+          deterministic validator in the app, not by a model, and a person has to publish it before it
+          joins the drill list, counts towards readiness or is offered as advice. Anyone with access can preview a
+          draft.</li>
         <li><strong>Confluence</strong> — not used by the Marketplace edition of FireDrill. The hackathon judging
           edition of the same app can additionally read Confluence pages for postmortems and runbooks, when an
           admin has connected Confluence.</li>
@@ -161,22 +177,22 @@
         FireDrill can expose a read-only MCP server so a coding agent (for example Claude Code or Cursor) can ask
         "has this error happened before?" and get the matching past incident, the misstep and the verified fix.
         It is off until a site admin turns on external MCP access for the app, the tools it exposes are read-only,
-        and every request is made with the permissions of the Atlassian account that connected the agent.
+        and every request to Jira is made with the permissions of the Atlassian account that connected the agent.
+        Advice from published drills is shared with everyone, as described above.
       </p>
 
       <h2>Keeping and deleting data</h2>
       <ul>
-        <li>FireDrill keeps drills, attempts and incident memory until you delete them or uninstall the app.</li>
+        <li>FireDrill keeps drills, attempts and incident memory until you uninstall the app. It does not yet have a
+          way to delete a single drill, attempt or incident record.</li>
         <li><strong>Uninstalling</strong> FireDrill ends our access to your data and hands its deletion to the
           Forge platform: Atlassian soft-deletes the app's storage, keeps a recoverable copy for a limited
           period so an accidental uninstall can be reversed, and then destroys it. See
           <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Data
           lifecycle for Forge-hosted storage</a>.</li>
         <li><strong>Clear demo data</strong>, in the app's Settings tab, removes everything the demo seeder
-          created, at any time.</li>
-        <li>Deleting FireDrill's copy of a drill or an incident record never changes the Jira issue it came
-          from.</li>
-        <li>To ask for specific records to be removed, contact us at the address below.</li>
+          created, at any time. Attempts people made on demo drills stay.</li>
+        <li>Removing FireDrill's data never changes the Jira issues it came from.</li>
       </ul>
 
       <h2>Changes to this policy</h2>

@@ -162,14 +162,15 @@ The Readiness tab: for each service, how many of its responders have passed its 
 Use these for the listing's data questions and the security self-assessment. They match
 [docs/privacy.html](privacy.html) and the Settings tab's privacy text — keep all three in step.
 
-- **Where does data live?** In Atlassian: Forge SQL and Forge app storage, inside the Atlassian cloud for the
+- **Where does data live?** In Atlassian: Forge SQL, inside the Atlassian cloud for the
   customer's site. The app runs entirely on Forge.
 - **Does the app send data outside Atlassian?** No. No external servers, no third-party endpoints, no
   analytics, no tracking, no egress of any kind. The Marketplace edition makes no requests to non-Atlassian
   hosts.
-- **What personal data is stored?** Two things. On a drill attempt, the Atlassian account ID of the player.
-  On an incident record, the Atlassian account ID and Jira display name of each person who resolved it. No
-  email addresses, avatars or other profile data. A drill records only whether it came from the demo set, Rovo
+- **What personal data is stored?** Three things. On a drill attempt, the Atlassian account ID of the player.
+  On an incident record, the Atlassian account ID and Jira display name of the issue's assignee. In
+  drill text, the names of colleagues a draft suggests asking. The app collects no email addresses, avatars or
+  other profile data, but text copied from an issue is stored as written. A drill records only whether it came from the demo set, Rovo
   or a person, not who.
 - **Is data sold or used for marketing?** No, never.
 - **Does the app use AI?** Rovo, Atlassian's own AI, writes drill drafts. The app makes no LLM calls of its
@@ -178,7 +179,8 @@ Use these for the listing's data questions and the security self-assessment. The
 - **Deletion:** uninstalling hands deletion to the Forge platform — Atlassian soft-deletes the app's storage,
   keeps a recoverable copy for a limited period, then destroys it
   (<https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/>).
-  "Clear demo data" in Settings removes the seeded demo content at any time.
+  "Clear demo data" in Settings removes the seeded demo content at any time. There is no delete for a single
+  drill, attempt or incident record yet.
 - **MCP:** the MCP server exposes read-only tools, and a site admin must enable external MCP before any
   coding agent can reach it.
 
