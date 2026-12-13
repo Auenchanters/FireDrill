@@ -176,14 +176,18 @@ resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceRea
     listDrills({ status: 'published' }),
   ]);
 
+  // readiness() ignores letter case, so list each service once under its first spelling.
+  const byName = new Map<string, string>();
+  for (const name of [
+    ...drills.map((d) => d.serviceName),
+    ...(settings.demoMode ? getAllDemoServices() : []),
+  ]) {
+    const key = name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, name);
+  }
   const serviceList = service
     ? [service]
-    : Array.from(
-        new Set([
-          ...drills.map((d) => d.serviceName),
-          ...(settings.demoMode ? getAllDemoServices() : []),
-        ]),
-      ).sort((a, b) => a.localeCompare(b));
+    : Array.from(byName.values()).sort((a, b) => a.localeCompare(b));
 
   if (serviceList.length === 0) return [];
 

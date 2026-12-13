@@ -110,6 +110,37 @@ describe('readiness (FD-021)', () => {
     ).toEqual(['demo-kabir', 'demo-priya']);
   });
 
+  it('ignores letter case in the requested and the published service name', () => {
+    const attempt: DrillAttempt = {
+      attemptId: 'a1',
+      drillId: 'DRILL-101',
+      accountId: 'demo-priya',
+      path: ['c1a', 'c2c', 'c3a'],
+      simulatedMttrMinutes: 7,
+      score: 100,
+      band: 'ready',
+      mistakesMade: [],
+      completedAt: '2026-12-03T10:00:00Z',
+    };
+    const other: DrillScenario = { ...drill101, drillId: 'DRILL-198', serviceName: 'checkout' };
+    for (const [asked, published] of [
+      ['CHECKOUT-API', 'checkout-api'],
+      ['checkout-api', 'Checkout-API'],
+    ]) {
+      const res = readiness(
+        asked,
+        checkoutResponders,
+        [attempt],
+        [{ ...drill101, serviceName: published }, other],
+        now,
+      );
+      expect(res.service).toBe(asked);
+      expect(res.publishedDrillIds).toEqual(['DRILL-101']);
+      expect(res.drilledCount).toBe(1);
+      expect(res.lastDrillAt).toBe(attempt.completedAt);
+    }
+  });
+
   it('returns null lastDrillAt and 0 drilledCount when there are no attempts', () => {
     const res = readiness('checkout-api', checkoutResponders, [], [drill101], now);
     expect(res.lastDrillAt).toBeNull();

@@ -17,7 +17,8 @@ import type { DrillAttempt, DrillScenario, MatchResult } from '../../src/shared/
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(), listAttempts: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
 }));
-vi.mock('../../src/services/jira', () => ({
+vi.mock('../../src/services/jira', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/services/jira')>(),
   searchResolvedServiceIssues: vi.fn(), searchResolvedIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/graph', () => ({ findRespondersViaGraph: vi.fn() }));
@@ -97,6 +98,15 @@ describe('read-only MCP actions (FD-035)', () => {
     expect(matches).not.toMatch(/HIDDEN-1|Hidden recovery step|Hidden warning/);
     expect(unpack(advice).data).toMatchObject({ verifiedSteps: [], knownTraps: [] });
     expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
+  });
+
+  it('reports the same readiness whatever letter case the caller uses', async () => {
+    for (const action of [findResponders, getReadiness]) {
+      const lower = unpack(await action({ serviceName: 'checkout-api' })).data;
+      const upper = unpack(await action({ serviceName: 'CHECKOUT-API' })).data;
+      expect(lower).toMatchObject({ drilledCount: 2, responderCount: 5 });
+      expect(upper).toEqual({ ...lower as object, service: 'CHECKOUT-API' });
+    }
   });
 
   it('limits runbook advice to the requested service and published drills', async () => {
