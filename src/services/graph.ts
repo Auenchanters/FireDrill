@@ -43,15 +43,13 @@ interface AssigneeResponse {
   errors?: unknown[];
 }
 
-function issueIdFromRow(row: GraphObjectRow): string | null {
-  if (typeof row.data?.issueId === 'string' && row.data.issueId.trim()) {
-    return row.data.issueId.trim();
-  }
-  if (typeof row.id === 'string') {
-    const match = /\/(\d+)$/.exec(row.id.trim());
-    if (match) return match[1];
-  }
-  return null;
+function issueIdFromRow(row: GraphObjectRow, issueByAri: ReadonlyMap<string, string>): string | undefined {
+  const issueId = typeof row.data?.issueId === 'string' ? row.data.issueId.trim() : undefined;
+  const ari = typeof row.id === 'string' ? row.id.trim() : undefined;
+  if (!ari) return issueId;
+  // Match the whole requested ARI, including site and resource type. Both IDs must agree.
+  const fromAri = issueByAri.get(ari);
+  return issueId && issueId !== fromAri ? undefined : fromAri;
 }
 
 export async function findRespondersViaGraph(
@@ -61,11 +59,10 @@ export async function findRespondersViaGraph(
   const ids = [...new Set(issueIds)].slice(0, MAX_GRAPH_ISSUES);
   if (!cloudId || !ids.length) return [];
 
-  const ariIds = ids.map((id) => `ari:cloud:jira:${cloudId}:issue/${id}`);
-  const requested = new Set(ids);
+  const issueByAri = new Map(ids.map((id) => [`ari:cloud:jira:${cloudId}:issue/${id}`, id]));
 
   try {
-    const res = await api.asUser().requestTeamworkGraph(ISSUE_ASSIGNEES_QUERY, { ids: ariIds });
+    const res = await api.asUser().requestTeamworkGraph(ISSUE_ASSIGNEES_QUERY, { ids: [...issueByAri.keys()] });
     if (!res.ok) {
       console.warn('FireDrill Graph responders: HTTP', res.status);
       return [];
@@ -73,17 +70,24 @@ export async function findRespondersViaGraph(
 
     const body = (await res.json()) as AssigneeResponse;
     const rows = body.data?.objects ?? [];
-    const assignees: GraphAssignee[] = [];
-    // GraphQL may return valid siblings alongside errors for individual items.
-    for (const [i, row] of rows.entries()) {
+    const byIssue = new Map<string, GraphAssignee | null>();
+    // A partial or reordered response cannot identify an issue by position.
+    for (const row of rows) {
       if (!row) continue;
-      const issueId = issueIdFromRow(row) ?? ids[i];
-      if (!issueId || !requested.has(issueId)) continue;
+      const issueId = issueIdFromRow(row, issueByAri);
+      if (!issueId || !ids.includes(issueId)) continue;
       const person = row.data?.assignee;
       if (typeof person?.accountId !== 'string' || !person.accountId.trim()) continue;
       if (typeof person.name !== 'string' || !person.name.trim()) continue;
-      assignees.push({ issueId, accountId: person.accountId, displayName: person.name });
+      const previous = byIssue.get(issueId);
+      if (previous === undefined) {
+        byIssue.set(issueId, { issueId, accountId: person.accountId, displayName: person.name });
+      } else if (previous && previous.accountId !== person.accountId) {
+        // Conflicting rows leave this issue to Jira, even if a third row follows.
+        byIssue.set(issueId, null);
+      }
     }
+    const assignees = [...byIssue.values()].filter((person) => person !== null);
     console.log('FireDrill Graph responders', {
       issues: ids.length,
       responders: new Set(assignees.map((a) => a.accountId)).size,

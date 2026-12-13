@@ -138,17 +138,51 @@ describe('resolved incident responders (FD-004)', () => {
     ]));
   });
 
-  it('falls back to the row position when a Graph row has neither issueId nor an ARI', async () => {
+  it('keeps both Jira assignees when a partial Graph response cannot identify its issue', async () => {
     userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
     graph.mockResolvedValue(ok({
       data: { objects: [{ id: 'not-an-ari', data: { assignee: { accountId: 'c', name: 'Cam' } } }] },
     }));
     const people = await getRespondersForService(service, user);
     expect(people).toHaveLength(2);
-    expect(people).toEqual(expect.arrayContaining([
-      { accountId: 'c', displayName: 'Cam', isDemo: false },
-      { accountId: 'b', displayName: 'Bea', isDemo: false },
-    ]));
+    expect(people).toEqual([fallback, { accountId: 'b', displayName: 'Bea', isDemo: false }]);
+  });
+
+  it('uses an explicit issue ID for a reordered row and ignores an unidentified sibling', async () => {
+    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+    graph.mockResolvedValue(ok({
+      data: {
+        objects: [
+          { data: { issueId: '124', assignee: { accountId: 'c', name: 'Cam' } } },
+          { data: { assignee: { accountId: 'd', name: 'Dee' } } },
+        ],
+      },
+    }));
+    expect(await getRespondersForService(service, user)).toEqual([
+      fallback, { accountId: 'c', displayName: 'Cam', isDemo: false },
+    ]);
+  });
+
+  it.each([
+    ['an ARI from another site', 'ari:cloud:jira:site-2:issue/123', undefined],
+    ['a different resource type', 'ari:cloud:jira:site-1:project/123', undefined],
+    ['a conflicting issue ID and ARI', 'ari:cloud:jira:site-1:issue/124', '123'],
+  ])('keeps the Jira assignee for %s', async (_, id, issueId) => {
+    graph.mockResolvedValue(ok({
+      data: { objects: [{ id, data: { issueId, assignee: { accountId: 'c', name: 'Cam' } } }] },
+    }));
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+  });
+
+  it('keeps Jira for conflicting assignees of one issue without dropping unambiguous siblings', async () => {
+    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+    const row = (issueId: string, name: string) => ({ data: { issueId, assignee: { accountId: name, name } } });
+    graph.mockResolvedValue(ok({
+      data: { objects: [row('123', 'Cam'), row('124', 'Dee'), row('123', 'Eve'), row('123', 'Cam')] },
+    }));
+    expect(await getRespondersForService(service, user)).toEqual([
+      fallback, { accountId: 'Dee', displayName: 'Dee', isDemo: false },
+    ]);
   });
 
   it('ignores Graph rows for issues that were not requested', async () => {

@@ -26,8 +26,10 @@ FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }
 2. [The responder service](../src/services/incidents.ts) uses numeric issue IDs from those results.
    It skips Graph without a cloud ID, a user flow or usable issue IDs. Live Mode never calls Graph.
 3. [The Graph client](../src/services/graph.ts) looks up the first 15 distinct ARIs in one static
-   `api.asUser().requestTeamworkGraph(query, { ids })` call. For each issue without a usable
-   Graph assignee, the service falls back to the assignee from the same Jira search.
+   `api.asUser().requestTeamworkGraph(query, { ids })` call. A row needs a requested issue ID
+   or the full requested issue ARI. When both are present they must agree. Missing identifiers,
+   an unmatched ARI or conflicting assignees leave the issue with its Jira assignee. The client
+   never guesses from row order. Other identified rows still contribute.
 4. Responders are deduplicated by account ID. Demo mode also includes the seeded roster.
    Real responders must come from the visible, resolved issues for that component. SQL incident
    memory alone cannot add names to Readiness.
