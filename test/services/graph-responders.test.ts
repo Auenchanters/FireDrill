@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler as getReadiness } from '../../src/actions/getServiceReadiness';
 import { getRespondersForService } from '../../src/services/incidents';
-import { getAllSettings, listIncidents } from '../../src/services/db';
+import checkout from '../../src/demo/drills/DRILL-101.json';
+import { getAllSettings, listDrills, listIncidents } from '../../src/services/db';
 import type { JiraIssueLike } from '../../src/services/jira';
+import type { DrillScenario } from '../../src/shared/types';
 
 const { userJira, appJira, graph } = vi.hoisted(() => ({
   userJira: vi.fn(), appJira: vi.fn(), graph: vi.fn(),
@@ -17,7 +19,7 @@ vi.mock('@forge/api', () => ({
 }));
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(),
-  listDrills: async () => [],
+  listDrills: vi.fn(),
   listIncidents: vi.fn(),
 }));
 
@@ -52,6 +54,7 @@ describe('resolved incident responders (FD-004)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(getAllSettings).mockResolvedValue(settings);
     vi.mocked(listIncidents).mockResolvedValue([]);
+    vi.mocked(listDrills).mockResolvedValue([]);
     userJira.mockImplementation(jiraWith([issue('123')]));
     appJira.mockImplementation(jiraWith([issue('123')]));
   });
@@ -152,6 +155,44 @@ describe('resolved incident responders (FD-004)', () => {
     userJira.mockImplementation(jiraWith([{ key: 'OPS-1' }, issue('OPS-2')]));
     expect(await getRespondersForService(service, user)).toEqual([fallback]);
     expect(graph).not.toHaveBeenCalled();
+  });
+
+  it('adds the assignee of a component-less issue whose published drill names the service', async () => {
+    const drill = (sourceIncidentId: string, extra: Partial<DrillScenario> = {}): DrillScenario => ({
+      ...checkout as DrillScenario, createdBy: 'rovo', serviceName: 'Search-API', sourceIncidentId, ...extra,
+    });
+    const searches: string[] = [];
+    userJira.mockImplementation(async (path: string, init?: { body: string }) => {
+      if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }]);
+      const { jql } = JSON.parse(init!.body) as { jql: string };
+      searches.push(jql);
+      return ok({ issues: jql.includes('component is EMPTY')
+        ? [issue('41', 'b', 'Bea'), issue('42', 'c', 'Cam'), issue('43', 'd', 'Dee')]
+        : [] });
+    });
+    graph.mockResolvedValue(ok({ data: {} }));
+    vi.mocked(listDrills).mockResolvedValue([
+      drill('ops-41'),
+      drill('OPS-43', { serviceName: 'billing' }),
+      drill('OPS-99'), // Its issue is hidden from this user or no longer resolved.
+    ]);
+
+    expect(await getRespondersForService(service, user)).toEqual([
+      { accountId: 'b', displayName: 'Bea', isDemo: false },
+    ]);
+    expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
+    expect(searches).toHaveLength(2);
+    expect(searches[1]).toBe('(labels = "incident") AND statusCategory = Done AND component is EMPTY ORDER BY resolved DESC');
+    expect(Object.values(graph.mock.calls[0][1])).toEqual(['ari:cloud:jira:site-1:issue/41']);
+  });
+
+  it('does not search again when the component search already found the drill source', async () => {
+    graph.mockResolvedValue(ok({ data: {} }));
+    vi.mocked(listDrills).mockResolvedValue([{
+      ...checkout as DrillScenario, createdBy: 'rovo', serviceName: service, sourceIncidentId: 'OPS-123',
+    }]);
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+    expect(userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql')).toHaveLength(1);
   });
 
   it('keeps demo responders on an empty site without pulling cached private assignees', async () => {

@@ -617,7 +617,7 @@ export function readiness(service: string, responders: {accountId:string;display
 - `publishedDrillIds` = published drills whose `serviceName` equals `service`, ignoring letter case (Rovo and MCP callers type the name). The Readiness tab lists such spellings as one service.
 - A responder is `drilled` if they have an attempt on one of those drills with `band === 'ready'` in the last 90 days.
 - `lastDrillAt` = latest `completedAt` of any attempt on those drills, or `null`.
-- Responders come from: demo mode → `responders.json`; real mode → Teamwork Graph (people assigned to resolved incidents of that service), falling back to Jira REST (assignees of resolved Incident issues with that component).
+- Responders come from: demo mode → `responders.json`; real mode → Teamwork Graph (people assigned to resolved incidents of that service), falling back to Jira REST (assignees of resolved Incident issues with that component, or with no component when a published drill made from the issue names the service).
 - **Never sort or present responders by score.** Sort by display name.
 
 ---
@@ -1034,7 +1034,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
-    - write:jira-work                     # demo seeder + one live-mode comment
+    - write:jira-work                     # one live-mode comment
     - read:jira-user
     - storage:app
     - read:graph:issue:jira

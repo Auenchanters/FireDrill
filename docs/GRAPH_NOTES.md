@@ -8,6 +8,7 @@ A responder shown in Readiness can come from Jira REST or demo data, so the scre
 
 1. [Jira](../src/services/jira.ts) searches for up to 50 resolved incidents with the requested
    component. The search uses the configured label and includes the issue type only when it exists.
+   Resolved issues without a component are added when a published drill made from them names the service.
 2. [The responder service](../src/services/incidents.ts) uses numeric issue IDs from those results.
    It skips Graph without a cloud ID, a user flow or usable issue IDs. Live Mode never calls Graph.
 3. [The Graph client](../src/services/graph.ts) looks up the first 15 distinct IDs in one

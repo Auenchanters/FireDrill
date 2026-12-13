@@ -180,7 +180,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
-    - write:jira-work                     # demo seeder + one live-mode comment
+    - write:jira-work                     # one live-mode comment
     - read:jira-user
     - storage:app
     - read:graph:issue:jira

@@ -141,7 +141,8 @@ function escapeJqlString(value: string): string {
 export function buildIncidentJql(
   settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
   siteIssueTypes: string[],
-  opts?: { onlyResolved?: boolean; component?: string },
+  // component: null finds issues that have none.
+  opts?: { onlyResolved?: boolean; component?: string | null },
 ): string {
   const typeLower = settings.incidentIssueType.trim().toLowerCase();
   const hasType =
@@ -159,7 +160,9 @@ export function buildIncidentJql(
   if (opts?.onlyResolved) {
     parts.push('statusCategory = Done');
   }
-  if (opts?.component) {
+  if (opts?.component === null) {
+    parts.push('component is EMPTY');
+  } else if (opts?.component) {
     parts.push(`component = "${escapeJqlString(opts.component)}"`);
   }
 
@@ -333,6 +336,15 @@ export async function searchResolvedServiceIssues(
     component: service,
   });
   return runJqlSearch(jql, 50, mode);
+}
+
+export async function searchResolvedIssuesWithoutComponent(
+  settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
+  mode: AuthMode = 'asUser',
+): Promise<JiraIssueLike[]> {
+  const issueTypes = await getSiteIssueTypes(mode);
+  const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: true, component: null });
+  return runJqlSearch(jql, 100, mode);
 }
 
 export async function postJiraComment(

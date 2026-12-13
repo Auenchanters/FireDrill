@@ -5,6 +5,7 @@ import { findRespondersViaGraph } from './graph';
 import {
   extractTrapAndFix,
   searchResolvedIncidents,
+  searchResolvedIssuesWithoutComponent,
   searchResolvedServiceIssues,
   UNKNOWN_SERVICE,
   type AuthMode,
@@ -103,11 +104,27 @@ export async function getRespondersForService(
 
   // One permission-filtered search supplies both the Graph inputs and REST fallback.
   // Cached real assignees may no longer be visible to this user or assigned to a resolved issue.
-  const issues = await searchResolvedServiceIssues(
-    service,
-    settings,
-    opts?.allowGraph ? 'asUser' : 'asApp',
+  const mode: AuthMode = opts?.allowGraph ? 'asUser' : 'asApp';
+  const [withComponent, drills] = await Promise.all([
+    searchResolvedServiceIssues(service, settings, mode),
+    listDrills({ status: 'published' }),
+  ]);
+
+  // An issue without a component gets its service from its published drill, as in
+  // enrichVisibleIncident. Search again only when such a drill could add someone.
+  const found = new Set(withComponent.map((issue) => issue.key.toUpperCase()));
+  const sources = new Set(
+    drills
+      .filter((d) => d.createdBy !== 'demo' && d.serviceName.toLowerCase() === service.toLowerCase())
+      .map((d) => d.sourceIncidentId.trim().toUpperCase())
+      .filter((key) => !found.has(key)),
   );
+  const withoutComponent = sources.size
+    ? (await searchResolvedIssuesWithoutComponent(settings, mode)).filter((issue) =>
+        sources.has(issue.key.toUpperCase()),
+      )
+    : [];
+  const issues = [...withComponent, ...withoutComponent];
   const issueIds = issues
     .map((issue) => issue.id)
     .filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id));
