@@ -66,8 +66,13 @@ describe('resolved incident responders (FD-004)', () => {
     userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
     graph.mockResolvedValue(ok({
       data: {
-        issue0: { assignee: { accountId: 'a', name: 'Alex from Graph' } },
-        issue1: null,
+        objects: [
+          {
+            id: 'ari:cloud:jira:site-1:issue/123',
+            data: { issueId: '123', assignee: { accountId: 'a', name: 'Alex from Graph' } },
+          },
+          null,
+        ],
       },
       errors: [{ message: 'private details' }],
     }));
@@ -82,13 +87,15 @@ describe('resolved incident responders (FD-004)', () => {
     expect(appJira).not.toHaveBeenCalled();
     expect(graph).toHaveBeenCalledTimes(1);
     const [query, variables] = graph.mock.calls[0];
-    expect(query).toContain('issue0: jiraWorkItem(id: $id0)');
-    expect(query).toContain('issue1: jiraWorkItem(id: $id1)');
-    expect(query).toContain('assignee { ... on AtlassianUser { accountId name } }');
+    expect(query).toContain('objects(ids: $ids)');
+    expect(query).toContain('... on JiraWorkItem');
+    expect(query).toContain('... on AtlassianUser');
     expect(query).not.toContain('site-1');
     expect(variables).toEqual({
-      id0: 'ari:cloud:jira:site-1:issue/123',
-      id1: 'ari:cloud:jira:site-1:issue/124',
+      ids: [
+        'ari:cloud:jira:site-1:issue/123',
+        'ari:cloud:jira:site-1:issue/124',
+      ],
     });
     expect(output).toContain('0 of 2 responders');
     expect(output).toContain('Alex from Graph');
@@ -100,7 +107,14 @@ describe('resolved incident responders (FD-004)', () => {
 
   it('prefers Graph for the same issue when the REST assignee differs', async () => {
     graph.mockResolvedValue(ok({
-      data: { issue0: { assignee: { accountId: 'b', name: 'Bea' } } },
+      data: {
+        objects: [
+          {
+            id: 'ari:cloud:jira:site-1:issue/123',
+            data: { issueId: '123', assignee: { accountId: 'b', name: 'Bea' } },
+          },
+        ],
+      },
     }));
     expect(await getRespondersForService(service, user)).toEqual([
       { accountId: 'b', displayName: 'Bea', isDemo: false },
@@ -109,18 +123,25 @@ describe('resolved incident responders (FD-004)', () => {
 
   it('uses Graph even for issues without REST assignees and deduplicates accounts', async () => {
     userJira.mockImplementation(jiraWith([{ id: '123', key: 'OPS-1' }, { id: '124', key: 'OPS-2' }]));
-    const row = { assignee: { accountId: 'a', name: 'Alex' } };
-    graph.mockResolvedValue(ok({ data: { issue0: row, issue1: row } }));
+    const person = { accountId: 'a', name: 'Alex' };
+    graph.mockResolvedValue(ok({
+      data: {
+        objects: [
+          { id: 'ari:cloud:jira:site-1:issue/123', data: { issueId: '123', assignee: person } },
+          { id: 'ari:cloud:jira:site-1:issue/124', data: { issueId: '124', assignee: person } },
+        ],
+      },
+    }));
     expect(await getRespondersForService(service, user)).toEqual([fallback]);
   });
 
   it('bounds Graph work without dropping later REST responders', async () => {
     const issues = Array.from({ length: 16 }, (_, i) => issue(String(100 + i), String(i)));
     userJira.mockImplementation(jiraWith([issues[0], ...issues]));
-    graph.mockResolvedValue(ok({ data: {} }));
+    graph.mockResolvedValue(ok({ data: { objects: [] } }));
     expect(await getRespondersForService(service, user)).toHaveLength(16);
     expect(graph).toHaveBeenCalledTimes(1);
-    const ids = Object.values(graph.mock.calls[0][1]);
+    const ids = (graph.mock.calls[0][1] as { ids: string[] }).ids;
     expect(new Set(ids).size).toBe(15);
     expect(ids).toHaveLength(15);
     expect(ids).not.toContain('ari:cloud:jira:site-1:issue/115');
@@ -129,8 +150,8 @@ describe('resolved incident responders (FD-004)', () => {
   it.each([
     ['HTTP failure', { ok: false, status: 403 }],
     ['GraphQL errors', ok({ errors: [{ message: 'denied' }] })],
-    ['null assignee', ok({ data: { issue0: { assignee: null } } })],
-    ['invalid user', ok({ data: { issue0: { assignee: { accountId: 'x' } } } })],
+    ['null assignee', ok({ data: { objects: [{ id: 'ari:cloud:jira:site-1:issue/123', data: { issueId: '123', assignee: null } }] } })],
+    ['invalid user', ok({ data: { objects: [{ id: 'ari:cloud:jira:site-1:issue/123', data: { issueId: '123', assignee: { accountId: 'x' } } }] } })],
     ['invalid JSON', { ok: true, json: async () => { throw new Error('invalid JSON'); } }],
   ])('falls back to Jira on %s', async (_, response) => {
     graph.mockResolvedValue(response);
@@ -184,7 +205,7 @@ describe('resolved incident responders (FD-004)', () => {
     expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
     expect(searches).toHaveLength(2);
     expect(searches[1]).toBe('(labels = "incident") AND statusCategory = Done AND component is EMPTY ORDER BY resolved DESC');
-    expect(Object.values(graph.mock.calls[0][1])).toEqual(['ari:cloud:jira:site-1:issue/41']);
+    expect((graph.mock.calls[0][1] as { ids: string[] }).ids).toEqual(['ari:cloud:jira:site-1:issue/41']);
   });
 
   it('does not search again when the component search already found the drill source', async () => {
