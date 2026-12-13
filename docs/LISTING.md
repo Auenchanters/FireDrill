@@ -1,8 +1,7 @@
 # Marketplace listing copy (FD-055)
 
 For the **free, Jira-only Marketplace edition** (App ID #2, BLUEPRINT section 26). Paste each block into the
-matching field in the Create app form. Copy here and the support email are final; some images are not (see
-"Open items" at the bottom).
+matching field in the Create app form. Copy, the support email and every image are final (see "Open items" at the bottom).
 
 **Field limits** (verified 11 Dec 2026 against
 <https://developer.atlassian.com/platform/marketplace/building-your-presence-on-marketplace/>): app name ≤60,

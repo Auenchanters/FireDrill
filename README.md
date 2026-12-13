@@ -13,7 +13,7 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-188_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-191_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
@@ -71,7 +71,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP matcher, live** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Rovo drill authoring, live** | A valid `DRILL-104` draft on the first try from a ~3.5 KB scenario | [BLUEPRINT V5](docs/BLUEPRINT.md#30-day-1-verification-list) |
-| **Unit and integration tests** | **188 passing** across 23 files, in CI on every push | [CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml) |
+| **Unit and integration tests** | **191 passing** across 23 files, in CI on every push | [CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml) |
 | **Fresh-site install** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
 ## Screenshots
@@ -97,7 +97,7 @@ Four entry points share **one set of six actions**, one drill engine and one mat
 - **Agents read, never write.** MCP exposes only the four read-only actions.
 - **Runs on Atlassian.** No external servers, no third-party fetches and no Forge LLM calls; Rovo supplies the AI, and data stays in Forge SQL.
 - **Permission-aware.** Incident text is returned only when the current user can see that Jira issue; Teamwork Graph is queried as the user and never from triggers.
-- **Two editions, one codebase.** `npm run build:judge` (Jira + Confluence + Graph) and `npm run build:marketplace` (free, Jira-only) generate the manifest from [`manifest.template.yml`](manifest.template.yml).
+- **Two editions, one codebase.** `npm run build:judge` (Jira + Teamwork Graph + Confluence) and `npm run build:marketplace` (free, Jira + Teamwork Graph, no Confluence) generate the manifest from [`manifest.template.yml`](manifest.template.yml).
 
 ## Why it is different
 
@@ -174,7 +174,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 188 tests, no network (Forge APIs mocked)
+npm test                              # 191 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -183,16 +183,16 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 | Command | Does |
 |---|---|
-| `npm run build:judge` | Generates `manifest.yml` and the edition flag for the full edition (Jira, Confluence, Teamwork Graph) |
-| `npm run build:marketplace` | The same for the free, Jira-only Marketplace edition |
+| `npm run build:judge` | Generates `manifest.yml` and the edition flag for the full edition (Jira, Teamwork Graph, Confluence) |
+| `npm run build:marketplace` | The same for the free Marketplace edition (Jira + Teamwork Graph, no Confluence) |
 | `npm run deploy:judge` | Build → test → typecheck → UI build → `forge lint` → `forge deploy`; any failure stops the chain |
 | `npm run deploy:marketplace` | The same checks, then deploy the Marketplace app to production |
 
-`manifest.yml` is generated and gitignored: edit [`manifest.template.yml`](manifest.template.yml). On Windows, run `forge` from PowerShell or cmd, not Git Bash.
+`manifest.yml` is generated and gitignored: edit [`manifest.template.yml`](manifest.template.yml). On Windows, run `forge` from PowerShell or cmd, not Git Bash. The same goes for `npm run deploy:judge` and `npm run deploy:marketplace`, which call `forge`: started from Git Bash (or an agent's bash tool) they delete the Forge login.
 
 ## Testing and quality
 
-- **188 tests across 23 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push and pull request.
+- **191 tests across 23 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push and pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
@@ -205,7 +205,7 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 - **Least privilege:** 10 scopes, listed and explained in [`manifest.template.yml`](manifest.template.yml); the Marketplace edition drops every Confluence scope.
 - **User-scoped reads:** incident details and Teamwork Graph queries run as the signed-in user. The only write to Jira is a single Live Mode comment.
 - **Account privacy:** player account IDs are reported to Atlassian weekly, and the attempts of closed accounts are deleted.
-- **Human in the loop:** AI output is validated and saved as a draft; nothing AI-written plays until a person publishes it.
+- **Human in the loop:** AI output is validated and saved as a draft; a draft can be previewed, but it joins the drill list, readiness and advice only after a person publishes it.
 - [Privacy policy](https://auenchanters.github.io/FireDrill/privacy.html) · [Security policy](SECURITY.md)
 
 ## Project structure

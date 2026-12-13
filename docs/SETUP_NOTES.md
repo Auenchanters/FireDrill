@@ -16,15 +16,15 @@ Two options (both come with Jira Cloud and Confluence Cloud, and make you site a
 ## 2. Install FireDrill
 
 - **Judges (install link):** Open the Judge production shareable install link while signed in as a **site admin**, and install FireDrill into **Jira** (and optionally **Confluence** for postmortem/runbook reading).
-- **Teammates (development build):**
+- **Teammates (development build):** needs Developer contributor access to the Judge app. `deploy:judge` builds, tests, lints and deploys the current code to `development`; run it from PowerShell or cmd, never Git Bash.
   ```powershell
-  npm run build:judge
+  npm run deploy:judge
   forge install --site <your-site>.atlassian.net -p Jira -e development
   forge install --site <your-site>.atlassian.net -p Confluence -e development
   ```
 - **Scopes granted (Judge edition, 10 total; verified in V11):**
   `read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`, `report:personal-data`, `read:graph:issue:jira`, `read:graph:user:atlassian`, `read:confluence-content.summary`, `read:confluence-content.all`, `search:confluence`.
-  *(The free Jira-only Marketplace edition omits the 3 Confluence scopes: 7 scopes total.)*
+  *(The free Marketplace edition omits the 3 Confluence scopes: 7 scopes total, including Teamwork Graph and `report:personal-data`.)*
 
 ## 3. Rovo (`FireDrill Incident Coach`)
 

@@ -857,7 +857,7 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 
 ## 18. Manifest template
 
-`manifest.template.yml` (P1). Lines ending in `# judge-only` are removed for the Marketplace edition by the build script. ⚠ Run `forge lint` on the generated file on Day 1 and fix syntax only, never meaning.
+`manifest.template.yml` (P1) is the source of truth; this copy is a guide and may lag it, so never paste it over the real file. Lines ending in `# judge-only` are removed for the Marketplace edition by the build script. ⚠ Run `forge lint` on the generated file on Day 1 and fix syntax only, never meaning.
 
 ```yaml
 app:
@@ -901,8 +901,9 @@ modules:
     - key: firedrill-privacy-report
       function: privacy-report-fn
       interval: day
-  sql:                                    # replace with the exact output of `forge module add`
+  sql:
     - key: firedrill-db
+      engine: mysql                       # V2: required by forge lint
   rovo:agent:
     - key: firedrill-coach-agent
       name: FireDrill Incident Coach
@@ -971,7 +972,7 @@ modules:
           description: Service or component name, e.g. checkout-api
     - key: find-service-responders
       name: Find Service Responders
-      function: find-service-responders-fn
+      function: find-responders-fn
       actionVerb: GET
       description: Returns people who resolved this service's past incidents and whether they have passed its drill.
       inputs:
@@ -982,7 +983,7 @@ modules:
           description: Service or component name, e.g. checkout-api
     - key: get-service-readiness
       name: Get Service Readiness
-      function: get-service-readiness-fn
+      function: service-readiness-fn
       actionVerb: GET
       description: Returns how many responders for a service have passed its drill, and when it was last drilled.
       inputs:
@@ -1029,9 +1030,9 @@ modules:
       handler: actions/matchPastIncident.handler
     - key: get-verified-runbook-fn
       handler: actions/getVerifiedRunbook.handler
-    - key: find-service-responders-fn
+    - key: find-responders-fn
       handler: actions/findServiceResponders.handler
-    - key: get-service-readiness-fn
+    - key: service-readiness-fn
       handler: actions/getServiceReadiness.handler
     - key: get-incident-details-fn
       handler: actions/getIncidentDetails.handler

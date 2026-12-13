@@ -14,7 +14,7 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187` → Rovo draft `DRILL-105` incorporated Confluence-only services, metrics, trap, and fix `PROMO_CACHE_STALE_WHILE_REVALIDATE=true`, verified live 13 Dec on `one-atlas-lyot.atlassian.net`).
 - [ ] **Privacy report** ran on a live site without an error (daily trigger deployed in `v3.0.0`+; check logs after 24h cycle). If not, delete the line marked `[PRIVACY]`.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
-- [ ] The test count matches the latest CI run (188 on 13 Dec).
+- [ ] The test count matches the latest CI run (191 on 13 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Remove the `[PRIVACY]` marker once confirmed. Fill every `TODO`.
 
@@ -77,7 +77,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers and no Forge LLM calls. Rovo writes drafts, and deterministic code decides whether a draft can
-be played. The drill engine, scoring, validator and matcher are plain TypeScript. 188 automated tests run on every push,
+be played. The drill engine, scoring, validator and matcher are plain TypeScript. 191 automated tests run on every push,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into
@@ -166,7 +166,7 @@ Services: search-api depends on search-index and product-db.
 ```
 
 Move the Bug to **Done**. In **Drill Library**, choose **New drill from an incident**, then **Turn into drill**, and send the
-prompt to the agent. When it has saved the draft, choose **Refresh**, then **Preview**, **Publish** and **Play**.
+prompt to the agent. When it has saved the draft, choose **Refresh**, then **Preview** (it opens the War Room). Go back to the **Drill Library** tab, **Publish** the draft, then **Play** it.
 
 To see FireDrill remember it, create one more Bug in the **same project**, labelled `incident`, with the summary
 `search-api: Search results empty after index rebuild (EmptyIndexError)`. The comment should name your first Bug and your

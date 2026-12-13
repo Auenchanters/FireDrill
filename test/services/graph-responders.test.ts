@@ -121,6 +121,47 @@ describe('resolved incident responders (FD-004)', () => {
     ]);
   });
 
+  it('credits a Graph row without issueId to the issue in its ARI, not to its position', async () => {
+    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+    graph.mockResolvedValue(ok({
+      data: {
+        objects: [
+          { id: 'ari:cloud:jira:site-1:issue/124', data: { assignee: { accountId: 'c', name: 'Cam' } } },
+        ],
+      },
+    }));
+    const people = await getRespondersForService(service, user);
+    expect(people).toHaveLength(2);
+    expect(people).toEqual(expect.arrayContaining([
+      fallback,
+      { accountId: 'c', displayName: 'Cam', isDemo: false },
+    ]));
+  });
+
+  it('falls back to the row position when a Graph row has neither issueId nor an ARI', async () => {
+    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+    graph.mockResolvedValue(ok({
+      data: { objects: [{ id: 'not-an-ari', data: { assignee: { accountId: 'c', name: 'Cam' } } }] },
+    }));
+    const people = await getRespondersForService(service, user);
+    expect(people).toHaveLength(2);
+    expect(people).toEqual(expect.arrayContaining([
+      { accountId: 'c', displayName: 'Cam', isDemo: false },
+      { accountId: 'b', displayName: 'Bea', isDemo: false },
+    ]));
+  });
+
+  it('ignores Graph rows for issues that were not requested', async () => {
+    graph.mockResolvedValue(ok({
+      data: {
+        objects: [
+          { id: 'ari:cloud:jira:site-1:issue/999', data: { issueId: '999', assignee: { accountId: 'z', name: 'Zed' } } },
+        ],
+      },
+    }));
+    expect(await getRespondersForService(service, user)).toEqual([fallback]);
+  });
+
   it('uses Graph even for issues without REST assignees and deduplicates accounts', async () => {
     userJira.mockImplementation(jiraWith([{ id: '123', key: 'OPS-1' }, { id: '124', key: 'OPS-2' }]));
     const person = { accountId: 'a', name: 'Alex' };
