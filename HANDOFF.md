@@ -1,6 +1,7 @@
 # HANDOFF
 
 ## 1. Status
+- 13 Dec 2026, ~22:10 IST · **Apoorv / Claude Code.** Cleared every pending item this machine can do: v3 upgrade of `chowdharyapoorv26txg` + raw MCP JSON check, FSRT and OpenGrep scans (clean, section 3), FD-055 closed (team dropped the Rovo screenshot, extra 3). Privacy-report log not yet due. 188/188 tests.
 - 13 Dec 2026, ~21:35 IST · **Pravardhan.** Finished all remaining P1/Pravardhan pre-freeze verification & deployment prep: proved **`FD-024` Confluence postmortem body incorporation** (`PLAT-33512` → `DRILL-105`), **`FD-025`/`FD-033` Draft Visibility Check + service inference** (`PLAT-33514` → `DRILL-107`/`DRILL-108`), **Demo Live Mode** (`PLAT-33513`) & **Rovo `INC-251` draft** (`DRILL-106`), **V7 Teamwork Graph** (`5a89163`), **V11**, **V12** & **V13** (`docs/SETUP_NOTES.md`), exported **`docs/img/architecture.png`** (`1920×1160`), deployed **Judge `dev v3.5.0` & `prod v3.0.0`** (Sharing active on `v3.0.0`), and staged **Marketplace `FireDrill for Jira` `prod v2.0.0`** (`8fba85a1-...`, 7 scopes, Runs on Atlassian eligible, verified `Not sharing`).
 - Last code commit: `5a89163`; CI & GitHub Pages green on `main`.
 - Tests & builds: **green on both editions** — `npm test` (**188/188** across 23 files on both Judge and Marketplace), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs` (13/13 OK), `forge lint` (**0 errors / 0 warnings** on both editions), both apps **Runs on Atlassian eligible**.
@@ -8,10 +9,12 @@
 
 ## 2. Goal right now
 **16 Dec "minimum winning version"** is **100% live-verified** on `one-atlas-lyot.atlassian.net` (`development v3.5.0`), both production Forge apps are deployed and Runs-on-Atlassian eligible, and both `[V7]` and `[FD-024]` are cleared in `docs/DEVPOST.md`.
-Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submission: upgrade Pratun's 2 v2 sites, verify `firedrill-privacy-report` logs after the first 24h cycle (`[PRIVACY]`), run two-user visibility + simultaneous-save checks (`FD-025`/`FD-033`), capture `FD-055` extra 3 (Rovo chat), run FSRT/OpenGrep scanners, submit Marketplace listing (`FD-006`), clean-site install-link test (`FD-007`), and record video (`FD-056`).
+Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submission: upgrade the 2 remaining v2 sites (Pratun), verify `firedrill-privacy-report` logs after the first 24h cycle (`[PRIVACY]`), run two-user visibility + simultaneous-save checks (`FD-025`/`FD-033`), submit Marketplace listing (`FD-006`), clean-site install-link test (`FD-007`), and record video (`FD-056`).
 
 ## 3. Done this session (Pravardhan, 13 Dec)
 - **Apoorv, 13 Dec (evening):** `forge install --upgrade -e production` on `chowdharyapoorv26txg.atlassian.net` (adds `report:personal-data`), `forge install list` shows v3 `Up-to-date`. Raw MCP `match-past-incident` JSON no longer lists INC-231. Issue panel on `KAN-14` renders the same on v3 as in `highlight-2-issue-panel.png` (`c9035d1`, taken on v2).
+- **Apoorv, 13 Dec (night), scanners:** **OpenGrep v2.1.0** (official Windows build, SHA-256 checked) with `opengrep-rules` javascript, typescript, generic/secrets and json over `src`, `static/main-ui/src`, `scripts`, `docs/listing`, manifest and package.json: 100 results, none actionable. 84 are `jsx-not-internationalized` (no i18n); `detect-non-literal-regexp` in `confluence.ts:124` is safe because the key is checked against `^[A-Za-z][A-Za-z0-9_]*-\d+$` first; `unsafe-formatstring` only shapes our own `console.warn` text in `jira.ts`; `^` ranges are pinned by `package-lock.json`; template-string hits in the capture scripts are intentional. **FSRT v0.1.0** (Linux build, in WSL) with all scanners including `secret-logging`: 0 vulns. A canary app with an `asApp()` call from a resolver was flagged (in .js and .ts), so the clean result is real. By hand: every user-triggered `getRespondersForService` passes `allowGraph: true` (runs `asUser`); only the Live Mode trigger uses `asApp`, as `SECURITY.md` says. Downloads deleted afterwards.
+- **Apoorv, 13 Dec (night):** FD-055 done (`1ab087e`): extra 3 (Rovo chat) dropped from `docs/LISTING.md`, so every listing image is ready for the Partner Portal. Privacy page rechecked against `privacyReport.ts` and `db.ts`: matches. `forge logs` 24h (prod and dev, 16:20 UTC): no `firedrill-privacy-report` line yet and no failure; dev shows the old Graph `jiraWorkItem` errors until 14:34 UTC, then only `responders: 1, errors: 0`.
 - **Judge `dev v3.5.0` & `prod v3.0.0` deployed (`5a89163`, `c696fd1`):** Provisioned fresh demo site `one-atlas-lyot.atlassian.net` (Jira + Confluence + Rovo), verified 10-scope install (**V11**) & fresh-site isolation (**FD-015**), confirmed Sharing with anyone active on Judge `production v3.0.0` in Developer Console.
 - **FD-004 / FD-023 (V7 proven live, `5a89163`):** Fixed `/graphql/twg` root query (`jiraWorkItem` undefined → static batch `objects(ids: [ID!]!)`), verified 5/5 live invocations logged `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` with scopes `read:graph:issue:jira` + `read:graph:user:atlassian`. Updated `docs/GRAPH_NOTES.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`.
 - **FD-034 (no-demo walkthrough proven live):** Demo cleared → Bug `PLAT-33510` (`incident`, `Done`) → Rovo drafted `DRILL-104` (5/5 ticks) → Published → Played (`?` costs, `100 · On-call ready`) → follow-up `PLAT-33511` got 1 Live Mode comment (`PLAT-33510` 80%, `DRILL-104`) + Issue Panel match & `Who knows search-api (1/1)`.
@@ -21,22 +24,21 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 - **V12, V13 & Devpost assets:** Wrote `docs/SETUP_NOTES.md` (`V13`), recorded `V12` (`FD-037` skipped intentionally) & `V13` in `docs/BLUEPRINT.md`, exported `docs/img/architecture.png` (`1920×1160`) from `docs/img/architecture.svg`, verified all 13 approval items from `FireDrill-approvals.zip` are closed and CI is green.
 
 ## 4. In progress
-- **FD-006 (Pravardhan + P6):** Marketplace `production v2.0.0` is deployed; remaining is filling Partner Portal listing from `docs/LISTING.md` + `docs/listing/` (after extra 3 Rovo shot), submitting by 18 Dec, and saving the review-ticket link.
+- **FD-006 (Pravardhan + P6):** Marketplace `production v2.0.0` is deployed; remaining is filling Partner Portal listing from `docs/LISTING.md` + `docs/listing/` (all images ready), submitting by 18 Dec, and saving the review-ticket link.
 - **FD-007 (Pratun, Pravardhan):** Judge `production v3.0.0` & install link are active; still need clean-site walkthrough via the install link by 19 Dec.
 - **FD-025 / FD-033 (Satwik):** Two-user visibility check (can open vs cannot open) and simultaneous-save check (`4d9ef0a`).
-- **Privacy scheduled trigger (`[PRIVACY]`):** Check `forge logs -e development --since 24h` after the first daily cycle for `firedrill-privacy-report: N reported, M closed`.
-- **FD-055 (Apoorv):** Capture **extra 3 (Rovo chat)** screenshot (1840×900, light mode, no PII) on `one-atlas-lyot.atlassian.net` or `one-atlas-snol.atlassian.net` with `node docs/listing/capture-live.mjs`.
+- **Privacy scheduled trigger (`[PRIVACY]`):** Check `forge logs -e development --since 24h` after the first daily cycle for `firedrill-privacy-report: N reported, M closed`. Not run yet at 16:20 UTC 13 Dec (deploy ~14:30 UTC); check after ~15:00 UTC 14 Dec, both `-e development` and `-e production`.
 
 ## 5. Next steps, in order
 **Mon 14 – Tue 15 Dec: finish remaining v3 checks**
 1. Upgrade v2 sites to v3: Pratun on `firedrill-au.atlassian.net` & `one-atlas-snol.atlassian.net` (`development`). Apoorv's `chowdharyapoorv26txg.atlassian.net` (`production`) is done (13 Dec).
-2. Check `[PRIVACY]` in `forge logs -e development --since 24h` (`firedrill-privacy-report: N reported, M closed`, no `failed`). Raw MCP JSON on v3 is done: 13 Dec, after Apoorv's upgrade, `match-past-incident` `RedisTimeoutError checkout-api` returned INC-204 (86) and INC-251 (47), no INC-231.
+2. After ~15:00 UTC 14 Dec, check `[PRIVACY]` in `forge logs -e development --since 24h` and `-e production` (`firedrill-privacy-report: N reported, M closed`, no `failed`). Raw MCP JSON on v3 is done: 13 Dec, after Apoorv's upgrade, `match-past-incident` `RedisTimeoutError checkout-api` returned INC-204 (86) and INC-251 (47), no INC-231.
 3. Satwik: two-user visibility & concurrent-save live checks (`FD-025`/`FD-033`).
 
-**Wed 16 – Thu 17 Dec: review, extra 3 shot, scanners**
+**Wed 16 – Thu 17 Dec: review**
 4. Team minimum winning version review (BLUEPRINT section 1 — all 6 items live-verified on `one-atlas-lyot.atlassian.net`).
-5. **FD-055:** capture `docs/listing/extra-3-rovo.png` (1840×900) on a Rovo site (`one-atlas-lyot` or `one-atlas-snol`).
-6. Run FSRT & OpenGrep scanners (`forge-security-review` / `forge-app-review`).
+5. ~~FD-055 extra 3~~ dropped 13 Dec (no Rovo screenshot); FD-055 done.
+6. ~~FSRT & OpenGrep scanners~~ done 13 Dec, clean (section 3). Re-run only if code changes before the freeze.
 
 **Fri 18 Dec: Marketplace submission & feature freeze 11:59 PM IST (`FD-006`)**
 7. Re-deploy `npm run deploy:marketplace` only if code changed after `5a89163`, complete Marketplace listing in Partner Portal, submit, and paste the **review-ticket link** into `docs/DEVPOST.md`. Never share App ID #2 by install link.
@@ -53,13 +55,13 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 
 ## 7. Waiting on a human
 - **Pratun:** `forge install --upgrade` on `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` (`development` v2 → v3).
-- **Apoorv:** v3 upgrade and raw MCP JSON check done 13 Dec. Extra 3 (`extra-3-rovo.png`) needs a Rovo site: Pratun or Pravardhan takes it with `node docs/listing/capture-live.mjs`, or adds Apoorv to `one-atlas-lyot`.
+- **Apoorv:** nothing pending; available for the 16 Dec review and video help.
 - **Satwik:** Confirm `forge lint -e development` on your box; run two-user visibility & concurrent-save checks (`FD-025`/`FD-033`).
 - **Aayush (Representative) & whole team:** Agree prize split in writing, pick **4 of 6** participation-swag names, collect full names & Devpost handles for `docs/DEVPOST.md`, submit early by 20 Dec.
 - **P4:** **FD-038** watch session recordings (V15).
 
 ## 8. Environment notes
-- **Public repo:** Never commit personal email addresses, tokens, passwords, or signed install-link secrets.
+- **Public repo:** Never commit personal email addresses (the support address in `docs/privacy.html` / `docs/LISTING.md` is deliberate, approvals item 9), tokens, passwords, or signed install-link secrets.
 - **Live deployed apps:**
   - Judge (`f3be7939-4a5e-4b32-a692-a221f60ea409`): `development` **`v3.5.0`**, `production` **`v3.0.0`** (Sharing enabled, Runs on Atlassian eligible). Sites: `one-atlas-lyot.atlassian.net` (`dev v3.5.0`, Jira + Confluence + Rovo, `Up-to-date`), `one-atlas-snol.atlassian.net` & `firedrill-au.atlassian.net` (`dev`, need v3 upgrade), `chowdharyapoorv26txg.atlassian.net` (`prod v3`, `Up-to-date`, Jira only; Forge suggests a Confluence install there, not needed). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
   - Marketplace (`8fba85a1-e582-472c-b812-dff16819b19c`, `FireDrill for Jira`): `production` **`v2.0.0`** (7 Jira-only scopes, Runs on Atlassian eligible; never share by install link).
@@ -67,4 +69,4 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 - **Tests:** `test/tooling/deploy-editions.test.mjs` pins exact `deploy:judge` and `deploy:marketplace` scripts in `package.json`; keep `node scripts/check-listing.mjs` green.
 
 ## 9. Usage at handoff
-Pravardhan / Antigravity: usage meter unavailable · Aayush / Claude Code: 5-hour 69%, weekly 80% · Apoorv / Claude Code: 5-hour 7%, weekly 44%, context 47%.
+Pravardhan / Antigravity: usage meter unavailable · Aayush / Claude Code: 5-hour 69%, weekly 80% · Apoorv / Claude Code: 5-hour 17%, weekly 65%, context 31%.
