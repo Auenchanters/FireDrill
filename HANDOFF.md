@@ -113,7 +113,7 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 | 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
 | 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |
-| 8 | Check the new privacy wording | Apoorv | waiting | | |
+| 8 | Check the new privacy wording | Apoorv | done | Yes, wording approved after item 7 (checked against the code) | Apoorv, 13 Dec |
 | 9 | Provide the support email | Apoorv | waiting | | |
 | 10 | How to handle personal-data reporting | Aayush (captain) | waiting | | |
 | 11 | Leave settings and publishing open to all users | Aayush (captain) | done | Yes, leave it for the hackathon | Aayush, 13 Dec |
