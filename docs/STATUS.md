@@ -41,7 +41,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-021 | `readiness()` + tests | 14 Dec | done (5ad831c) | Section 11. Never sort by score |
 | FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (`issuetype` detection, `isIncident` label fallback on `PLAT-33510`, ADF comment posted) |
 | FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | doing (Pratun) | `src/services/graph.ts` deployed (graceful `[]` fallback verified); V7 live query proof → `docs/GRAPH_NOTES.md` still pending |
-| FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` deployed & Confluence installed; needs test against a real Confluence postmortem/runbook page |
+| FD-024 | `confluence.ts` (judge edition) | 16 Dec | doing (Pratun) | `src/services/confluence.ts` deployed & Confluence installed; needs test against a real Confluence postmortem/runbook page `05e9236` (Aayush) combines the linked postmortem with the Jira text; live check still needed |
 | FD-025 | `listIncidents()` real-mode mapping + demo merge | 16 Dec | blocked (Judge verification) | Satwik · `970705b` limits incident reads to visible Jira issues and enabled demo data. `31b2f0c` resolves guidance from published drills and ignores old draft links. `2cc5da6` (Aayush) takes the service from the published drill when Jira has no component. Local rehearsal passed. [Live checks](BLUEPRINT.md#25-testing-and-qa) pending. |
 
 ## P4 Rovo, MCP & live mode
