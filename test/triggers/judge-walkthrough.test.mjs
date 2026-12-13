@@ -122,7 +122,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     ['with a Jira component', [{ name: 'search-api' }]],
   ])('matches the new drill with demo off, %s', async (_, components) => {
     const resolved = resolvedSearch(components);
-    // The published drill supplies its ID. Jira supplies the resolved issue's current service.
+    // The published drill supplies its ID, and the service when Jira has no component.
     const saved = { ...resolved, service: 'search-api', drillId: 'DRILL-407' };
     getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
     listDrills.mockResolvedValue([{
@@ -134,6 +134,8 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
 
     const text = await expectOneComment(followUp, resolved.id, saved.drillId);
     expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp');
+    expect(text).toContain(`Best match: ${resolved.id} (93%)`);
+    expect(text).toContain('on search-api.');
     expect(text).toContain('DO NOT: On-call restarted search-api twice');
     expect(text).toContain('VERIFIED FIX: Point the search alias back to the previous index (products_v41)');
   });

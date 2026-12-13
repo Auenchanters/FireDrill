@@ -167,12 +167,15 @@ export function buildIncidentJql(
   return `${parts.join(' AND ')} ${orderBy}`;
 }
 
+// Stands in for the service when a Jira issue has no component.
+export const UNKNOWN_SERVICE = 'general';
+
 export function mapJiraIssueToIncident(issue: JiraIssueLike): IncidentMemory {
   const summary = issue.fields?.summary ?? issue.key;
   const descText = adfToText(issue.fields?.description).trim();
   const { trap, verifiedFix } = extractTrapAndFix(descText);
   const service =
-    issue.fields?.components?.[0]?.name?.trim() || 'general';
+    issue.fields?.components?.[0]?.name?.trim() || UNKNOWN_SERVICE;
   const assignee = issue.fields?.assignee;
   const resolvedBy =
     assignee?.accountId && assignee?.displayName

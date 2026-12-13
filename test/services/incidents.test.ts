@@ -3,7 +3,7 @@ import checkout from '../../src/demo/drills/DRILL-101.json';
 import demo from '../../src/demo/incidents.json';
 import { getAllSettings, listDrills, listIncidents } from '../../src/services/db';
 import { listMergedIncidents } from '../../src/services/incidents';
-import { searchResolvedIncidents } from '../../src/services/jira';
+import { searchResolvedIncidents, UNKNOWN_SERVICE } from '../../src/services/jira';
 import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
 
 vi.mock('../../src/services/db', () => ({
@@ -130,6 +130,20 @@ describe('Jira visibility in incident memory (FD-025)', () => {
       id: visible.id, drillId: reviewed.drillId, trap: reviewed.doNotRepeatWarning,
       verifiedFix: reviewed.verifiedFixSummary, runbookRef: reviewed.runbookRef,
     }]);
+  });
+
+  it('takes the service from the published drill only when Jira has no component', async () => {
+    const unlabelled = { ...visible, service: UNKNOWN_SERVICE };
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([unlabelled]);
+    expect(await listMergedIncidents()).toMatchObject([{ id: visible.id, service: 'search-api' }]);
+
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([{ ...visible, service: 'search-web' }]);
+    expect(await listMergedIncidents()).toMatchObject([{ id: visible.id, service: 'search-web' }]);
+
+    // A draft is not reviewed yet, so its service name stays out as well.
+    vi.mocked(listDrills).mockResolvedValue([{ ...reviewed, status: 'draft' }]);
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([unlabelled]);
+    expect(await listMergedIncidents()).toEqual([unlabelled]);
   });
 
   it('restores the published demo link after a legacy save and removes draft-only links', async () => {

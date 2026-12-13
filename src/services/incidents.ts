@@ -6,6 +6,7 @@ import {
   extractTrapAndFix,
   searchResolvedIncidents,
   searchResolvedServiceIssues,
+  UNKNOWN_SERVICE,
   type AuthMode,
 } from './jira';
 
@@ -43,6 +44,8 @@ export function enrichVisibleIncident(
     : undefined;
   return {
     ...source,
+    // Without a Jira component, the reviewed drill is the only record of the service.
+    service: source.service === UNKNOWN_SERVICE ? drill.serviceName : source.service,
     trap: source.trap || (drill.doNotRepeatWarning === previous?.trap ? '' : drill.doNotRepeatWarning),
     verifiedFix: source.verifiedFix ||
       (drill.verifiedFixSummary === previous?.verifiedFix ? '' : drill.verifiedFixSummary),
