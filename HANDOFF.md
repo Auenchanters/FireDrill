@@ -4,13 +4,14 @@
 - 13 Dec 2026, ~20:55 IST · **Pravardhan.** Finished all remaining P1/Pravardhan pre-freeze verification & deployment prep: proved **`FD-024` Confluence postmortem body incorporation** (`PLAT-33512` → `DRILL-105`), **Demo Live Mode** (`PLAT-33513` → `INC-204`/`DRILL-101`), **V7 Teamwork Graph** (`5a89163`), **V11** (10-scope install), **V12** & **V13** (`docs/SETUP_NOTES.md`), exported **`docs/img/architecture.png`** (`1920×1160`), deployed **Judge `dev v3.5.0` & `prod v3.0.0`** (Sharing active on `v3.0.0`), and staged **Marketplace `FireDrill for Jira` `prod v2.0.0`** (`8fba85a1-...`, 7 scopes, Runs on Atlassian eligible, no install link).
 - Last code commit: `5a89163`; CI & GitHub Pages green on `main`.
 - Tests & builds: **green on both editions** — `npm test` (**188/188** across 23 files on both Judge and Marketplace), `npm run typecheck`, `npm run ui:build`, `node scripts/check-listing.mjs` (13/13 OK), `forge lint` (**0 errors / 0 warnings** on both editions), both apps **Runs on Atlassian eligible**.
-- **Existing v2 sites needing admin v3 upgrade:** `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` (Pratun, `development`); `chowdharyapoorv26txg.atlassian.net` (Apoorv, `production`). Fresh site `one-atlas-lyot.atlassian.net` (`development`, Jira + Confluence) is on `v3.5.0` (`Up-to-date`).
+- **Existing v2 sites needing admin v3 upgrade:** `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` (Pratun, `development`). `chowdharyapoorv26txg.atlassian.net` (Apoorv, `production`) **upgraded to v3 on 13 Dec** (`Up-to-date`). Fresh site `one-atlas-lyot.atlassian.net` (`development`, Jira + Confluence) is on `v3.5.0` (`Up-to-date`).
 
 ## 2. Goal right now
 **16 Dec "minimum winning version"** is **100% live-verified** on `one-atlas-lyot.atlassian.net` (`development v3.5.0`), both production Forge apps are deployed and Runs-on-Atlassian eligible, and both `[V7]` and `[FD-024]` are cleared in `docs/DEVPOST.md`.
 Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submission: upgrade the 3 existing v2 sites, verify `firedrill-privacy-report` logs after the first 24h cycle (`[PRIVACY]`), run two-user visibility + simultaneous-save + v3 raw MCP JSON checks (`FD-025`/`FD-033`), capture `FD-055` extra 3 (Rovo chat), run FSRT/OpenGrep scanners, submit Marketplace listing (`FD-006`), clean-site install-link test (`FD-007`), and record video (`FD-056`).
 
 ## 3. Done this session (Pravardhan, 13 Dec)
+- **Apoorv, 13 Dec (evening):** `forge install --upgrade -e production` on `chowdharyapoorv26txg.atlassian.net` (adds `report:personal-data`), `forge install list` shows v3 `Up-to-date`. Raw MCP `match-past-incident` JSON no longer lists INC-231. Issue panel on `KAN-14` renders the same on v3 as in `highlight-2-issue-panel.png` (`c9035d1`, taken on v2).
 - **Judge `dev v3.5.0` & `prod v3.0.0` deployed (`5a89163`, `c696fd1`):** Provisioned fresh demo site `one-atlas-lyot.atlassian.net` (Jira + Confluence + Rovo), verified 10-scope install (**V11**) & fresh-site isolation (**FD-015**), confirmed Sharing with anyone active on Judge `production v3.0.0` in Developer Console.
 - **FD-004 / FD-023 (V7 proven live, `5a89163`):** Fixed `/graphql/twg` root query (`jiraWorkItem` undefined → static batch `objects(ids: [ID!]!)`), verified 5/5 live invocations logged `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` with scopes `read:graph:issue:jira` + `read:graph:user:atlassian`. Updated `docs/GRAPH_NOTES.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`.
 - **FD-034 (no-demo walkthrough proven live):** Demo cleared → Bug `PLAT-33510` (`incident`, `Done`) → Rovo drafted `DRILL-104` (5/5 ticks) → Published → Played (`?` costs, `100 · On-call ready`) → follow-up `PLAT-33511` got 1 Live Mode comment (`PLAT-33510` 80%, `DRILL-104`) + Issue Panel match & `Who knows search-api (1/1)`.
@@ -28,8 +29,8 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 
 ## 5. Next steps, in order
 **Mon 14 – Tue 15 Dec: finish remaining v3 checks**
-1. Upgrade v2 sites to v3: Pratun on `firedrill-au.atlassian.net` & `one-atlas-snol.atlassian.net` (`development`); Apoorv on `chowdharyapoorv26txg.atlassian.net` (`production`).
-2. Check `[PRIVACY]` in `forge logs -e development --since 24h` (`firedrill-privacy-report: N reported, M closed`, no `failed`), and verify raw MCP `match-past-incident` JSON drops `INC-231` (score 1) on a v3 site.
+1. Upgrade v2 sites to v3: Pratun on `firedrill-au.atlassian.net` & `one-atlas-snol.atlassian.net` (`development`). Apoorv's `chowdharyapoorv26txg.atlassian.net` (`production`) is done (13 Dec).
+2. Check `[PRIVACY]` in `forge logs -e development --since 24h` (`firedrill-privacy-report: N reported, M closed`, no `failed`), . Raw MCP JSON on v3 is done: 13 Dec, after Apoorv's upgrade, `match-past-incident` `RedisTimeoutError checkout-api` returned INC-204 (86) and INC-251 (47), no INC-231.
 3. Satwik: two-user visibility & concurrent-save live checks (`FD-025`/`FD-033`).
 
 **Wed 16 – Thu 17 Dec: review, extra 3 shot, scanners**
@@ -52,7 +53,7 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 
 ## 7. Waiting on a human
 - **Pratun:** `forge install --upgrade` on `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` (`development` v2 → v3).
-- **Apoorv:** Approve v3 upgrade on `chowdharyapoorv26txg.atlassian.net` (`production` v2 → v3); capture `extra-3-rovo.png` (or coordinate with Pratun/Pravardhan on a Rovo site) and re-verify raw MCP JSON on v3.
+- **Apoorv:** v3 upgrade and raw MCP JSON check done 13 Dec. Extra 3 (`extra-3-rovo.png`) needs a Rovo site: Pratun or Pravardhan takes it with `node docs/listing/capture-live.mjs`, or adds Apoorv to `one-atlas-lyot`.
 - **Satwik:** Confirm `forge lint -e development` on your box; run two-user visibility & concurrent-save checks (`FD-025`/`FD-033`).
 - **Aayush (Representative) & whole team:** Agree prize split in writing, pick **4 of 6** participation-swag names, collect full names & Devpost handles for `docs/DEVPOST.md`, submit early by 20 Dec.
 - **P4:** **FD-038** watch session recordings (V15).
@@ -60,7 +61,7 @@ Remaining before the 18 Dec Marketplace submission & 20 Dec early Devpost submis
 ## 8. Environment notes
 - **Public repo:** Never commit personal email addresses, tokens, passwords, or signed install-link secrets.
 - **Live deployed apps:**
-  - Judge (`f3be7939-4a5e-4b32-a692-a221f60ea409`): `development` **`v3.5.0`**, `production` **`v3.0.0`** (Sharing enabled, Runs on Atlassian eligible). Sites: `one-atlas-lyot.atlassian.net` (`dev v3.5.0`, Jira + Confluence + Rovo, `Up-to-date`), `one-atlas-snol.atlassian.net` & `firedrill-au.atlassian.net` (`dev`, need v3 upgrade), `chowdharyapoorv26txg.atlassian.net` (`prod`, needs v3 upgrade). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+  - Judge (`f3be7939-4a5e-4b32-a692-a221f60ea409`): `development` **`v3.5.0`**, `production` **`v3.0.0`** (Sharing enabled, Runs on Atlassian eligible). Sites: `one-atlas-lyot.atlassian.net` (`dev v3.5.0`, Jira + Confluence + Rovo, `Up-to-date`), `one-atlas-snol.atlassian.net` & `firedrill-au.atlassian.net` (`dev`, need v3 upgrade), `chowdharyapoorv26txg.atlassian.net` (`prod v3`, `Up-to-date`, Jira only; Forge suggests a Confluence install there, not needed). MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
   - Marketplace (`8fba85a1-e582-472c-b812-dff16819b19c`, `FireDrill for Jira`): `production` **`v2.0.0`** (7 Jira-only scopes, Runs on Atlassian eligible; never share by install link).
 - **Windows PowerShell:** Use `npm.cmd` / `forge.cmd` if `.ps1` is blocked; **never run `forge` from Git Bash** (deletes `credentials.json`). Keep local `manifest.yml` on `judge` (`npm run build:judge`) after any Marketplace build.
 - **Tests:** `test/tooling/deploy-editions.test.mjs` pins exact `deploy:judge` and `deploy:marketplace` scripts in `package.json`; keep `node scripts/check-listing.mjs` green.

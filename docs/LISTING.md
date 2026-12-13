@@ -95,7 +95,7 @@ FireDrill matches a new incident against your past ones and comments with the ma
 **Screenshot:** [highlight-2-issue-panel.png](listing/highlight-2-issue-panel.png) · crop
 [highlight-2-issue-panel-crop.png](listing/highlight-2-issue-panel-crop.png). Live Jira issue `KAN-14` (a Task labelled
 `incident`, "RedisTimeoutError on checkout-api") with the FireDrill panel open: INC-204 at 81%, the trap, the verified
-fix, Turn into drill, and who knows `checkout-api`. Taken 13 Dec on Judge production `v2.1.0` with demo data, by
+fix, Turn into drill, and who knows `checkout-api`. Taken 13 Dec on Judge production v2 with demo data (identical on v3, checked after the upgrade), by
 `node docs/listing/capture-live.mjs` (you sign in; it never does).
 **Caption (≤220)**
 
