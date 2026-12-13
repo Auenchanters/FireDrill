@@ -109,7 +109,7 @@ Aayush (captain since 13 Dec) pauses new work until no row says `waiting`. Teamm
 | 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | done | All 6 accounts set as Admin on Developer Space `Auenchanters FireDrill` + both apps | Pratun, 13 Dec |
 | 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | Judge `development` `v2.4.0` deployed (`da36872`/`eb00c56`); fresh-site check + prod promote left | Pratun, 13 Dec |
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
-| 4 | Live Mode: only quote incidents from the same project | Satwik | waiting | | |
+| 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
 | 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
 | 7 | Stop storing assignee names | Apoorv | done | Yes, `FD-055: stop storing assignee names` | Apoorv, 13 Dec |

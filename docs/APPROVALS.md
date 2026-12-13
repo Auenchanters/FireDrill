@@ -8,7 +8,7 @@ the approvals zip. Statuses: `waiting`, `done`, `declined`, `blocked (<reason>)`
 | 1 | Give Apoorv and Satwik deploy access | Pratun or Utkarsh | done | Yes — Apoorv and Satwik confirmed as Admin contributors on Judge app (`f3be7939`) | Pratun, 13 Dec |
 | 2 | Deploy the latest code and check a fresh site | Pratun or Pravardhan | waiting | | |
 | 3 | War Room: hide the costs that give the trap away | Pratun | waiting | | |
-| 4 | Live Mode: only quote incidents from the same project | Satwik | waiting | | |
+| 4 | Live Mode: only quote incidents from the same project | Satwik | done | Yes, limit Live Mode comments to demo and same-project incidents | Satwik, 13 Dec |
 | 5 | Refuse drills for issues the user can't open | Satwik | waiting | | |
 | 6 | Accept or fix the two rare double-save races | Satwik | waiting | | |
 | 7 | Stop storing assignee names | Apoorv | waiting | | |

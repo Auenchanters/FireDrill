@@ -21,6 +21,10 @@ interface IssueCreatedEvent {
   issueKey?: string;
 }
 
+function projectOf(issueKey: string): string {
+  return issueKey.slice(0, issueKey.lastIndexOf('-')).toUpperCase();
+}
+
 // Live-mode trigger runs strictly as the app (NEVER calls Teamwork Graph).
 export async function handler(event: IssueCreatedEvent): Promise<void> {
   try {
@@ -45,8 +49,13 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
     if (!symptomText) return;
 
     const firstComponent = issue.fields?.components?.[0]?.name?.trim();
+    // The app can read projects that readers of this issue cannot, so a comment may only
+    // quote demo data or an incident from the same project.
     const memory = (await listMergedIncidents('asApp')).filter(
-      (inc) => inc.id !== issueKey && inc.jiraIssueKey !== issueKey,
+      (inc) =>
+        inc.id !== issueKey &&
+        inc.jiraIssueKey !== issueKey &&
+        (inc.isDemo || projectOf(inc.jiraIssueKey ?? inc.id) === projectOf(issueKey)),
     );
     if (memory.length === 0) return;
 

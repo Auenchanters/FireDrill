@@ -772,7 +772,7 @@ Owner P4 (`src/triggers/liveMode.ts`). Runs **as the app** (no Teamwork Graph).
 2. GET the issue (asApp): `issuetype`, `summary`, `description`, `components`.
 3. Stop unless `isIncident(issue, settings)`: type is `incidentIssueType` **or** label `incidentLabel` (section 12). Note: if the judge adds the label after creating the issue, `created` won't fire again; the judge steps say to add the label while creating.
 4. Stop if `hasLiveComment(issueKey)`.
-5. `matchIncidents(summary + description text, listIncidents(), { service: first component name })`.
+5. `matchIncidents(summary + description text, listIncidents(), { service: first component name })`, using only demo incidents and incidents from the new issue's own project. The app can read projects that the issue's readers cannot.
 6. Stop unless top score ≥ `matchThreshold` (60).
 7. POST one comment (ADF) with the template from section 13, ending with: *"— FireDrill (automatic, posted once). Practise it: <the matched incident's drillId>."* If the match has no drill, end with *"No drill yet: open the FireDrill panel → Turn into drill."* **Never hardcode a drill ID.**
 8. `recordLiveComment(issueKey, incidentId)`.

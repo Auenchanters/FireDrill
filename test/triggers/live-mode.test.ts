@@ -98,6 +98,26 @@ describe('live-mode trigger (FD-036)', () => {
     expect(postJiraCommentMock).not.toHaveBeenCalled();
   });
 
+  it('never quotes an incident from another project', async () => {
+    const real = (key: string): IncidentMemory => ({
+      ...demoIncidents[0], id: key, jiraIssueKey: key, isDemo: false,
+    });
+    getJiraIssueMock.mockResolvedValue({
+      key: 'SHOP-102',
+      fields: { labels: ['incident'], summary: 'RedisTimeoutError on checkout-api' },
+    });
+
+    listMergedIncidentsMock.mockResolvedValue([real('SECRET-1'), real('SHOP2-1')]);
+    await liveModeHandler({ issue: { key: 'SHOP-102' } });
+    expect(postJiraCommentMock).not.toHaveBeenCalled();
+
+    listMergedIncidentsMock.mockResolvedValue([real('SECRET-1'), real('SHOP-7')]);
+    await liveModeHandler({ issue: { key: 'SHOP-102' } });
+    expect(postJiraCommentMock).toHaveBeenCalledTimes(1);
+    expect(postJiraCommentMock.mock.calls[0][1]).toContain('SHOP-7');
+    expect(postJiraCommentMock.mock.calls[0][1]).not.toContain('SECRET-1');
+  });
+
   it('stays silent when best match score is below matchThreshold', async () => {
     getJiraIssueMock.mockResolvedValue({
       key: 'SHOP-101',

@@ -15,8 +15,9 @@ acknowledge reports within 72 hours.
 - Jira, Confluence and Teamwork Graph reads from screens, Rovo and MCP run **as the signed-in user**. Teamwork
   Graph is never queried from triggers.
 - Two things reach further than one user's Jira access. **Drills**, including drafts, are shared with everyone who
-  can open FireDrill on the site. **Live Mode** runs as the app, so its comment can name a past incident that some
-  readers of the new issue cannot open. Review both before using FireDrill on a site with restricted projects.
+  can open FireDrill on the site. **Live Mode** runs as the app and only names incidents from the new issue's own
+  project, but it can still name one hidden by issue-level security. Review both before using FireDrill on a site
+  with restricted projects.
 - Any user who can open FireDrill can publish drafts, change its settings and load or clear demo data. There is no
   separate admin role yet.
 - The MCP server exposes **only read-only** tools. Writing a drill is available to the Rovo agent alone, and
