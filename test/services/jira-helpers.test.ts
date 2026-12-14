@@ -76,5 +76,11 @@ Verified fix: Point the search alias back to products_v41, then re-run rebuild.
     expect(mapped.trap).toContain('restarted search-api twice');
     expect(mapped.verifiedFix).toContain('products_v41');
     expect(mapped.isDemo).toBe(false);
+
+    const slashParsed = extractTrapAndFix(
+      'Wrong move / trap: Flushing promo-redis.\nVerified fix / resolution: Set PROMO_CACHE_SWR=true.',
+    );
+    expect(slashParsed.trap).toBe('Flushing promo-redis.');
+    expect(slashParsed.verifiedFix).toBe('Set PROMO_CACHE_SWR=true.');
   });
 });

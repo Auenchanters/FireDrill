@@ -123,11 +123,11 @@ export function extractTrapAndFix(text: string): {
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!trap) {
-      const trapMatch = /^(?:trap|wrong move|do not)\s*:\s*(.+)$/i.exec(line);
+      const trapMatch = /^(?:trap|wrong move|do not)(?:\s*\/\s*(?:trap|wrong move|do not|mistake))?\s*:\s*(.+)$/i.exec(line);
       if (trapMatch) trap = trapMatch[1].trim();
     }
     if (!verifiedFix) {
-      const fixMatch = /^(?:verified fix|fix)\s*:\s*(.+)$/i.exec(line);
+      const fixMatch = /^(?:verified fix|fix)(?:\s*\/\s*(?:verified fix|fix|resolution))?\s*:\s*(.+)$/i.exec(line);
       if (fixMatch) verifiedFix = fixMatch[1].trim();
     }
   }

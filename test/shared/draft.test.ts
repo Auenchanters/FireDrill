@@ -127,6 +127,44 @@ describe('draft drills without AI (FD-059)', () => {
     expect(drill.verifiedFixSummary).toBe('Restore the alias.');
   });
 
+  it('handles slash-joined labels and parenthesized service dependencies from Confluence postmortems', () => {
+    const incident: IncidentMemory = {
+      ...judgeIncident,
+      id: 'PLAT-33512',
+      jiraIssueKey: 'PLAT-33512',
+      service: 'general',
+      title: 'Checkout promo codes returning 500',
+      symptoms: 'Checkout promo codes returning 500\nPromo validation failed during flash sale. See linked Confluence postmortem for root cause, trap, and verified fix.',
+      trap: '',
+      verifiedFix: '',
+    };
+    const postmortem =
+      'Confluence page "Postmortem PLAT-33512": Service: promo-service (depends on promo-redis, promo-db). ' +
+      'Symptoms: HTTP 500 on POST /promo/validate (1,450 errors/min, promo-redis eviction rate 98%). ' +
+      'Wrong move / trap: Flushing promo-redis triggered a full table scan on promo-db taking checkout-api down. ' +
+      'Verified fix: Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.';
+
+    const drill = build({ incident, postmortem, knownServices: ['checkout-api', 'auth-service'] });
+    expect(validateScenario(drill)).toEqual({ ok: true, errors: [] });
+    expect(drill.serviceName).toBe('promo-service');
+    expect(drill.services).toEqual([
+      { name: 'promo-service', dependsOn: ['promo-redis', 'promo-db'] },
+      { name: 'promo-redis', dependsOn: [] },
+      { name: 'promo-db', dependsOn: [] },
+      { name: 'checkout-api', dependsOn: ['promo-service'] },
+    ]);
+    expect(drill.alert.text).toBe('HTTP 500 on POST /promo/validate (1,450 errors/min, promo-redis eviction rate 98%).');
+    expect(drill.alert.text).not.toContain('Wrong move');
+    expect(drill.doNotRepeatWarning).toBe(
+      'Do not repeat this: Flushing promo-redis triggered a full table scan on promo-db taking checkout-api down.',
+    );
+    expect(drill.verifiedFixSummary).toBe(
+      'Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.',
+    );
+    expect(play(drill, ['c1a', 'c2b', 'c3a']).result.score).toBe(100);
+    expect(play(drill, ['c1b', 'c2a', 'c3a']).result.score).toBeLessThan(70);
+  });
+
   it('treats Resolved by as attribution, including on a flattened page', () => {
     const incident = { ...judgeIncident, symptoms: 'Search broke', trap: '', verifiedFix: '' };
     const byline = 'Confluence page "Postmortem": Wrong move: Flush the cache. Resolved by: Casey';
@@ -261,6 +299,10 @@ describe('draft text helpers', () => {
   it('parses a Services line with or without "depends on"', () => {
     expect(parseServicesLine('search-api depends on search-index and product-db.'))
       .toEqual({ primary: 'search-api', dependsOn: ['search-index', 'product-db'], all: ['search-api', 'search-index', 'product-db'] });
+    expect(parseServicesLine('promo-service (depends on promo-redis, promo-db).'))
+      .toEqual({ primary: 'promo-service', dependsOn: ['promo-redis', 'promo-db'], all: ['promo-service', 'promo-redis', 'promo-db'] });
+    expect(parseServicesLine('edge-gw (relies on auth-svc and rate-limiter)'))
+      .toEqual({ primary: 'edge-gw', dependsOn: ['auth-svc', 'rate-limiter'], all: ['edge-gw', 'auth-svc', 'rate-limiter'] });
     expect(parseServicesLine('checkout-api, redis-cache & orders-api'))
       .toEqual({ primary: 'checkout-api', dependsOn: [], all: ['checkout-api', 'redis-cache', 'orders-api'] });
     expect(parseServicesLine('')).toEqual({ primary: undefined, dependsOn: [], all: [] });

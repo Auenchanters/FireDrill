@@ -37,8 +37,10 @@ type LabelKind = keyof typeof LABELS;
 // Attribution ends the previous field, but a person's name cannot supply a fix.
 const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), 'resolved by', 'timeline', 'runbook', 'owner', 'detection', 'next steps'];
 const alt = (words: readonly string[]) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-const ANY_LABEL = /^[a-z' ]{2,24}:\s/i;
-const NEXT_LABEL = new RegExp(`(?:^|\\s)(?:${alt(ALL_LABELS)})\\s*:`, 'i');
+const ALL_LABEL_ALT = alt(ALL_LABELS);
+const SLASH_TAIL = `(?:\\s*\\/\\s*(?:${ALL_LABEL_ALT}))*`;
+const ANY_LABEL = /^[a-z' ]{2,24}(?:\s*\/\s*[a-z' ]{2,24})?:\s/i;
+const NEXT_LABEL = new RegExp(`(?:^|\\s)(?:${ALL_LABEL_ALT})${SLASH_TAIL}\\s*:`, 'i');
 
 // A flattened page can put several fields on one line, including an empty one.
 function fieldValue(rest: string): string {
@@ -55,12 +57,12 @@ function lines(text: string): string[] {
  */
 function firstLabeled(text: string, kind: LabelKind): string {
   const words = alt(LABELS[kind]);
-  const atStart = new RegExp(`^(?:${words})\\s*:\\s*(.+)$`, 'i');
+  const atStart = new RegExp(`^(?:${words})${SLASH_TAIL}\\s*:\\s*(.+)$`, 'i');
   for (const line of lines(text)) {
     const m = atStart.exec(line);
     if (m) return fieldValue(m[1]);
   }
-  const inline = new RegExp(`(?:^|[\\s.;])(?:${words})\\s*:\\s*(.+)`, 'i');
+  const inline = new RegExp(`(?:^|[\\s.;])(?:${words})${SLASH_TAIL}\\s*:\\s*(.+)`, 'i');
   const m = inline.exec(text.replace(/\s+/g, ' '));
   return m ? fieldValue(m[1]) : '';
 }
@@ -112,12 +114,13 @@ function mentions(text: string, name: string): boolean {
   return new RegExp(`(^|[^a-z0-9_-])${escapeRe(name)}($|[^a-z0-9_-])`, 'i').test(text);
 }
 
-/** "search-api depends on search-index and product-db." → primary + its dependencies. */
+/** "search-api depends on search-index and product-db." or "promo-service (depends on promo-redis, promo-db)." */
 export function parseServicesLine(line: string): { primary?: string; dependsOn: string[]; all: string[] } {
   const clean = stripEnd(line);
   const split = (s: string) =>
     s.split(/,|\band\b|&/i).map((x) => stripEnd(x).replace(/^the\s+/i, '')).filter((x) => /^[\w.-]{2,40}$/.test(x));
-  const dep = /^(.+?)\s+(?:depends|relies)\s+on\s+(.+)$/i.exec(clean);
+  const dep = /^(.+?)\s+(?:depends|relies)\s+on\s+(.+)$/i.exec(clean)
+    ?? /^(.+?)\s*\(\s*(?:depends|relies)\s+on\s+([^)]+)\)\s*$/i.exec(clean);
   if (dep) {
     const [primary] = split(dep[1]);
     const dependsOn = split(dep[2]).filter((d) => d !== primary);
