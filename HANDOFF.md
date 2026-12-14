@@ -1,60 +1,55 @@
 # HANDOFF
 
 ## 1. Status
-- **14 Dec 2026, 19:25 IST · Satwik / Antigravity** (continuing the Codex session cut off by usage limits) · last code commit is the handoff commit after `13bc198` on `main`. No Forge login, deployment, upgrade or submission. FD-038 done. **All offline FD-059 / FD-005 work is done**; only login, deploy, live-site and human tasks remain.
-- Both editions passed 238/238 tests in 24 files and typechecking. UI build, 27/27 local Chromium checks, 13/13 listing checks and the integration suite in 3 shuffled orders passed. Judge restored.
-- Judge passed offline Forge client lint with default runtime data. Authenticated lint last reported at `403ab92`. Check both editions again before deployment.
-- Last reported Forge versions still include Rovo (`5a89163`). Judge `f3be7939-…` dev v3.5.0 / prod v3.0.0, Marketplace `8fba85a1-…` prod v2.0.0. FD-059 needs a deployment and site upgrade.
+- **14 Dec 2026, ~19:55 IST · Pratun (Antigravity)** · **FD-059 deployed to Judge `development` `v3.6.0` + live Search walkthrough & `[PRIVACY]` verified.**
+- Both editions (`marketplace` and `judge`) passed **238/238** tests in 24 files, `typecheck`, `ui:build`, 13/13 listing checks, and authenticated `forge lint -e development` (0 issues). Judge restored in local workspace.
+- **Deployed & upgraded:** Judge `f3be7939-…` **`development` `v3.6.0`** (`Runs on Atlassian` eligible; minor version bump — no breaking major-version prompt). Upgraded `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` from v2 → v3 (`Up-to-date`), alongside `one-atlas-lyot.atlassian.net` (`Up-to-date` on v3). **Production** remains on Judge `v3.0.0` / Marketplace `v2.0.0` (old Rovo builds) until remaining dev checks pass and production is approved.
+- **Verified live (14 Dec):**
+  - **No-AI Search walkthrough (FD-059)** on `firedrill-au.atlassian.net` (`v3.6.0`, demo data cleared): `KAN-3` (`Bug`, `incident`, `Done`) → **Turn into drill** → `DRILL-104` (green validator ticks, Preview, Publish, Play clean path score `100`) → same-project follow-up `KAN-4` received 1 automatic Live Mode comment (`KAN-3` 93%, `DRILL-104`) + FireDrill issue panel match; **Turn into drill** on `KAN-3`'s issue panel also verified, zero errors in `forge logs`.
+  - **Daily privacy report (`[PRIVACY]`)** confirmed in `forge logs`: `production` (`2026-12-14T09:02:43.455Z`, `044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` (`2026-12-13T19:43:11.626Z`, `99fd6e2d-a671-4bda-b72a-61e5dadc855d`) both logged `firedrill-privacy-report: 1 reported, 0 closed`.
+- Prior session (`1aaef14`, 14 Dec, Satwik): all offline FD-059 / FD-005 / FD-038 work complete (238/238 tests, 27/27 local Chromium checks, SVG header logo, Rovo-free BLUEPRINT).
 
 ## 2. Goal right now
-Ship FD-059 on Judge development and verify the six items for the 16 Dec review. Load demo data, play DRILL-101, match via external MCP, draft from incident text without AI, check checkout-api readiness and run the no-demo walkthrough.
+Finish the remaining live checks on upgraded Judge `development` **`v3.6.0`** (two-user `FD-025`/`FD-033`, `PLAT-33512` Confluence guidance re-check on `one-atlas-lyot.atlassian.net`, external MCP without Rovo entitlement), then promote Judge & Marketplace to production ahead of the **Wed 16 Dec** minimum winning version review and **Fri 18 Dec** Marketplace submission + feature freeze.
 
 ## 3. Done this session
-- `5e47330` claimed FD-038 / FD-059. `b8a3236` recorded [V15](docs/BLUEPRINT.md#27-notes-from-the-session-videos) with links to all three sessions. The written Q&A confirms AI is optional. The admin MCP step belongs in the judge walkthrough.
-- `d316653` covers both MCP manifests, older drafts and linked postmortems. `e8cc32c` fixes ambiguous action labels, byline-only fixes, alert text and duplicate service edges. A rejected draft leaves no new incident or drill behind.
-- `13bc198` fixes stale draft previews and demo clearing in the UI. See [local browser checks](docs/qa/UI_SMOKE.md).
-- Handoff commit: header logo uses `static/icons/firedrill.svg` instead of the 🔥 emoji (rendered as an empty box without an emoji font) with a smoke check; BLUEPRINT drops the old agent manifest, prompts and Rovo judge steps (dated live evidence kept); UI_SMOKE updated to 27 checks.
-- Upstream protections remain in place for per-user Jira access, concurrent saves, published replacements, installation-specific issue types and per-issue Graph fallbacks. See [access tests](docs/qa/INCIDENT_ACCESS.md) and [Graph notes](docs/GRAPH_NOTES.md).
+- `d1de0b7`: claimed FD-059 dev deploy and live verification in `docs/STATUS.md`.
+- Ran authenticated `forge lint -e development` (0 issues) + 238/238 tests + typecheck on both Marketplace (`8fba85a1-…`) and Judge (`f3be7939-…`), plus `ui:build` and 13/13 listing checks.
+- Deployed Judge `development` **`v3.6.0`** (`Runs on Atlassian` eligible) and upgraded `firedrill-au.atlassian.net` and `one-atlas-snol.atlassian.net` from v2 → v3 (`report:personal-data` added; all 3 dev sites now `Up-to-date` on `v3.6.0`).
+- Verified README no-demo Search walkthrough end to end on `firedrill-au.atlassian.net` (`KAN-3` → `DRILL-104` → `100` → `KAN-4` 1 Live Mode comment + issue panel + issue-panel **Turn into drill**).
+- Confirmed `firedrill-privacy-report: 1 reported, 0 closed` live on both `production` and `development` logs; checked off `[FD-059]` and `[PRIVACY]` in `docs/DEVPOST.md` and updated `docs/STATUS.md`.
+- Prior Satwik session (`5e47330`..`1aaef14`): FD-038 V15 notes, MCP/legacy-draft/builder hardening, UI smoke 27/27, SVG header logo, Rovo-free BLUEPRINT.
 
 ## 4. In progress
-- Nothing half finished. Offline FD-005 / FD-059 work is closed; the rest needs Forge login or a live site.
-- **FD-059** landed in `b6710cc`, `1cbfb84`, `59d3b04`, `1c23a10` and `403ab92`. The issue panel and Library call `draftDrillFromIncident` → `src/services/drafting.ts` → `src/shared/draft.ts`. Live verification on this build is outstanding.
-- **FD-025 / FD-033** need two Jira users on the upgraded Judge development installation. No edits are half finished.
-- **FD-006 / FD-007** need a Marketplace submission with the updated assets and a clean-site walkthrough on the promoted Judge build.
-- **[PRIVACY]** awaits confirmation of the first daily `firedrill-privacy-report` run.
+- **FD-059**: offline + Judge dev `v3.6.0` deploy + isolated no-demo Search walkthrough done. Remaining before closing: `PLAT-33512` Confluence linked-postmortem re-check on `one-atlas-lyot.atlassian.net`, external MCP without-Rovo check, and production promotion (Judge + Marketplace).
+- **FD-025 / FD-033**: unblocked now that all dev sites are on `v3.6.0`; Satwik to run the two-user live checklist ([INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md)).
+- **FD-006 / FD-007**: Marketplace production redeploy (`FD-059` no-AI build) + Partner Portal submission (Pravardhan), and clean-site walkthrough on promoted Judge production (Sat 19 Dec).
 
 ## 5. Next steps, in order
-1. Apoorv pulls the latest `main` from PowerShell, runs `npm run build:judge`, checks authenticated Forge lint and deploys to the agreed development target. Module removal may require explicit major-version approval. Confirm the deployment version and upgrade the dev installation before testing.
-2. Run the [README Search walkthrough](README.md#turn-your-own-incident-into-a-drill) on an isolated site without demo data. Check green ticks, Preview, Publish, Play (dashboards → ask who knows → fix, score 100), one same-project follow-up comment, and **Turn into drill** in the issue panel. Recheck the linked Confluence guidance on `PLAT-33512` on its original site. Update [DEVPOST](docs/DEVPOST.md) L12/L14 and remove `[FD-059]` only after proof.
-3. Satwik runs [FD-025 / FD-033](docs/qa/INCIDENT_ACCESS.md) on the development build with two profiles and separate project permissions. Use fresh synthetic issues without competing matches. Record the build, A/B observations, keys and returned IDs in STATUS. Check the inferred service before and after replacement publication. Local tests alone cannot close either ticket.
-4. Apoorv checks external MCP on a site without a Rovo entitlement. Try `match-past-incident` from Claude Code after the admin enables external MCP. Record the result in SETUP_NOTES section 3 and BLUEPRINT section 30. Tell the team if the site needs Rovo.
-5. After the release checks and production approval, deploy Judge explicitly to production and run `npm run deploy:marketplace` for Marketplace production. Restore Judge with `npm run build:judge`. Pratun upgrades the team sites and runs FD-005. Keep the Marketplace app off install links.
-6. After 20:30 IST on 14 Dec, check `forge logs -e production --since 24h` and development for `firedrill-privacy-report: N reported, M closed`. Update DEVPOST L15 and remove `[PRIVACY]` on confirmation.
-7. Wed 16 Dec team review. If cuts are needed, start with Confluence, then Live Mode, then Readiness.
-8. Fri 18 Dec FD-006 submission and feature freeze. Sat 19 Dec FD-007 fresh-site test. Sun 20 Dec FD-009 early Devpost. Mon 21–Tue 22 Dec FD-056 video and FD-008 final form. Internal deadline Tue 22 Dec 8 PM IST.
+1. **Satwik (`FD-025` / `FD-033`):** Run [INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md) on upgraded Judge `development` `v3.6.0` with two Jira accounts and separate project permissions. Record build (`v3.6.0`), A/B observations, keys, and returned IDs in `docs/STATUS.md`.
+2. **Pravardhan / Apoorv (`FD-024` / `FD-059`):** On `one-atlas-lyot.atlassian.net` (already `Up-to-date` on `v3.6.0`), click **Turn into drill** on `PLAT-33512` and confirm the no-AI builder picks up the linked Confluence postmortem's `Wrong move:` / `Verified fix:` lines (`docs/DEVPOST.md` L14).
+3. **Apoorv (MCP entitlement):** Check external MCP (`match-past-incident` from Claude Code) on a site without a Rovo entitlement after admin enables external MCP. Record in `SETUP_NOTES` section 3 and `BLUEPRINT` section 30.
+4. **Production release (after steps 1–3 pass & team approves):** Deploy Judge explicitly to `production` (`v3.6.0` → prod), run `npm run deploy:marketplace` for Marketplace `production`, restore Judge with `npm run build:judge`. Pratun upgrades team sites and runs `FD-005` smoke tests. Keep Marketplace app off install links.
+5. **Wed 16 Dec** team review (if cuts needed: Confluence → Live Mode → Readiness). **Fri 18 Dec** `FD-006` Marketplace submission (save review-ticket link) & feature freeze. **Sat 19 Dec** `FD-007` clean-site install-link test. **Sun 20 Dec** `FD-009` early Devpost. **Mon 21–Tue 22 Dec** `FD-056` video (`docs/VIDEO.md`) & `FD-008` final Devpost (internal deadline Tue 22 Dec 8 PM IST).
 
 ## 6. Decisions and facts learned
-- FD-059 removed the paid Rovo agent and skill. The team dropped Best Agents. The four read-only tools still use `rovo:mcp`. External MCP without a Rovo entitlement remains unverified.
-- The fixed-rule builder needs a wrong move and a fix from the incident or linked postmortem. Missing guidance produces a request for the missing line. It prefers a component, then the Services line, then a known service. Choice order is stable per incident. The clean path is `c1a → c2b → c3a`. Earlier `createdBy: 'rovo'` rows remain readable.
-- The Library shares drafts and published drills site-wide, including their source keys. Jira access governs incident search and new draft requests. Preview records a play. Publication enables drill guidance and readiness. Use synthetic data only.
-- The checklist distinguishes overlapping clicks from a proven SQL retry. Local Jira and SQLite tests verify the guard logic. Actual Jira permissions and Forge SQL still need live checks.
-- Graph uses `objects(ids:)` as the user. Judge has 10 scopes, Marketplace 7. V1–V14 were verified on prior builds. V15 session notes are recorded in section 2.7.
+- FD-059 removed the paid Rovo agent and skill; removing `rovo:agent`, `rovo:skill`, and the 2 write actions deployed as minor version **`v3.6.0`** cleanly without forcing a major-version bump on v3 installations. The four read-only tools still use `rovo:mcp`. External MCP without a Rovo entitlement remains unverified.
+- Fixed-rule builder (`src/shared/draft.ts`) needs a wrong move and a fix from the incident or linked postmortem; clean path is `c1a → c2b → c3a`; earlier `createdBy: 'rovo'` rows remain readable.
+- Graph uses `objects(ids:)` as the user; Judge has 10 scopes, Marketplace 7. V1–V15 all verified (`V7`/`V11` on `v3.5.0`, `V15` in BLUEPRINT 2.7).
+- `firedrill-privacy-report` daily trigger is live and verified on both `production` and `development` (`1 reported, 0 closed`, 0 errors).
 
 ## 7. Waiting on a human
-- Apoorv owns the deployment, first live walkthrough, MCP entitlement check and production release.
-- Pratun owns site upgrades and daily smoke testing. Satwik needs the upgraded dev build and two test users for FD-025 / FD-033.
-- Pravardhan owns FD-006. Use the listing text and images from `1c23a10` and save the review-ticket link.
-- Aayush owns Devpost. Check the 238-test count against CI on the submitted revision. Confirm the prize split in writing, four swag names, full names and Devpost handles. Use [VIDEO.md](docs/VIDEO.md) for the no-AI scene.
+- **Satwik:** two-user `FD-025`/`FD-033` live check on upgraded Judge `development` `v3.6.0`.
+- **Apoorv / Pravardhan:** `PLAT-33512` Confluence re-check on `one-atlas-lyot.atlassian.net`, external MCP without-Rovo check, production release approval, and `FD-006` Marketplace Partner Portal submission (save review-ticket link).
+- **Pratun:** production site upgrades and daily `FD-005` smoke checks after production promotion.
+- **Aayush:** Devpost (`docs/DEVPOST.md` remaining `TODO`s: install link after prod promote, video link, Marketplace review ticket, full team names/Devpost handles, CI test count 238, prize split in writing, 4 swag names).
 
 ## 8. Environment notes
-- On Windows run Forge and deploy scripts in PowerShell or cmd. Git Bash can remove the login. Use `npm.cmd` if needed. Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
-- Fresh clone requires `npm ci` and `npm ci --prefix static/main-ui`. Generate `manifest.yml` from `manifest.template.yml`. Restore Judge after every Marketplace build.
-- For just the integration cases, run `npm test -- test/integration/judge-path.test.mjs`. Node 22's experimental SQLite warning is expected.
-- For the local UI, run `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <temporary-folder>` with Playwright and Chromium. Listing capture uses `node docs/listing/capture.mjs --only app`. Watch for font-only differences across operating systems. Satwik's WSL machine has no Playwright or Chromium installed now; the 27/27 run used a temporary install.
-- Judge MCP endpoint is `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
-
-- Finish the Vite build before linting. Concurrent lint can see an empty `dist`. Node 22.23.4 ran the offline Forge client rules with default runtime metadata. Standalone schema validation had flagged existing `app.rovo` on the earlier build. Forge documents this metadata and both current manifests retain it for MCP.
-- FSRT 0.1.1 reported no findings on either app build. OpenGrep 1.16.2 ran 46 rules on 53 matching files per edition with no file errors. Six flags concerned local scripts and one concerned the Jira cache now isolated by invocation, installation and mode. The later upstream merge only changed tests and docs.
+- **Public repo:** never write personal emails, tokens, or passwords in `HANDOFF.md` or anywhere else.
+- Active Judge installations (`f3be7939-4a5e-4b32-a692-a221f60ea409`): `development` **`v3.6.0`** (`Up-to-date` on `one-atlas-lyot.atlassian.net`, `firedrill-au.atlassian.net`, `one-atlas-snol.atlassian.net`); `production` `v3.0.0` (`Up-to-date` on `chowdharyapoorv26txg.atlassian.net`). Judge MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
+- On Windows run Forge and deploy scripts in PowerShell or cmd (never Git Bash — it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
+- Fresh clone requires `npm ci` and `npm ci --prefix static/main-ui`. Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
+- Local UI smoke: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>`. Listing capture: `node docs/listing/capture.mjs --only app`.
 
 ## 9. Usage at handoff
-Satwik · Codex hit its limit mid-handoff; Antigravity finished it. Usage figures unavailable.
+Pratun / Antigravity: usage figures unavailable.

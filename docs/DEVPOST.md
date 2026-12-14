@@ -9,14 +9,14 @@ that isn't in one of those.
 Anything still unchecked means deleting or changing the text it names.
 
 - [ ] **Install link** works on a clean site, with the build the video shows.
-- [ ] **Your own incident → drill, no AI (FD-059)**, re-run on a live site after the redeploy: Turn into drill → draft → Publish → Play 100 → follow-up gets 1 Live Mode comment. (13 Dec this passed with the old Rovo path: `PLAT-33510` → `DRILL-104` → `100` → `PLAT-33511`.) Until it passes live, keep the line in Accomplishments marked `[FD-059]`.
+- [x] **Your own incident → drill, no AI (FD-059)**, verified live 14 Dec on `firedrill-au.atlassian.net` (Judge `development` `v3.6.0`, demo data cleared): Bug `KAN-3` (`Done`) → **Turn into drill** (no AI) → `DRILL-104` (green validator ticks, Preview, Publish) → Play clean path (score `100`) → same-project follow-up `KAN-4` received 1 automatic Live Mode comment (`KAN-3` 93%, `DRILL-104`) + FireDrill issue panel match; **Turn into drill** from `KAN-3`'s issue panel also verified. (Prior Rovo proof on 13 Dec: `PLAT-33510` → `DRILL-104` → `100` → `PLAT-33511`.)
 - [x] **Teamwork Graph (V7)** returned a real person (13 Dec, `one-atlas-lyot.atlassian.net`, `v3.5.0`: `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` × 5).
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187` → the old Rovo draft `DRILL-105` used Confluence-only services, metrics, trap and fix `PROMO_CACHE_STALE_WHILE_REVALIDATE=true`, verified live 13 Dec on `one-atlas-lyot.atlassian.net`). Re-check after the FD-059 redeploy that **Turn into drill** on `PLAT-33512` picks up the page's `Wrong move:` / `Verified fix:` lines.
-- [ ] **Privacy report** ran on a live site without an error (daily trigger deployed in `v3.0.0`+; check logs after 24h cycle). If not, delete the line marked `[PRIVACY]`.
+- [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
-- [ ] Confirm the test count against CI on the submitted revision (227 locally on 14 Dec).
+- [ ] Confirm the test count against CI on the submitted revision (238 locally on 14 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
-- [ ] Remove the `[PRIVACY]` marker once confirmed. Fill every `TODO`.
+- [ ] Fill every remaining `TODO`.
 
 ## Form fields
 
@@ -100,8 +100,8 @@ including one that plays the whole judge walkthrough against a simulated Jira an
   right incident, the trap and the fix all five times.
 - Every demo incident, and the sample incident in our testing instructions, becomes a drill that scores 100 played well and
   under 70 if you repeat the wrong move, with no AI involved.
-- FireDrill tells Atlassian which account IDs it stores and deletes the attempts of closed accounts. `[PRIVACY]`
-- We cleared the demo data on a fresh site, wrote a new incident in Jira, played the drill built from it (score `100`), and saw Live Mode automatically warn on the follow-up incident. `[FD-059]`
+- FireDrill tells Atlassian which account IDs it stores and deletes the attempts of closed accounts.
+- We cleared the demo data on a fresh site, wrote a new incident in Jira, played the drill built from it (score `100`), and saw Live Mode automatically warn on the follow-up incident.
 
 ## What we learned
 
