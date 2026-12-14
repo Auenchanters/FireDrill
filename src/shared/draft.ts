@@ -37,6 +37,12 @@ type LabelKind = keyof typeof LABELS;
 const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), 'timeline', 'runbook', 'owner', 'detection', 'next steps'];
 const alt = (words: readonly string[]) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const ANY_LABEL = /^[a-z' ]{2,24}:\s/i;
+const NEXT_LABEL = new RegExp(`(?:^|\\s)(?:${alt(ALL_LABELS)})\\s*:`, 'i');
+
+// A flattened page can put several fields on one line, including an empty one.
+function fieldValue(rest: string): string {
+  return rest.split(NEXT_LABEL, 1)[0].trim();
+}
 
 function lines(text: string): string[] {
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -51,14 +57,11 @@ function firstLabeled(text: string, kind: LabelKind): string {
   const atStart = new RegExp(`^(?:${words})\\s*:\\s*(.+)$`, 'i');
   for (const line of lines(text)) {
     const m = atStart.exec(line);
-    if (m) return m[1].trim();
+    if (m) return fieldValue(m[1]);
   }
-  const inline = new RegExp(
-    `(?:^|[\\s.;])(?:${words})\\s*:\\s*(.+?)(?=\\s(?:${alt(ALL_LABELS)})\\s*:|$)`,
-    'i',
-  );
+  const inline = new RegExp(`(?:^|[\\s.;])(?:${words})\\s*:\\s*(.+)`, 'i');
   const m = inline.exec(text.replace(/\s+/g, ' '));
-  return m ? m[1].trim() : '';
+  return m ? fieldValue(m[1]) : '';
 }
 
 /** Cuts text to max characters at a word boundary, adding an ellipsis when it had to cut. */
@@ -160,9 +163,13 @@ function severity(text: string): 'Sev-1' | 'Sev-2' | 'Sev-3' {
 export function extractGuidance(source: DraftSource): { trap: string; fix: string } {
   const text = [source.incident.symptoms, source.postmortem ?? ''].join('\n');
   return {
-    trap: source.incident.trap.trim() || firstLabeled(text, 'trap'),
-    fix: source.incident.verifiedFix.trim() || firstLabeled(text, 'fix'),
+    trap: fieldValue(source.incident.trap) || firstLabeled(text, 'trap'),
+    fix: fieldValue(source.incident.verifiedFix) || firstLabeled(text, 'fix'),
   };
+}
+
+export function draftWarning(trap: string): string {
+  return `Do not repeat this: ${trap}`;
 }
 
 function significantWords(text: string): Set<string> {
@@ -389,7 +396,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     startNodeId: 'n1',
     nodes: { n1, n2, n3 },
     verifiedFixSummary: fix,
-    doNotRepeatWarning: `Do not repeat this: ${trap}`,
+    doNotRepeatWarning: draftWarning(trap),
     ...(runbook ? { runbookRef: runbook } : {}),
     status: 'draft',
     createdBy: 'template',

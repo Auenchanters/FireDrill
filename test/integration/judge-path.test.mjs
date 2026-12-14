@@ -389,6 +389,64 @@ describe('judge walkthrough, end to end', () => {
     expect(actionData(await getRunbook({ serviceName }))).toMatchObject({ verifiedSteps: [], knownTraps: [] });
   });
 
+  it('rebuilds from the current incident and switches inferred service only after publication', async () => {
+    const source = createBug(76, summary, { done: true, body: description });
+    const first = await call('draftDrillFromIncident', { issueKey: source });
+    expect(first).toMatchObject({ ok: true, serviceName: 'search-api' });
+    expect(await call('publishDrill', first)).toEqual({ ok: true });
+
+    world.issues.get(source).fields.description = textToAdf([
+      'Services: index-worker depends on product-db.',
+      'Mistake: Rebuilt the wrong shard.',
+      'Resolution: Resume the worker at the last checkpoint.',
+    ].join('\n'));
+    const second = await call('draftDrillFromIncident', { issueKey: source });
+    expect(second).toMatchObject({ ok: true, serviceName: 'index-worker' });
+    expect(await call('getDrill', second)).toMatchObject({
+      status: 'draft', createdBy: 'template',
+      verifiedFixSummary: 'Resume the worker at the last checkpoint.',
+      doNotRepeatWarning: 'Do not repeat this: Rebuilt the wrong shard.',
+    });
+    const match = async () => actionData(await matchPastIncident({ symptom: summary }))[0];
+    expect(await match()).toMatchObject({ service: 'search-api', drillId: first.drillId });
+    expect(await call('publishDrill', second)).toEqual({ ok: true });
+    expect(await match()).toMatchObject({
+      service: 'index-worker', drillId: second.drillId, verifiedFix: 'Resume the worker at the last checkpoint.',
+    });
+  });
+
+  it('refuses a replacement when the source no longer contains the required guidance', async () => {
+    const source = createBug(77, summary, { done: true, body: description });
+    const first = await call('draftDrillFromIncident', { issueKey: source });
+    expect(await call('publishDrill', first)).toEqual({ ok: true });
+    world.issues.get(source).fields.description = null;
+    const result = await call('draftDrillFromIncident', { issueKey: source });
+    expect(result).toMatchObject({
+      ok: false, errors: [expect.stringContaining('Wrong move:'), expect.stringContaining('Verified fix:')],
+    });
+    expect(await call('listDrills', { status: 'draft' })).toEqual([]);
+    expect((await loadIncidentDetails(source)).incident).toMatchObject({ trap: '', verifiedFix: '' });
+  });
+
+  it('keeps concurrent Turn into drill requests paired with their own visible source', async () => {
+    const first = createBug(78, 'Inventory cursor drift', { done: true, body: description });
+    const second = createBug(79, 'Missing product index', { done: true, body: description });
+    world.restrictedTo.set(first, judge.accountId);
+    const [a, denied, b] = await Promise.all([
+      call('draftDrillFromIncident', { issueKey: first }),
+      call('draftDrillFromIncident', { issueKey: first }, 'judge-2'),
+      call('draftDrillFromIncident', { issueKey: second }, 'judge-2'),
+    ]);
+    expect(denied).toMatchObject({ ok: false, errors: [expect.stringContaining('cannot open')] });
+    expect(a).toMatchObject({ ok: true, title: 'Inventory cursor drift' });
+    expect(b).toMatchObject({ ok: true, title: 'Missing product index' });
+    expect(a.drillId).not.toBe(b.drillId);
+    expect(await call('listDrills')).toHaveLength(2);
+    for (const [reply, key] of [[a, first], [b, second]]) {
+      expect(await call('getDrill', reply)).toMatchObject({ sourceIncidentId: key, title: reply.title, status: 'draft' });
+    }
+  });
+
   it('keeps every authorised draft when users save simultaneously', async () => {
     const source = createBug(60, summary, { done: true, body: description });
     const restricted = createBug(59, summary, { project: 'PRIVATE', done: true });

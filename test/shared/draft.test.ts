@@ -119,6 +119,23 @@ describe('draft drills without AI (FD-059)', () => {
     expect(c2a.clueOrBlastMessage).toBe('The promo cache never refreshed.');
   });
 
+  it('stops at the next label when a flattened postmortem starts with the wrong move', () => {
+    const incident = { ...judgeIncident, symptoms: 'Search broke', trap: '', verifiedFix: '' };
+    const postmortem = 'Wrong move: Flush the cache. Verified fix: Restore the alias. Services: search-api.';
+    const drill = build({ incident, postmortem });
+    expect(drill.doNotRepeatWarning).toBe('Do not repeat this: Flush the cache.');
+    expect(drill.verifiedFixSummary).toBe('Restore the alias.');
+  });
+
+  it.each([
+    ['Wrong move:\nVerified fix: Restore the alias.', 'Wrong move:'],
+    ['Verified fix: Wrong move: Flush the cache.', 'Verified fix:'],
+  ])('refuses an empty label instead of borrowing the next field in %s', (postmortem, missing) => {
+    const incident = { ...judgeIncident, symptoms: 'Search broke', trap: '', verifiedFix: '' };
+    const out = buildDraftScenario({ incident, postmortem }, OPTS);
+    expect(out).toMatchObject({ ok: false, errors: [expect.stringContaining(missing)] });
+  });
+
   it('is deterministic, and the right answer is not always the first button', () => {
     const source = { incident: incidents[0], postmortem: incidents[0].postmortem };
     expect(build(source)).toEqual(build(source));

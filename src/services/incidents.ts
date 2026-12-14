@@ -1,3 +1,4 @@
+import { draftWarning } from '../shared/draft';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
 import { getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
 import { getDemoRespondersForService } from './demo';
@@ -43,11 +44,13 @@ export function enrichVisibleIncident(
   const previous = !current.isDemo && sameIssue && saved.postmortem
     ? extractTrapAndFix(saved.postmortem)
     : undefined;
+  const copiedTrap = drill.doNotRepeatWarning === previous?.trap ||
+    (drill.createdBy === 'template' && previous?.trap && drill.doNotRepeatWarning === draftWarning(previous.trap));
   return {
     ...source,
     // Without a Jira component, the reviewed drill is the only record of the service.
     service: source.service === UNKNOWN_SERVICE ? drill.serviceName : source.service,
-    trap: source.trap || (drill.doNotRepeatWarning === previous?.trap ? '' : drill.doNotRepeatWarning),
+    trap: source.trap || (copiedTrap ? '' : drill.doNotRepeatWarning),
     verifiedFix: source.verifiedFix ||
       (drill.verifiedFixSummary === previous?.verifiedFix ? '' : drill.verifiedFixSummary),
     runbookRef: source.runbookRef ?? drill.runbookRef,

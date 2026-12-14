@@ -34,7 +34,10 @@ export type DraftOutcome =
  * Reads an incident as the signed-in person. Returns null when Jira does not show it to them,
  * unless it is a synthetic demo incident and demo mode is on.
  */
-export async function loadIncidentDetails(issueKey: string): Promise<IncidentDetails | null> {
+export async function loadIncidentDetails(
+  issueKey: string,
+  purpose: 'display' | 'draft' = 'display',
+): Promise<IncidentDetails | null> {
   const key = issueKey.trim();
   if (!key) return null;
 
@@ -52,9 +55,13 @@ export async function loadIncidentDetails(issueKey: string): Promise<IncidentDet
 
   const [drills, saved] = await Promise.all([
     listDrills({ status: 'published' }),
-    source.isDemo ? null : getIncident(source.id),
+    source.isDemo || purpose === 'draft' ? null : getIncident(source.id),
   ]);
-  const incident = enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
+  // A replacement must read the current source. The previous publication can supply
+  // advice for display, but must never fill missing fields or override a new Services line.
+  const incident = purpose === 'draft'
+    ? source
+    : enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
   // The Jira text says what people reported; the Confluence page usually says why it happened.
   let postmortem = incident.postmortem ?? '';
   if (isJudgeEdition()) {
@@ -120,7 +127,7 @@ export async function draftDrillFromIncident(issueKey: string): Promise<DraftOut
   const key = (issueKey ?? '').trim();
   if (!key) return { ok: false, errors: ['Pick an incident to draft a drill from.'] };
 
-  const details = await loadIncidentDetails(key);
+  const details = await loadIncidentDetails(key, 'draft');
   if (!details) {
     return { ok: false, errors: [`Source incident '${key}' does not exist or you cannot open it in Jira.`] };
   }
