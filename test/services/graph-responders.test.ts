@@ -222,7 +222,7 @@ describe('resolved incident responders (FD-004)', () => {
 
   it('adds the assignee of a component-less issue whose published drill names the service', async () => {
     const drill = (sourceIncidentId: string, extra: Partial<DrillScenario> = {}): DrillScenario => ({
-      ...checkout as DrillScenario, createdBy: 'rovo', serviceName: 'Search-API', sourceIncidentId, ...extra,
+      ...checkout as DrillScenario, createdBy: 'template', serviceName: 'Search-API', sourceIncidentId, ...extra,
     });
     const searches: string[] = [];
     userJira.mockImplementation(async (path: string, init?: { body: string }) => {
@@ -252,7 +252,7 @@ describe('resolved incident responders (FD-004)', () => {
   it('does not search again when the component search already found the drill source', async () => {
     graph.mockResolvedValue(ok({ data: {} }));
     vi.mocked(listDrills).mockResolvedValue([{
-      ...checkout as DrillScenario, createdBy: 'rovo', serviceName: service, sourceIncidentId: 'OPS-123',
+      ...checkout as DrillScenario, createdBy: 'template', serviceName: service, sourceIncidentId: 'OPS-123',
     }]);
     expect(await getRespondersForService(service, user)).toEqual([fallback]);
     expect(userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql')).toHaveLength(1);

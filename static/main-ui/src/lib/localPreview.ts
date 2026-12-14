@@ -1,9 +1,11 @@
 // Standalone browser preview adapter (used ONLY when opened outside a Forge iframe).
 // Never hardcodes demo IDs: reads everything dynamically from src/demo/* and src/shared/*.
+import { buildDraftScenario } from '@shared/draft';
 import { applyChoice, startState } from '@shared/engine';
 import { matchIncidents } from '@shared/matcher';
 import { readiness } from '@shared/readiness';
 import { scoreAttempt } from '@shared/score';
+import { validateScenario } from '@shared/validate';
 import type {
   Debrief,
   DrillAttempt,
@@ -20,6 +22,7 @@ import incidentsRaw from '@demo/incidents.json';
 import respondersRaw from '@demo/responders.json';
 import type {
   ContextInfo,
+  DraftOutcome,
   FireDrillSettings,
   IncidentIssueOption,
   IssueMatchResponse,
@@ -274,6 +277,31 @@ export async function localInvoke<T>(
         ...(payload as Partial<FireDrillSettings>),
       };
       return { ok: true } as T;
+    }
+
+    case 'draftDrillFromIncident': {
+      const key = String(payload?.issueKey ?? '');
+      const incident = store.incidents.find((i) => (i.jiraIssueKey ?? i.id) === key);
+      if (!incident) {
+        return { ok: false, errors: [`Source incident '${key}' is not in this preview.`] } as T;
+      }
+      const highest = store.drills
+        .map((d) => Number(/DRILL-(\d+)/.exec(d.drillId)?.[1] ?? 0))
+        .reduce((a, b) => Math.max(a, b), 100);
+      const drillId = `DRILL-${highest + 1}`;
+      const services = Array.from(new Set([incident.service, ...store.drills.flatMap((d) => d.services.map((s) => s.name))]));
+      const built = buildDraftScenario(
+        { incident, postmortem: incident.postmortem, knownServices: services },
+        { drillId, createdAt: new Date().toISOString() },
+      );
+      if (!built.ok) return built as T;
+      const check = validateScenario(built.scenario);
+      if (!check.ok) return { ok: false, errors: check.errors } as T;
+      store.drills.push(built.scenario);
+      const out: DraftOutcome = {
+        ok: true, drillId, title: built.scenario.title, serviceName: built.scenario.serviceName,
+      };
+      return out as T;
     }
 
     case 'listIncidentIssues': {

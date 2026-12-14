@@ -40,7 +40,7 @@ export interface DrillScenario {
   doNotRepeatWarning: string;
   runbookRef?: string;              // 'RB-checkout step 4' or a Confluence page id
   status: 'draft' | 'published';
-  createdBy: 'demo' | 'rovo' | 'human';
+  createdBy: 'demo' | 'template' | 'human' | 'rovo'; // 'rovo': drafts saved before 14 Dec 2026, read only
   createdAt: string;                // ISO
 }
 

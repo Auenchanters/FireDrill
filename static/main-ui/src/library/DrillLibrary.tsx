@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DrillScenario } from '@shared/types';
 import { validateScenario } from '@shared/validate';
-import { listIncidentIssues, openRovoCoach, publishDrill } from '../lib/api';
+import { draftDrillFromIncident, listIncidentIssues, publishDrill } from '../lib/api';
 import type { IncidentIssueOption } from '../lib/types';
 
 interface DrillLibraryProps {
@@ -59,6 +59,7 @@ export function DrillLibrary({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [incidentOptions, setIncidentOptions] = useState<IncidentIssueOption[]>([]);
   const [loadingIssues, setLoadingIssues] = useState(false);
+  const [draftingKey, setDraftingKey] = useState<string | null>(null);
 
   async function handlePublish(drillId: string) {
     setBusyId(drillId);
@@ -93,15 +94,22 @@ export function DrillLibrary({
   }
 
   async function handleTurnIntoDrill(issueKey: string) {
-    const prompt = `Turn ${issueKey} into a FireDrill drill.`;
-    const res = await openRovoCoach(prompt);
-    if (!res.opened && res.message) {
-      setInfoMsg(res.message);
-    } else {
-      setPickerOpen(false);
-      setInfoMsg(
-        `Opened Rovo Incident Coach for ${issueKey}. Once Rovo saves a draft, click Refresh to review and publish it.`,
-      );
+    setDraftingKey(issueKey);
+    setError(null);
+    setInfoMsg(null);
+    try {
+      const res = await draftDrillFromIncident({ issueKey });
+      if (res.ok) {
+        setPickerOpen(false);
+        setInfoMsg(`Draft ${res.drillId} saved from ${issueKey}. Preview it, then publish it below.`);
+        await onRefresh();
+      } else {
+        setError(`No draft saved for ${issueKey}:\n${res.errors.map((e) => `• ${e}`).join('\n')}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not draft a drill.');
+    } finally {
+      setDraftingKey(null);
     }
   }
 
@@ -118,7 +126,7 @@ export function DrillLibrary({
     <div>
       {error && (
         <div className="fd-section-msg error" role="alert">
-          <span>{error}</span>
+          <span style={{ whiteSpace: 'pre-wrap' }}>{error}</span>
           <button type="button" className="fd-btn" onClick={() => void onRefresh()}>
             Retry
           </button>
@@ -147,7 +155,7 @@ export function DrillLibrary({
         <div>
           <h2 style={{ margin: 0, fontSize: 17 }}>Drill Library</h2>
           <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
-            Rovo writes a draft; our validator checks every rule; you review and publish.
+            FireDrill drafts a drill from your incident's own text; our validator checks every rule; you review and publish.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -180,7 +188,7 @@ export function DrillLibrary({
             Pick a Jira incident to turn into a FireDrill draft
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtle)', marginBottom: 10 }}>
-            Rovo writes a draft; you review and publish.
+            FireDrill reads the incident's "Wrong move:" and "Verified fix:" lines and drafts a drill; you review and publish.
           </div>
           {loadingIssues ? (
             <div className="fd-skeleton" style={{ height: 42 }} />
@@ -210,9 +218,10 @@ export function DrillLibrary({
                   <button
                     type="button"
                     className="fd-btn fd-btn-primary"
+                    disabled={draftingKey !== null}
                     onClick={() => void handleTurnIntoDrill(item.key)}
                   >
-                    Turn into drill
+                    {draftingKey === item.key ? 'Drafting…' : 'Turn into drill'}
                   </button>
                 </div>
               ))}
@@ -226,7 +235,7 @@ export function DrillLibrary({
           <div className="fd-empty">
             <h3>No drills yet</h3>
             <p>
-              Seed three realistic outage drills to test the War Room immediately, or generate one from your own Jira incident with Rovo.
+              Seed three realistic outage drills to test the War Room immediately, or draft one from your own Jira incident.
             </p>
             <button
               type="button"
@@ -263,7 +272,7 @@ export function DrillLibrary({
                       <span className="fd-pill fd-pill-info">{drill.serviceName}</span>
                       {isDraft ? (
                         <span className="fd-pill fd-pill-warn">
-                          Draft{drill.createdBy === 'rovo' ? ' by Rovo' : ''}
+                          Draft
                         </span>
                       ) : (
                         <span className="fd-pill fd-pill-success">Published</span>

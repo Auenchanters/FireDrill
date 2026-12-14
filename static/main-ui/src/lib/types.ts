@@ -35,3 +35,7 @@ export interface LoadDemoCounts {
   drills: number;
   incidents: number;
 }
+
+export type DraftOutcome =
+  | { ok: true; drillId: string; title: string; serviceName: string }
+  | { ok: false; errors: string[] };

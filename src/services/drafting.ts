@@ -1,0 +1,133 @@
+// Drafts a drill from an incident the signed-in person can open. No AI: src/shared/draft.ts builds
+// the drill from the incident's own text, validateScenario checks it, and a person publishes it.
+import { buildDraftScenario } from '../shared/draft';
+import type { DrillScenario, IncidentMemory } from '../shared/types';
+import { validateScenario } from '../shared/validate';
+import { findPostmortemPage } from './confluence';
+import {
+  getAllSettings,
+  getIncident,
+  insertDrill,
+  listDrills,
+  nextDrillId,
+  upsertIncident,
+} from './db';
+import { isJudgeEdition } from './editionFlags';
+import { enrichVisibleIncident, publishedDrillsBySource } from './incidents';
+import { getJiraIssue, getLinkedUrls, mapJiraIssueToIncident } from './jira';
+
+const MAX_ID_ATTEMPTS = 10;
+
+export interface IncidentDetails {
+  incident: IncidentMemory;
+  /** Jira text plus the linked Confluence postmortem (Judge edition). */
+  postmortem: string;
+  /** The incident's service and the services of published drills. Never those of unpublished drafts. */
+  services: string[];
+}
+
+export type DraftOutcome =
+  | { ok: true; drillId: string; title: string; serviceName: string }
+  | { ok: false; errors: string[] };
+
+/**
+ * Reads an incident as the signed-in person. Returns null when Jira does not show it to them,
+ * unless it is a synthetic demo incident and demo mode is on.
+ */
+export async function loadIncidentDetails(issueKey: string): Promise<IncidentDetails | null> {
+  const key = issueKey.trim();
+  if (!key) return null;
+
+  let source: IncidentMemory | undefined;
+  const jiraIssue = await getJiraIssue(key, 'asUser');
+  if (jiraIssue) {
+    source = mapJiraIssueToIncident(jiraIssue);
+  } else if ((await getAllSettings()).demoMode) {
+    // A missing Jira response may mean access was revoked. Only the enabled
+    // synthetic fixtures may be read directly from incident memory.
+    const saved = await getIncident(key);
+    if (saved?.isDemo && saved.id === key) source = saved;
+  }
+  if (!source) return null;
+
+  const [drills, saved] = await Promise.all([
+    listDrills({ status: 'published' }),
+    source.isDemo ? null : getIncident(source.id),
+  ]);
+  const incident = enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
+  // The Jira text says what people reported; the Confluence page usually says why it happened.
+  let postmortem = incident.postmortem ?? '';
+  if (isJudgeEdition()) {
+    const linkedUrls = jiraIssue ? await getLinkedUrls(source.id, 'asUser') : [];
+    const page = await findPostmortemPage(source.id, linkedUrls);
+    if (page) {
+      postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
+    }
+  }
+
+  // A draft from an unrelated issue can contain service names from its report.
+  const services = Array.from(
+    new Set([incident.service, ...drills.flatMap((d) => d.services.map((s) => s.name))]),
+  ).filter(Boolean);
+
+  return { incident, postmortem, services };
+}
+
+/**
+ * Validates and saves a draft for a source the person can open (or an enabled demo incident).
+ * The drill ID is assigned here; a draft never overwrites another one saved at the same moment.
+ */
+export async function saveDraftScenario(
+  issueKey: string,
+  draft: Record<string, unknown>,
+  createdBy: DrillScenario['createdBy'],
+): Promise<DraftOutcome> {
+  // A published drill attaches its advice to this source for everyone, so the source must be
+  // an issue this person can open or an enabled demo incident.
+  const jiraIssue = await getJiraIssue(issueKey, 'asUser');
+  const saved = await getIncident(issueKey);
+  if (!jiraIssue && !(saved?.isDemo && saved.id === issueKey && (await getAllSettings()).demoMode)) {
+    return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
+  }
+
+  const candidate = {
+    ...draft,
+    drillId: await nextDrillId(),
+    sourceIncidentId: issueKey,
+    status: 'draft' as const,
+    createdBy,
+    createdAt: typeof draft.createdAt === 'string' ? draft.createdAt : new Date().toISOString(),
+  };
+  const validation = validateScenario(candidate);
+  if (!validation.ok) return { ok: false, errors: validation.errors };
+
+  let scenario = candidate as unknown as DrillScenario;
+  for (let attempt = 1; !(await insertDrill(scenario)); attempt += 1) {
+    if (attempt === MAX_ID_ATTEMPTS) throw new Error('No free drill ID after repeated attempts.');
+    scenario = { ...scenario, drillId: await nextDrillId() };
+  }
+
+  // Only the drill stores proposed advice. Incident reads attach it after publication.
+  // Leave existing incident and demo records intact when drafting a replacement.
+  // People are looked up in Jira or the Teamwork Graph on every read, so keep no copy here.
+  if (!saved && jiraIssue) await upsertIncident({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] });
+
+  return { ok: true, drillId: scenario.drillId, title: scenario.title, serviceName: scenario.serviceName };
+}
+
+/** Builds a draft drill from the incident's own text and saves it. */
+export async function draftDrillFromIncident(issueKey: string): Promise<DraftOutcome> {
+  const key = (issueKey ?? '').trim();
+  if (!key) return { ok: false, errors: ['Pick an incident to draft a drill from.'] };
+
+  const details = await loadIncidentDetails(key);
+  if (!details) {
+    return { ok: false, errors: [`Source incident '${key}' does not exist or you cannot open it in Jira.`] };
+  }
+  const built = buildDraftScenario(
+    { incident: details.incident, postmortem: details.postmortem, knownServices: details.services },
+    { drillId: 'DRILL-000', createdAt: new Date().toISOString() },
+  );
+  if (!built.ok) return built;
+  return saveDraftScenario(key, built.scenario as unknown as Record<string, unknown>, 'template');
+}

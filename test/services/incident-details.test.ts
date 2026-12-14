@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { handler as details } from '../../src/actions/getIncidentDetails';
 import { handler as match } from '../../src/actions/matchPastIncident';
 import checkout from '../../src/demo/drills/DRILL-101.json';
 import demo from '../../src/demo/incidents.json';
 import { getAllSettings, getIncident, listDrills, listIncidents } from '../../src/services/db';
 import { isJudgeEdition } from '../../src/services/editionFlags';
+import { loadIncidentDetails } from '../../src/services/drafting';
 import { listMergedIncidents } from '../../src/services/incidents';
 import { textToAdf } from '../../src/services/jira';
 import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
@@ -56,13 +56,18 @@ function allowed(path: string) {
   throw new Error('Unexpected Jira route');
 }
 
-function unpack(output: string) {
-  const json = output.split('```json\n')[1]?.split('\n```')[0];
-  if (!json) throw new Error(`Expected incident details, got ${output}`);
-  return JSON.parse(json) as { incident: IncidentMemory; postmortem: string; services: string[] };
+// A short text form of the result, so each visibility rule below reads the same as before.
+async function details(payload: { issueKey?: string; inputs?: { issueKey?: string }; context?: unknown }) {
+  const found = await loadIncidentDetails(payload.issueKey ?? payload.inputs?.issueKey ?? '');
+  return found ? `FOUND\n${JSON.stringify(found)}` : "FireDrill couldn't find incident";
 }
 
-describe('get-incident-details visibility (FD-033)', () => {
+function unpack(output: string) {
+  if (!output.startsWith('FOUND\n')) throw new Error(`Expected incident details, got ${output}`);
+  return JSON.parse(output.slice(6)) as { incident: IncidentMemory; postmortem: string; services: string[] };
+}
+
+describe('incident details for drafting: visibility (FD-033)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -98,7 +103,7 @@ describe('get-incident-details visibility (FD-033)', () => {
     vi.mocked(getIncident).mockResolvedValue(null);
     expect(hidden).toEqual(await details(payload));
     expect(hidden).toContain("couldn't find incident");
-    expect(hidden).not.toMatch(/Stored|DRILL-407|```json/);
+    expect(hidden).not.toMatch(/Stored|DRILL-407|FOUND/);
     expect(userJira).toHaveBeenCalledWith(expect.stringContaining(`/issue/${saved.id}?`), expect.anything());
     expect(appJira).not.toHaveBeenCalled();
     expect(listDrills).not.toHaveBeenCalled();
@@ -118,7 +123,7 @@ describe('get-incident-details visibility (FD-033)', () => {
     userJira.mockImplementation(allowed);
     vi.mocked(listDrills).mockResolvedValue([{
       ...checkout as DrillScenario, drillId: 'DRILL-407', sourceIncidentId: issue.key,
-      createdBy: 'rovo', doNotRepeatWarning: saved.trap, verifiedFixSummary: 'Published fix',
+      createdBy: 'template', doNotRepeatWarning: saved.trap, verifiedFixSummary: 'Published fix',
     }]);
     const result = unpack(await details({ issueKey: saved.id }));
     expect(result.incident).toMatchObject({
@@ -193,7 +198,7 @@ describe('get-incident-details visibility (FD-033)', () => {
     }
     const read = async () => unpack(await details({ issueKey: saved.id }));
 
-    it('gives Rovo the Jira text and the linked postmortem together', async () => {
+    it('gives the drafter the Jira text and the linked postmortem together', async () => {
       connect({
         links: ['https://example.com/ticket/1', `${SITE}/spaces/OPS/pages/7/Design`, `${SITE}/spaces/OPS/pages/8/Report`],
         pages: [page('7', 'Search design', 'Not this'), page('8', 'Postmortem: empty index', 'The alias &amp; rebuild raced')],

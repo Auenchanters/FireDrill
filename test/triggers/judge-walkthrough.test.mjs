@@ -129,7 +129,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
     listDrills.mockResolvedValue([{
       ...checkoutDrill, sourceIncidentId: resolved.id, drillId: saved.drillId,
-      createdBy: 'rovo', serviceName: saved.service, runbookRef: undefined,
+      createdBy: 'template', serviceName: saved.service, runbookRef: undefined,
     }]);
     listIncidents.mockResolvedValue([saved]);
     searchResolvedIncidents.mockResolvedValue([resolved]);

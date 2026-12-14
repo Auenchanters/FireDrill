@@ -14,7 +14,7 @@ export function readiness(
   drills: DrillScenario[],
   now: Date,
 ): ServiceReadiness {
-  // Callers type service names by hand (Rovo, MCP), so letter case must not matter.
+  // Callers type service names by hand (MCP, Settings), so letter case must not matter.
   const wanted = service.toLowerCase();
   const publishedDrillIds = drills
     .filter((d) => d.status === 'published' && d.serviceName.toLowerCase() === wanted)

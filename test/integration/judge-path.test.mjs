@@ -2,17 +2,16 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import checkoutDrill from '../../src/demo/drills/DRILL-101.json';
-import { handler as getIncidentDetails } from '../../src/actions/getIncidentDetails';
 import { handler as matchPastIncident } from '../../src/actions/matchPastIncident';
-import { handler as saveDrill } from '../../src/actions/saveDrillScenario';
 import { handler as resolver } from '../../src/resolvers/index';
+import { loadIncidentDetails, saveDraftScenario } from '../../src/services/drafting';
 import { claimLiveComment, getIncident, insertDrill, listAttempts, upsertIncident } from '../../src/services/db';
 import { textToAdf } from '../../src/services/jira';
 import { handler as liveMode } from '../../src/triggers/liveMode';
 import { handler as privacyReport } from '../../src/triggers/privacyReport';
 
 // The judge walkthrough end to end. Only the platform is simulated: Jira is a map of issues and
-// Forge SQL is SQLite. Resolvers, actions, the trigger and every SQL statement are the real ones.
+// Forge SQL is SQLite. Resolvers, actions, drafting, the trigger and every SQL statement are the real ones.
 const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [], commentStatus: 200, report: null }));
 
 vi.mock('@forge/sql', async (importActual) => {
@@ -125,24 +124,16 @@ describe('judge walkthrough, end to end', () => {
     expect(await call('listDrills')).toEqual([]);
     const source = createBug(41, summary, { done: true, body: description });
     expect(await call('listIncidentIssues')).toEqual([{ key: source, summary, resolved: true }]);
-    expect(await getIncidentDetails({ issueKey: source })).toContain('restarted search-api twice');
+    expect((await loadIncidentDetails(source)).postmortem).toContain('restarted search-api twice');
 
-    // Stands in for the draft Rovo writes from those details.
-    const draft = {
-      ...checkoutDrill,
-      title: summary,
-      serviceName: 'search-api',
-      services: [...checkoutDrill.services, { name: 'search-api', dependsOn: [] }],
-      doNotRepeatWarning: 'Restarting search-api drops the query cache.',
-      verifiedFixSummary: 'Point the search alias back to products_v41.',
-      runbookRef: undefined,
-    };
-    const saved = await saveDrill({ issueKey: source, scenarioJson: JSON.stringify(draft) });
-    const drillId = /DRILL-\d+/.exec(saved)[0];
+    // No AI: the draft is built from the incident's own "Wrong move:" and "Verified fix:" lines.
+    const drafted = await call('draftDrillFromIncident', { issueKey: source });
+    expect(drafted).toMatchObject({ ok: true, serviceName: 'search-api' });
+    const { drillId } = drafted;
     expect(await call('getDrill', { drillId })).toMatchObject({ status: 'draft', sourceIncidentId: source });
 
     expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
-    const debrief = await play(drillId, ['c1a', 'c2c', 'c3a']);
+    const debrief = await play(drillId, ['c1a', 'c2b', 'c3a']);
     expect(debrief.attempt.score).toBe(100);
     expect(debrief.whoToAsk).toEqual(['Judge']);
 
@@ -177,8 +168,7 @@ describe('judge walkthrough, end to end', () => {
     expect(world.comments[0].text).toContain('RETRY_JITTER=true');
 
     const source = createBug(51, summary, { done: true, body: description });
-    const saved = await saveDrill({ issueKey: source, scenarioJson: JSON.stringify(checkoutDrill) });
-    const drillId = /DRILL-\d+/.exec(saved)[0];
+    const { drillId } = await call('draftDrillFromIncident', { issueKey: source });
     await call('clearDemo');
     expect((await call('listDrills')).map((d) => d.drillId)).toEqual([drillId]);
     expect(await matchPastIncident({ symptom: checkout })).not.toContain('INC-204');
@@ -188,12 +178,12 @@ describe('judge walkthrough, end to end', () => {
     const source = createBug(60, summary, { done: true, body: description });
     const titles = ['Draft A', 'Draft B', 'Draft C'];
     const replies = await Promise.all(titles.map((title) =>
-      saveDrill({ issueKey: source, scenarioJson: JSON.stringify({ ...checkoutDrill, title }) })));
+      saveDraftScenario(source, { ...checkoutDrill, title }, 'template')));
 
     const saved = (await call('listDrills')).map((d) => [d.drillId, d.title]);
     expect(saved.map(([, title]) => title).sort()).toEqual(titles);
     // Each reply names the drill that really holds that draft.
-    expect(new Map(replies.map((reply, i) => [/DRILL-\d+/.exec(reply)[0], titles[i]]))).toEqual(new Map(saved));
+    expect(new Map(replies.map((reply, i) => [reply.drillId, titles[i]]))).toEqual(new Map(saved));
   });
 
   it('posts one comment when Jira delivers the same event twice at once', async () => {

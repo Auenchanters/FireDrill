@@ -21,6 +21,7 @@ import {
   setSetting,
 } from '../services/db';
 import { clearDemo, getAllDemoServices, loadDemo } from '../services/demo';
+import { draftDrillFromIncident } from '../services/drafting';
 import { isJudgeEdition } from '../services/editionFlags';
 import {
   getRespondersForService,
@@ -161,6 +162,12 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
     whoToAsk,
     verifiedFixSummary: drill.verifiedFixSummary,
   };
+});
+
+// Bring your own incident: builds a draft from the incident's own text, with no AI. A person publishes it.
+resolver.define('draftDrillFromIncident', async ({ payload }) => {
+  const { issueKey } = (payload ?? {}) as { issueKey?: string };
+  return draftDrillFromIncident(issueKey ?? '');
 });
 
 resolver.define('publishDrill', async ({ payload }) => {

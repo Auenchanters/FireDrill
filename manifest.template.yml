@@ -42,41 +42,6 @@ modules:
   sql:
     - key: firedrill-db
       engine: mysql
-  rovo:agent:
-    - key: firedrill-coach-agent
-      name: FireDrill Incident Coach
-      description: Builds outage drills from past incidents, matches live symptoms to verified fixes, and finds responders.
-      prompt: |
-        You are FireDrill, an incident readiness coach for Jira.
-        Always call your actions before answering. Never invent incident IDs, drill IDs, fixes or people.
-        If someone describes a live error, call match-past-incident first and state the trap to avoid before anything else.
-        To build a drill, follow the incident-to-drill skill: call get-incident-details, write a DrillScenario JSON,
-        call save-drill-scenario, and if it returns errors fix exactly those and call it once more.
-        Saved drills are drafts. Tell the user to review and publish them in the Drill Library.
-        Never rank or compare individual people. Talk about readiness per service.
-      conversationStarters:
-        - Turn the last resolved incident into a drill
-        - What happened last time checkout-api was slow?
-        - Who is ready to respond for auth-service?
-      skills:
-        - incident-to-drill
-      actions:
-        - match-past-incident
-        - get-verified-runbook
-        - find-service-responders
-        - get-incident-details
-        - save-drill-scenario
-        - get-service-readiness
-  rovo:skill:
-    - key: incident-to-drill
-      source:
-        dir: skills/incident-to-drill
-      dependencies:
-        tools:
-          - get-incident-details
-          - save-drill-scenario
-          - match-past-incident
-          - find-service-responders
   rovo:mcp:
     - key: firedrill-mcp
       name: FireDrill MCP
@@ -130,33 +95,6 @@ modules:
           type: string
           required: true
           description: Service or component name, e.g. auth-service
-    - key: get-incident-details
-      name: Get Incident Details
-      function: get-incident-details-fn
-      actionVerb: GET
-      description: Returns a resolved incident with its postmortem, runbook text and affected services, for building a drill.
-      inputs:
-        issueKey:
-          title: Incident key
-          type: string
-          required: true
-          description: Jira issue key or incident ID, e.g. INC-251
-    - key: save-drill-scenario
-      name: Save Drill Scenario
-      function: save-drill-scenario-fn
-      actionVerb: CREATE
-      description: Validates a DrillScenario JSON and saves it as a draft drill. Returns the new drill ID, or a numbered list of validation errors to fix.
-      inputs:
-        issueKey:
-          title: Source incident key
-          type: string
-          required: true
-          description: The incident the drill is based on, e.g. INC-251
-        scenarioJson:
-          title: Scenario JSON
-          type: string
-          required: true
-          description: A DrillScenario object as JSON text, following the incident-to-drill skill schema
   function:
     - key: main-resolver
       handler: resolvers/index.handler
@@ -172,10 +110,6 @@ modules:
       handler: actions/findServiceResponders.handler
     - key: service-readiness-fn
       handler: actions/getServiceReadiness.handler
-    - key: get-incident-details-fn
-      handler: actions/getIncidentDetails.handler
-    - key: save-drill-scenario-fn
-      handler: actions/saveDrillScenario.handler
 
 resources:
   - key: main-ui

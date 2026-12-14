@@ -13,7 +13,7 @@ const VALID_CHOICE_TYPES = new Set<ChoiceType>([
   'root_fix',
 ]);
 const VALID_STATUSES = new Set(['draft', 'published']);
-const VALID_CREATED_BY = new Set(['demo', 'rovo', 'human']);
+const VALID_CREATED_BY = new Set(['demo', 'template', 'human', 'rovo']);
 const DRILL_ID_RE = /^DRILL-\d{3,4}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -122,7 +122,7 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
       !VALID_CREATED_BY.has(input.createdBy))
   ) {
     errors.push(
-      "Field 'createdBy' must be 'demo', 'rovo', or 'human' when provided.",
+      "Field 'createdBy' must be 'demo', 'template', 'human' or 'rovo' when provided.",
     );
     shapeOk = false;
   }

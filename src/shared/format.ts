@@ -1,4 +1,4 @@
-import type { IncidentMemory, MatchResult, ServiceReadiness } from './types';
+import type { MatchResult, ServiceReadiness } from './types';
 
 // Below this score a match is coincidence, such as one shared word. Showing its fix could
 // send someone the wrong way, so every caller treats it as no match.
@@ -66,19 +66,6 @@ export function formatLiveModeCommentText(
   return `${body}\n${footer}`;
 }
 
-export function formatSaveDrillFailure(errors: string[]): string {
-  const numbered = errors.map((err, i) => `${i + 1}. ${err}`).join('\n');
-  return `The drill was NOT saved. Fix these and call save-drill-scenario again:\n${numbered}`;
-}
-
-export function formatSaveDrillSuccess(
-  drillId: string,
-  title: string,
-  serviceName: string,
-): string {
-  return `Saved draft ${drillId} ("${title}" on ${serviceName}). A human can review and publish it in the FireDrill Library.`;
-}
-
 export function formatReadinessSummary(r: ServiceReadiness): string {
   const drillText =
     r.publishedDrillIds.length > 0
@@ -127,18 +114,5 @@ export function formatRunbookSummary(input: {
     `Verified runbook for ${input.service}${ref}:`,
     `Verified steps:\n${steps}`,
     `Known traps to avoid:\n${traps}`,
-  ].join('\n');
-}
-
-export function formatIncidentDetailsSummary(
-  incident: IncidentMemory,
-  services: string[],
-): string {
-  return [
-    `Incident ${incident.id} (${incident.service}): ${incident.title}`,
-    `Symptoms: ${incident.symptoms}`,
-    `Known trap: ${incident.trap || 'None recorded.'}`,
-    `Verified fix: ${incident.verifiedFix || 'None recorded.'}`,
-    `Known services: ${services.length > 0 ? services.join(', ') : incident.service}`,
   ].join('\n');
 }

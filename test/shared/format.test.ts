@@ -6,8 +6,6 @@ import {
   formatReadinessSummary,
   formatRespondersSummary,
   formatRunbookSummary,
-  formatSaveDrillFailure,
-  formatSaveDrillSuccess,
   usableMatches,
 } from '../../src/shared/format';
 import type { MatchResult, ServiceReadiness } from '../../src/shared/types';
@@ -78,20 +76,6 @@ describe('formatters (FD-030)', () => {
     expect(withoutDrill).toContain(
       '— FireDrill (automatic, posted once). No drill yet: open the FireDrill panel → Turn into drill.',
     );
-  });
-
-  it('formats save-drill-scenario failure and success', () => {
-    const fail = formatSaveDrillFailure([
-      "Node n2 choice c2b: nextNodeId 'n9' does not exist.",
-      'targetMttrMinutes must be between 5 and 30 (got 45).',
-    ]);
-    expect(fail).toBe(
-      "The drill was NOT saved. Fix these and call save-drill-scenario again:\n1. Node n2 choice c2b: nextNodeId 'n9' does not exist.\n2. targetMttrMinutes must be between 5 and 30 (got 45).",
-    );
-
-    expect(
-      formatSaveDrillSuccess('DRILL-104', 'Checkout cache TTL=0', 'checkout-api'),
-    ).toContain('Saved draft DRILL-104');
   });
 
   it('wraps text + fenced JSON in formatActionOutput and formats readiness/runbook', () => {

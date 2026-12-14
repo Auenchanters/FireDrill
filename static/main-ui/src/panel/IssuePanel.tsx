@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
 import type { MatchResult, ServiceReadiness } from '@shared/types';
-import { getIssueMatch, getReadiness, openRovoCoach } from '../lib/api';
+import { draftDrillFromIncident, getIssueMatch, getReadiness } from '../lib/api';
 
 interface IssuePanelProps {
   issueKey: string;
@@ -13,8 +13,8 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [isIncident, setIsIncident] = useState(false);
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
-  const [rovoMsg, setRovoMsg] = useState<string | null>(null);
-  const [rovoBusy, setRovoBusy] = useState(false);
+  const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [draftBusy, setDraftBusy] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -44,14 +44,22 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   }, [issueKey]);
 
   async function handleTurnIntoDrill() {
-    setRovoBusy(true);
+    setDraftBusy(true);
+    setDraftMsg(null);
     try {
-      const res = await openRovoCoach(`Turn ${issueKey} into a FireDrill drill.`);
-      if (!res.opened && res.message) {
-        setRovoMsg(res.message);
-      }
+      const res = await draftDrillFromIncident({ issueKey });
+      setDraftMsg(
+        res.ok
+          ? {
+              tone: 'info',
+              text: `Draft ${res.drillId} saved for ${res.serviceName}. Review and publish it in the FireDrill War Room, Drill Library tab.`,
+            }
+          : { tone: 'error', text: `No draft saved:\n${res.errors.map((e) => `• ${e}`).join('\n')}` },
+      );
+    } catch (err) {
+      setDraftMsg({ tone: 'error', text: err instanceof Error ? err.message : 'Could not draft a drill.' });
     } finally {
-      setRovoBusy(false);
+      setDraftBusy(false);
     }
   }
 
@@ -90,10 +98,10 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
 
   return (
     <div className="fd-app" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      {rovoMsg && (
-        <div className="fd-section-msg info">
-          <span style={{ whiteSpace: 'pre-wrap' }}>{rovoMsg}</span>
-          <button type="button" className="fd-btn" onClick={() => setRovoMsg(null)}>
+      {draftMsg && (
+        <div className={`fd-section-msg ${draftMsg.tone}`} role={draftMsg.tone === 'error' ? 'alert' : 'status'}>
+          <span style={{ whiteSpace: 'pre-wrap' }}>{draftMsg.text}</span>
+          <button type="button" className="fd-btn" onClick={() => setDraftMsg(null)}>
             Dismiss
           </button>
         </div>
@@ -136,10 +144,10 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
           <button
             type="button"
             className="fd-btn fd-btn-primary"
-            disabled={rovoBusy}
+            disabled={draftBusy}
             onClick={() => void handleTurnIntoDrill()}
           >
-            {rovoBusy ? 'Opening Rovo…' : 'Turn into drill'}
+            {draftBusy ? 'Drafting…' : 'Turn into drill'}
           </button>
           <button type="button" className="fd-btn" onClick={() => void load()}>
             Refresh

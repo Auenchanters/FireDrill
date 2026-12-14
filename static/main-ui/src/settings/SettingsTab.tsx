@@ -232,7 +232,7 @@ export function SettingsTab({
       <div className="fd-card">
         <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Privacy &amp; guardrails</h3>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--fd-text-subtle)' }}>
-          All drills, attempts, and incident memories stay inside Atlassian Forge SQL. FireDrill uses no external servers and no paid Forge LLM calls. Rovo creates drafts only; a human always reviews and publishes. Readiness is tracked per service with no individual rankings.
+          All drills, attempts, and incident memories stay inside Atlassian Forge SQL. FireDrill uses no external servers and no AI calls of any kind. Drafts are built from the incident's own text; a human always reviews and publishes. Readiness is tracked per service with no individual rankings.
         </p>
       </div>
     </div>

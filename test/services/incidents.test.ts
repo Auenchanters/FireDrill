@@ -34,7 +34,7 @@ const saved: IncidentMemory = {
 };
 const reviewed: DrillScenario = {
   ...checkout as DrillScenario,
-  sourceIncidentId: visible.id, drillId: 'DRILL-407', createdBy: 'rovo', serviceName: visible.service,
+  sourceIncidentId: visible.id, drillId: 'DRILL-407', createdBy: 'template', serviceName: visible.service,
   doNotRepeatWarning: saved.trap, verifiedFixSummary: saved.verifiedFix, runbookRef: saved.runbookRef,
 };
 

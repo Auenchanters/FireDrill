@@ -41,7 +41,7 @@ export function OnboardingBanner({
             2. Your incidents become drills
           </div>
           <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
-            Rovo drafts a drill from any resolved incident; our validator checks every rule, and a human publishes it.
+            FireDrill drafts a drill from any resolved incident's own text; our validator checks every rule, and a human publishes it.
           </div>
         </div>
         <div className="fd-onboarding-card">

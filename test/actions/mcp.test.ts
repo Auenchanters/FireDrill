@@ -138,7 +138,7 @@ describe('read-only MCP actions (FD-035)', () => {
       occurredAt: '2026-12-01T00:00:00Z',
     };
     const draft: DrillScenario = {
-      ...checkout as DrillScenario, drillId: 'DRILL-404', createdBy: 'rovo', status: 'draft',
+      ...checkout as DrillScenario, drillId: 'DRILL-404', createdBy: 'template', status: 'draft',
       sourceIncidentId: issue.id, serviceName: issue.service, verifiedFixSummary: 'Move the index alias',
       doNotRepeatWarning: 'Avoid rebuilding', runbookRef: 'Search manual',
     };

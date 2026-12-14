@@ -7,6 +7,7 @@ import type {
 import { localInvoke } from './localPreview';
 import type {
   ContextInfo,
+  DraftOutcome,
   FireDrillSettings,
   IncidentIssueOption,
   IssueMatchResponse,
@@ -54,41 +55,7 @@ export async function enableJiraTheme(): Promise<void> {
   }
 }
 
-export async function openRovoCoach(prompt: string): Promise<{ opened: boolean; message?: string }> {
-  if (!isRunningInForge()) {
-    return {
-      opened: false,
-      message: `Local preview: copy this prompt into Rovo Chat ("FireDrill Incident Coach"):\n${prompt}`,
-    };
-  }
-  try {
-    const { rovo } = await bridge();
-    const enabled = await rovo.isEnabled();
-    if (!enabled) {
-      return {
-        opened: false,
-        message: 'Rovo is not enabled on this Jira site. Ask a site admin to turn on Rovo.',
-      };
-    }
-    await rovo.open({
-      type: 'forge',
-      agentKey: 'firedrill-coach-agent',
-      agentName: 'FireDrill Incident Coach',
-      prompt,
-    });
-    return { opened: true };
-  } catch (err) {
-    return {
-      opened: false,
-      message:
-        err instanceof Error
-          ? err.message
-          : 'Could not open Rovo chat from this screen.',
-    };
-  }
-}
-
-// ===== All 14 frozen resolvers from docs/BLUEPRINT.md section 14 =====
+// ===== The 14 frozen resolvers from docs/BLUEPRINT.md section 14, plus draftDrillFromIncident =====
 
 export function getContextInfo(): Promise<ContextInfo> {
   return callResolver<ContextInfo>('getContextInfo');
@@ -121,6 +88,12 @@ export function finishAttempt(payload: {
   state: PlayState;
 }): Promise<Debrief> {
   return callResolver<Debrief>('finishAttempt', payload);
+}
+
+export function draftDrillFromIncident(payload: {
+  issueKey: string;
+}): Promise<DraftOutcome> {
+  return callResolver<DraftOutcome>('draftDrillFromIncident', payload);
 }
 
 export function publishDrill(payload: {

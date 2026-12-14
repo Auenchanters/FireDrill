@@ -1,0 +1,359 @@
+// Builds a draft drill from one resolved incident with fixed rules and no AI.
+// The draft only uses what the incident says (its symptoms, wrong move, verified fix, runbook and
+// services). validateScenario still decides if it is legal, and a person still publishes it.
+import type { DrillChoice, DrillNode, DrillScenario, DrillService, IncidentMemory } from './types';
+
+export interface DraftSource {
+  incident: IncidentMemory;
+  /** Jira description plus any linked Confluence postmortem text. */
+  postmortem?: string;
+  /** Service names already known to FireDrill (published drills, the incident's own service). */
+  knownServices?: string[];
+}
+
+export interface DraftOptions {
+  drillId: string;
+  createdAt: string;
+}
+
+export type DraftResult =
+  | { ok: true; scenario: DrillScenario }
+  | { ok: false; errors: string[] };
+
+export const UNKNOWN_SERVICE = 'general';
+const MAX_SERVICES = 6;
+const LABEL_MAX = 90;
+const MESSAGE_MAX = 280;
+const PROMPT_MAX = 240;
+
+const TRAP_LABELS = /^(?:trap|wrong move|do not|don't|mistake|what made it worse)\s*:\s*(.+)$/i;
+const FIX_LABELS = /^(?:verified fix|fix|resolution|resolved by)\s*:\s*(.+)$/i;
+const WHAT_LABELS = /^(?:what happened|impact|symptoms?|summary)\s*:\s*(.+)$/i;
+const CAUSE_LABELS = /^(?:root cause|cause|why)\s*:\s*(.+)$/i;
+const SERVICES_LABELS = /^(?:services?|affected services?|components?)\s*:\s*(.+)$/i;
+const ANY_LABEL = /^[a-z' ]{2,24}:\s/i;
+
+function lines(text: string): string[] {
+  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
+function firstLabeled(text: string, re: RegExp): string {
+  for (const line of lines(text)) {
+    const m = re.exec(line);
+    if (m) return m[1].trim();
+  }
+  return '';
+}
+
+/** Cuts text to max characters at a word boundary, adding an ellipsis when it had to cut. */
+export function clip(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
+}
+
+function capitalise(text: string): string {
+  return text ? text[0].toUpperCase() + text.slice(1) : text;
+}
+
+function firstSentence(text: string): string {
+  const m = /^(.+?[.!?])(?:\s|$)/.exec(text.trim());
+  return (m ? m[1] : text).trim();
+}
+
+function stripEnd(text: string): string {
+  return text.trim().replace(/[\s.;,:]+$/, '');
+}
+
+/** "Restarting the primary DB dropped in-flight orders..." → "Restarting the primary DB". */
+export function actionFromTrap(trap: string): string {
+  let action = stripEnd(firstSentence(trap).split(/;|\s[-–—]\s/)[0]);
+  action = action.replace(/^(?:on-?call|we|the team|someone|an engineer|the engineer)\s+/i, '');
+  const consequence = /\s(?:dropped|took|broke|caused|logged|hit|made|left|crashed|killed|knocked|overloaded|exhausted|lost|wiped|triggered|which|so|but)\s/i.exec(action);
+  if (consequence && consequence.index > 8) action = action.slice(0, consequence.index);
+  return capitalise(stripEnd(action));
+}
+
+/** A fix label short enough for a button: the first step when the fix has several. */
+export function actionFromFix(fix: string): string {
+  const first = stripEnd(firstSentence(fix));
+  if (first.length <= LABEL_MAX) return capitalise(first);
+  const step = stripEnd(first.split(/,\s*then\s|;\s|\sthen\s/i)[0]);
+  return capitalise(clip(step, LABEL_MAX));
+}
+
+function escapeRe(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function mentions(text: string, name: string): boolean {
+  return new RegExp(`(^|[^a-z0-9_-])${escapeRe(name)}($|[^a-z0-9_-])`, 'i').test(text);
+}
+
+/** "search-api depends on search-index and product-db." → primary + its dependencies. */
+export function parseServicesLine(line: string): { primary?: string; dependsOn: string[]; all: string[] } {
+  const clean = stripEnd(line);
+  const split = (s: string) =>
+    s.split(/,|\band\b|&/i).map((x) => stripEnd(x).replace(/^the\s+/i, '')).filter((x) => /^[\w.-]{2,40}$/.test(x));
+  const dep = /^(.+?)\s+(?:depends|relies)\s+on\s+(.+)$/i.exec(clean);
+  if (dep) {
+    const [primary] = split(dep[1]);
+    const dependsOn = split(dep[2]).filter((d) => d !== primary);
+    return { primary, dependsOn, all: primary ? [primary, ...dependsOn] : dependsOn };
+  }
+  const all = split(clean);
+  return { primary: all[0], dependsOn: [], all };
+}
+
+function hash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/** Same incident, same order: the right answer is not always in the same place. */
+function arrange<T>(items: T[], seed: string): T[] {
+  const out = [...items];
+  let h = hash(seed);
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+    const j = h % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function alertTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '02:00';
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+}
+
+function severity(text: string): 'Sev-1' | 'Sev-2' | 'Sev-3' {
+  if (/\bsev-?1\b|\boutage\b|\bdown\b|\b0 results\b|\b100%|\ball users\b|\bevery user\b/i.test(text)) return 'Sev-1';
+  if (/\bsev-?3\b|\bminor\b/i.test(text)) return 'Sev-3';
+  return 'Sev-2';
+}
+
+/** The guidance an incident gives, from its own fields or labelled lines in its text. */
+export function extractGuidance(source: DraftSource): { trap: string; fix: string } {
+  const text = [source.incident.symptoms, source.postmortem ?? ''].join('\n');
+  return {
+    trap: source.incident.trap.trim() || firstLabeled(text, TRAP_LABELS),
+    fix: source.incident.verifiedFix.trim() || firstLabeled(text, FIX_LABELS),
+  };
+}
+
+function plainSentences(text: string): string[] {
+  return lines(text)
+    .filter((l) => !ANY_LABEL.test(l))
+    .flatMap((l) => l.split(/(?<=[.!?])\s+/))
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 15);
+}
+
+function buildServices(source: DraftSource, text: string, trap: string): {
+  primary: string; services: DrillService[]; trapAffected: string[];
+} {
+  const listed = parseServicesLine(firstLabeled(text, SERVICES_LABELS));
+  const known = (source.knownServices ?? []).filter((s) => s && s !== UNKNOWN_SERVICE);
+  const own = source.incident.service?.trim();
+  const mentioned = known.filter((s) => mentions(text, s));
+  const primary =
+    (own && own !== UNKNOWN_SERVICE ? own : '') || listed.primary || mentioned[0] || UNKNOWN_SERVICE;
+
+  const services = new Map<string, DrillService>();
+  const key = (name: string) => name.toLowerCase();
+  const add = (name: string, dependsOn: string[]) => {
+    if (services.size >= MAX_SERVICES && !services.has(key(name))) return;
+    if (!services.has(key(name))) services.set(key(name), { name, dependsOn: [] });
+    const svc = services.get(key(name))!;
+    for (const dep of dependsOn) {
+      if (key(dep) !== key(name) && !svc.dependsOn.some((d) => key(d) === key(dep))) svc.dependsOn.push(dep);
+    }
+  };
+
+  add(primary, []);
+  // Dependencies named on the "Services:" line. Without a "depends on", treat the others as callers.
+  if (listed.dependsOn.length > 0 && key(listed.primary ?? '') === key(primary)) {
+    for (const dep of listed.dependsOn) add(dep, []);
+    services.get(key(primary))!.dependsOn.push(...listed.dependsOn.filter((d) => services.has(key(d))));
+  } else {
+    for (const other of listed.all.filter((s) => key(s) !== key(primary))) add(other, [primary]);
+  }
+  // Known services the incident text names are on the blast map too, as callers of the primary.
+  for (const other of mentioned.filter((s) => !services.has(key(s)))) add(other, [primary]);
+
+  const names = Array.from(services.values());
+  const canonical = (name: string) => names.find((s) => key(s.name) === key(name))?.name ?? name;
+  // Keep every edge inside the map.
+  for (const svc of names) svc.dependsOn = svc.dependsOn.filter((d) => services.has(key(d))).map(canonical);
+
+  const inTrap = names.map((s) => s.name).filter((n) => key(n) !== key(primary) && mentions(trap, n));
+  const callers = names.filter((s) => s.dependsOn.some((d) => key(d) === key(primary))).map((s) => s.name);
+  const trapAffected = inTrap.length > 0 ? inTrap : callers.length > 0 ? callers : [primary];
+  return { primary, services: names, trapAffected };
+}
+
+/**
+ * Turns an incident into a three-step draft drill: diagnose, find the cause, fix it.
+ * Returns errors instead of guessing when the incident does not say what went wrong or what fixed it.
+ */
+export function buildDraftScenario(source: DraftSource, opts: DraftOptions): DraftResult {
+  const { incident } = source;
+  const text = [incident.symptoms, source.postmortem ?? ''].filter(Boolean).join('\n');
+  const { trap, fix } = extractGuidance(source);
+
+  const errors: string[] = [];
+  if (!trap) {
+    errors.push(`${incident.id} does not say what made it worse. Add a line "Wrong move: …" to its description.`);
+  }
+  if (!fix) {
+    errors.push(`${incident.id} does not say what fixed it. Add a line "Verified fix: …" to its description.`);
+  }
+  if (errors.length > 0) return { ok: false, errors };
+
+  const { primary, services, trapAffected } = buildServices(source, text, trap);
+  const callers = services.filter((s) => s.name !== primary).map((s) => s.name);
+  const title = clip(incident.title || `${primary} incident`, 120);
+  const what = firstLabeled(text, WHAT_LABELS);
+  const sentences = plainSentences([source.postmortem ?? '', incident.symptoms].join('\n'))
+    .filter((s) => s !== title && !trap.includes(s) && !fix.includes(s));
+  const evidence = what || sentences[0] || title;
+  const cause = firstLabeled(text, CAUSE_LABELS) || sentences.find((s) => s !== evidence) || evidence;
+  const trapAction = actionFromTrap(trap);
+  const fixAction = actionFromFix(fix);
+  const restartIsTrap = /\brestart/i.test(trap);
+  const runbook = incident.runbookRef?.trim();
+
+  const alertText = clip(evidence, 200);
+  const trapChoice = (id: string, nextNodeId: string): DrillChoice => ({
+    id,
+    label: clip(trapAction, LABEL_MAX),
+    outcomeType: 'cascade_trap',
+    timeCostMinutes: 15,
+    clueOrBlastMessage: clip(`This is what made ${incident.id} worse: ${trap}`, MESSAGE_MAX),
+    affectedServices: trapAffected,
+    nextNodeId,
+  });
+  const stall = (id: string, nextNodeId: string): DrillChoice =>
+    restartIsTrap
+      ? {
+          id,
+          label: `Wait for ${primary} to recover on its own`,
+          outcomeType: 'diagnostic',
+          timeCostMinutes: 5,
+          clueOrBlastMessage: `Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`,
+          affectedServices: [],
+          nextNodeId,
+        }
+      : {
+          id,
+          label: `Restart ${primary}`,
+          outcomeType: 'diagnostic',
+          timeCostMinutes: 3,
+          clueOrBlastMessage: `${primary} comes back after the restart with the same symptoms: the cause is still there.`,
+          affectedServices: [],
+          nextNodeId,
+        };
+
+  const n1: DrillNode = {
+    nodeId: 'n1',
+    prompt: clip(`${alertText} First move?`, PROMPT_MAX),
+    choices: arrange([
+      {
+        id: 'c1a',
+        label: `Check ${primary} dashboards and recent changes`,
+        outcomeType: 'diagnostic',
+        timeCostMinutes: 2,
+        clueOrBlastMessage: clip(`Dashboards show: ${evidence}`, MESSAGE_MAX),
+        affectedServices: [],
+        nextNodeId: 'n2',
+      },
+      trapChoice('c1b', 'n2'),
+      {
+        id: 'c1c',
+        label: runbook ? `Read runbook ${clip(runbook, 60)}` : `Read the ${incident.id} postmortem`,
+        outcomeType: 'diagnostic',
+        timeCostMinutes: 2,
+        consultsKnowledge: true,
+        clueOrBlastMessage: clip(
+          runbook ? `Runbook ${runbook}: ${fix}` : `The ${incident.id} postmortem warns: do not repeat "${trapAction}". The fix that worked: ${fix}`,
+          MESSAGE_MAX,
+        ),
+        affectedServices: [],
+        nextNodeId: 'n2',
+      },
+    ], `${incident.id}:n1`),
+  };
+
+  const n2: DrillNode = {
+    nodeId: 'n2',
+    prompt: clip(`${primary} is still unhealthy. What do you check next?`, PROMPT_MAX),
+    choices: arrange([
+      {
+        id: 'c2a',
+        label: 'Find what changed just before the alert',
+        outcomeType: 'diagnostic',
+        timeCostMinutes: 2,
+        clueOrBlastMessage: clip(cause === evidence ? `The timeline points here: ${cause}` : cause, MESSAGE_MAX),
+        affectedServices: [],
+        nextNodeId: 'n3',
+      },
+      {
+        id: 'c2b',
+        label: `Ask: who knows ${primary}?`,
+        outcomeType: 'diagnostic',
+        timeCostMinutes: 2,
+        consultsKnowledge: true,
+        clueOrBlastMessage: clip(`The people who resolved ${incident.id} say: ${fix}`, MESSAGE_MAX),
+        affectedServices: [],
+        nextNodeId: 'n3',
+      },
+      stall('c2c', 'n3'),
+    ], `${incident.id}:n2`),
+  };
+
+  const n3: DrillNode = {
+    nodeId: 'n3',
+    prompt: 'You know the cause. How do you fix it?',
+    choices: arrange([
+      {
+        id: 'c3a',
+        label: clip(fixAction, LABEL_MAX),
+        outcomeType: 'root_fix',
+        timeCostMinutes: 3,
+        clueOrBlastMessage: clip(`This is the fix that resolved ${incident.id}. ${primary} recovers.`, MESSAGE_MAX),
+        affectedServices: [],
+        nextNodeId: null,
+      },
+      trapChoice('c3b', 'n3'),
+      stall('c3c', 'n3'),
+    ], `${incident.id}:n3`),
+  };
+
+  const scenario: DrillScenario = {
+    drillId: opts.drillId,
+    title,
+    serviceName: primary,
+    services,
+    initialDegraded: [primary, ...callers.filter((c) => !trapAffected.includes(c)).slice(0, 1)],
+    alert: { severity: severity(text), time: alertTime(incident.occurredAt), text: alertText },
+    sourceIncidentId: incident.id,
+    targetMttrMinutes: 10,
+    startNodeId: 'n1',
+    nodes: { n1, n2, n3 },
+    verifiedFixSummary: fix,
+    doNotRepeatWarning: `Do not repeat this: ${trap}`,
+    ...(runbook ? { runbookRef: runbook } : {}),
+    status: 'draft',
+    createdBy: 'template',
+    createdAt: opts.createdAt,
+  };
+  return { ok: true, scenario };
+}
