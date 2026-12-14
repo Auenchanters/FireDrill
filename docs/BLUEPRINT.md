@@ -209,19 +209,21 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 
 ### 2.6 Official build sessions
 
-| Session | When / who | What it covers | Our action |
-|---|---|---|---|
-| **Explore Forge Remote Agents** (live, registration required) | Wed 3 Dec 2026, 2:30 PM PST (= Thu 4 Dec, 4:00 AM IST). Caterina Curti (Senior Developer Advocate) and Lars Klint (Principal Developer Advocate) | How Forge Remote Agents connect externally hosted AI agents to Jira, for the Assignable Agents bonus; a working agent demo, a starter-app walkthrough, resources | Already happened. P4 watches the recording if published, notes anything about assignable agents (V12). We don't build a remote agent (section 3) |
-| **Build AI workflows with Atlassian Forge and Rovo** (recording) | Danny Thompson (Senior Developer Advocate) and Adam Moore (Group Product Manager, Forge); live Q&A after | Building AI workflows with Forge and Rovo; set up Forge first to build along | **P4 + P1 watch on Day 1**; write any change to this blueprint in section 2.7 |
-| **Codegeist 2026 getting-started video** (official, shared by the team) | Atlassian Developer channel | Free developer site, Forge CLI setup, where the docs, Forge MCP server and community forum are, the `codegeist-2026` forum tag | Done: notes in section 2.7; setup steps in section 22 follow it |
+The [Codegeist event page](https://codegeist2026.devpost.com/) links to the getting-started video and the
+Devpost webinar. The [Atlassian event page](https://ace.atlassian.com/events/details/atlassian-atlassian-developers-presents-codegeist-2026-explore-forge-remote-agents/)
+hosts the Remote Agents replay. Use the [competition rules](https://codegeist2026.devpost.com/rules) for entry requirements.
 
-### 2.7 Notes from the session videos (fill in on Day 1)
+### 2.7 Notes from the session videos
 
-| Video | Watched by | What it said that affects us | Blueprint change needed? |
-|---|---|---|---|
-| Codegeist 2026 getting-started video | Team (transcript) | 1) Get a **free developer site** at go.atlassian.com/cloud-dev and build there, even if you have admin on a company site: "build, test and break things safely". Pick a unique site name (e.g. your team name); it becomes the site URL. 2) The site comes with **standard cloud editions of Jira, Confluence, Jira Service Management** and more. **Rovo, Teamwork Graph, Bitbucket and Compass need extra setup**: follow the guides in the developer docs. 3) **Forge CLI** is the main tool to scaffold, develop, tunnel and deploy; step-by-step at go.atlassian.com/forge-101: install Node.js → install the CLI → create an Atlassian API token → `forge login` → `forge create`. 4) Docs hub: developer.atlassian.com/platform/forge (UI Kit, Custom UI, manifest, API references for Jira, Confluence and Rovo modules). 5) **Forge MCP server** pairs your AI coding IDE with Forge docs and code samples. 6) **Atlassian Developer YouTube channel**: tutorials on Forge apps, custom Rovo agents, MCP, platform APIs, plus hackathon live streams and office hours. 7) Stuck or want architecture feedback: **community.developer.atlassian.com**, and **tag every question `codegeist-2026`** so the Atlassian team and mentors find it fast. 8) Register on Devpost, spin up the dev site, start building. Slogan: "Build with context, ship with confidence." | Yes, applied: section 22 setup uses cloud-dev first and the forge-101 steps; Rovo/TWG setup on the team site is a Day-1 task (V13); forum tag rule added to section 0 and CLAUDE.md; the slogan goes into the video close |
-| Build AI workflows with Forge and Rovo | P4 | | |
-| Explore Forge Remote Agents | P4 | | |
+FD-038 · 14 Dec 2026 · Satwik / Codex reviewed timed frames across the recordings, the publisher's chapters
+and written Q&A, and the team's earlier getting-started transcript notes. The public caption feeds returned
+no text. The spoken Q&A was not independently transcribed.
+
+| Session | Evidence | FireDrill decision |
+|---|---|---|
+| [Getting started](https://www.youtube.com/watch?v=uac46B7aXmA&t=59s) | The developer site at 00:59 precedes CLI installation at 02:01. The community segment starts at 03:49. | Build only on a [developer site](https://go.atlassian.com/cloud-dev). Use [Forge 101](https://go.atlassian.com/forge-101) for setup and tag questions `codegeist-2026`. |
+| [Build AI workflows](https://www.youtube.com/watch?v=6h-utBbScWE&t=1650s) | Devpost's written Q&A covers judging at 27:30, [how judges test](https://www.youtube.com/watch?v=6h-utBbScWE&t=2415s) and [Forge eligibility](https://www.youtube.com/watch?v=6h-utBbScWE&t=2670s). A Forge integration can enter without AI or a Rovo agent. Judges follow the demonstrated workflow and can enable MCP themselves. | Keep FD-059. Show a labelled Jira Bug becoming a reviewed drill. Give judges the same steps and an explicit [admin setup step for MCP](MCP.md). This does not establish MCP availability on a site without a Rovo entitlement. |
+| [Explore Forge Remote Agents](https://www.youtube.com/watch?v=lPe437Q5uGc&t=1360s) | The architecture diagram near 22:40 separates Forge and a remote service. The [sequence diagram near 60:00](https://www.youtube.com/watch?v=lPe437Q5uGc&t=3600s) shows a request for missing input. [Atlassian's connector reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent-connector/) specifies an externally hosted A2A server. | Keep FD-037 out of scope. FireDrill has no remote agent host. The four read-only MCP tools remain a separate entry under the MCP bonus. |
 
 ---
 
@@ -1476,7 +1478,7 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 - **FD-035** External MCP on; Claude Code demo rehearsed 5× (RedisTimeoutError → INC-204).
 - **FD-036** Live-mode trigger (section 15). *Done:* new SHOP Incident "RedisTimeoutError on checkout-api" gets exactly one comment, and a Bug with label `incident` also gets one.
 - **FD-037** (stretch, only if V12 = yes) Assignable agent: assigning an incident to "FireDrill Incident Coach" builds a draft drill and comments the draft ID. Never at the cost of FD-031–036.
-- **FD-038** Watch the "Build AI workflows with Forge and Rovo" recording (and the Remote Agents one if available); fill section 2.7. **Day 1.**
+- **FD-038** Review the public build sessions. See [section 2.7](#27-notes-from-the-session-videos) for the evidence and decisions (V15).
 
 **P5**
 - **FD-040** War Room drill player from DRILL-101 JSON (alert, prompt, choices, clue log, clock) using `startAttempt`/`choose`.
@@ -1656,7 +1658,7 @@ Do these on 10–11 Dec and write the answers into this file (P1 updates it):
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | **Verified from Atlassian docs (13 Dec 2026, Pravardhan):** Assigning Jira work items natively uses the Work Item surface / `rovo:agentConnector` (A2A 1.0 external remote agent protocol), which requires an externally hosted server. Native Forge `rovo:agent` runs inside Forge via Rovo Chat/Studio without external servers, so `FD-037` stretch stays **no** to preserve FireDrill's zero-egress Runs-on-Atlassian architecture. |
 | V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | **Verified & documented (13 Dec 2026, Pravardhan):** Wrote [docs/SETUP_NOTES.md](SETUP_NOTES.md) covering `cloud-dev` / `forge site provision`, 10-scope Judge install, Rovo availability (active out of the box on Forge demo sites like `one-atlas-lyot.atlassian.net`), Teamwork Graph (`objects(ids)` active automatically via granted scopes), label-based incident fallback, and External MCP Admin Connected apps toggle. |
 | V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |
-| V15 | Notes from the three session videos (section 2.7) | P4 | |
+| V15 | Notes from the three session videos (section 2.7) | P4 | 14 Dec · [FD-038 session notes](#27-notes-from-the-session-videos) cover all three recordings using sampled frames, the published Q&A and the prior transcript notes. AI is optional. Keep the MCP setup step and omit the remote agent. |
 
 ---
 
