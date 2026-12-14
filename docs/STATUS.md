@@ -56,7 +56,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 | FD-035 | External MCP on; Claude Code demo rehearsed 5× | 16 Dec | done (63a0414) | Satwik · 12 Dec, Judge. [V9 verified](evidence/fd-004-mcp.png) with four tools and eight successful live calls. INC-204 at 86% on 5/5 matches. RB-checkout step 4 and 2/5 drilled. [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
 | FD-036 | Live-mode trigger | 17 Dec | done (f3cbb6d) | Verified live on `PLAT-33510` (Story + `incident` label → 1 automatic `INC-204` 89% comment, V10), plus `4d9ef0a` (Aayush duplicate-comment guard) deployed in `v3.5.0` dev / `v3.0.0` prod and verified live across `PLAT-33511`, `PLAT-33513`, `PLAT-33515`, `PLAT-33516`, `PLAT-33517` (1 comment each, 13 Dec, Pravardhan). |
 | FD-037 | (stretch) Assignable agent | – | blocked (V12 = no) | V12 verified 13 Dec: native assignable work items require `rovo:agentConnector` (A2A 1.0 remote server), incompatible with FireDrill's zero-egress Runs-on-Atlassian design; skipped intentionally. |
-| FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | doing (Satwik) | V15, public session evidence |
+| FD-038 | Watch session recordings; fill section 2.7 | 11 Dec | done (b8a3236) | Satwik · [V15 notes](BLUEPRINT.md#27-notes-from-the-session-videos) from timed frames and publisher material. Both replays linked, no new app requirements. |
 
 ## P5 War Room
 

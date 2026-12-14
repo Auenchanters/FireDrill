@@ -1,6 +1,7 @@
 # HANDOFF
 
 ## 1. Status
+- **14 Dec 2026, 18:55 IST · Satwik / Codex** · FD-038 session notes complete. Continuing the approved offline FD-005 / FD-059 checks on `main`. Baseline 227/227 on Judge. No deployment, login or submission.
 - **14 Dec 2026, 18:40 IST · Utkarsh / Codex** · `main` includes Satwik’s `803055d`, app changes through `20f3370`, tests and docs through `3bad30c` and the verification summary in `f8f96a2`. No deployment, upgrade or submission.
 - **227/227 tests in 24 files and typechecks passed in both editions.** All 20 integration cases also passed in shuffled order (seed 31415). UI build, 14/14 local Chromium smoke checks and 13/13 listing checks passed. Judge restored.
 - Offline Forge client lint found no issues on either edition. Full CLI lint requires login on this machine. Apoorv verified authenticated lint at `403ab92`, before the latest changes.
@@ -10,6 +11,7 @@
 Ship FD-059 on Judge development and verify the six items for the 16 Dec review. Load demo data, play DRILL-101, match via external MCP, draft from incident text without AI, check checkout-api readiness and run the no-demo walkthrough.
 
 ## 3. Done this session
+- `5e47330` claimed FD-038 / FD-059. `b8a3236` recorded [V15](docs/BLUEPRINT.md#27-notes-from-the-session-videos) with links to all three sessions. The written Q&A confirms AI is optional. The admin MCP step belongs in the judge walkthrough.
 - Reviewed and incorporated the upstream Graph tests, FD-059 and Satwik’s access checks. The combined branch includes all upstream commits through `803055d`.
 - `3655e9c`, `1be53b7` and `cdefe45` cover demo on/off visibility, concurrent saves, current published guidance and replacement runbooks in `src/actions/getVerifiedRunbook.ts` and `src/services/incidents.ts`.
 - `8165dbe` fixes incorrect responder attribution in `src/services/graph.ts`. An unidentified row in a partial batch could displace the wrong Jira assignee. Missing or conflicting identities now fall back per issue. The query and scopes are unchanged.
@@ -24,6 +26,7 @@ Ship FD-059 on Judge development and verify the six items for the 16 Dec review.
 - `0d661d6` added [the live checklist](docs/qa/INCIDENT_ACCESS.md). Both ticket rows remain blocked pending live proof.
 
 ## 4. In progress
+- **FD-005 / FD-059 · Satwik** is verifying both editions with the new draft builder. Next check the generated manifests, compatibility with older drafts, local UI and release documentation. No site changes in this session.
 - **FD-059** landed in `b6710cc`, `1cbfb84`, `59d3b04`, `1c23a10` and `403ab92`. The issue panel and Library call `draftDrillFromIncident` → `src/services/drafting.ts` → `src/shared/draft.ts`. Live verification on this build is outstanding.
 - **FD-025 / FD-033** need two Jira users on the upgraded Judge development installation. No edits are half finished.
 - **FD-006 / FD-007** need a Marketplace submission with the updated assets and a clean-site walkthrough on the promoted Judge build.
@@ -44,7 +47,7 @@ Ship FD-059 on Judge development and verify the six items for the 16 Dec review.
 - The fixed-rule builder needs a wrong move and a fix from the incident or linked postmortem. Missing guidance produces a request for the missing line. It prefers a component, then the Services line, then a known service. Choice order is stable per incident. The clean path is `c1a → c2b → c3a`. Earlier `createdBy: 'rovo'` rows remain readable.
 - The Library shares drafts and published drills site-wide, including their source keys. Jira access governs incident search and new draft requests. Preview records a play. Publication enables drill guidance and readiness. Use synthetic data only.
 - The checklist distinguishes overlapping clicks from a proven SQL retry. Local Jira and SQLite tests verify the guard logic. Actual Jira permissions and Forge SQL still need live checks.
-- Graph uses `objects(ids:)` as the user. Judge has 10 scopes, Marketplace 7. V1–V14 were verified on prior builds. V15 remains open.
+- Graph uses `objects(ids:)` as the user. Judge has 10 scopes, Marketplace 7. V1–V14 were verified on prior builds. V15 session notes are recorded in section 2.7.
 
 ## 7. Waiting on a human
 - Apoorv owns the deployment, first live walkthrough, MCP entitlement check and production release.
