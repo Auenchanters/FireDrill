@@ -14,7 +14,7 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.6.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-109` (5/5 green validator ticks) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
-- [ ] Confirm the test count against CI on the submitted revision (238 locally on 14 Dec).
+- [ ] Confirm the test count against CI on the submitted revision (239 locally on 14 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
 
@@ -76,7 +76,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 227 automated tests,
+draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 239 automated tests,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into
