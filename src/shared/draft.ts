@@ -288,7 +288,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
 
   const n1: DrillNode = {
     nodeId: 'n1',
-    prompt: clip(`${alertText} First move?`, PROMPT_MAX),
+    prompt: clip(`${primary} is paging and the alert above is firing. What is your first move?`, PROMPT_MAX),
     choices: arrange([
       {
         id: 'c1a',
