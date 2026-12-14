@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +13,9 @@ import { handler as privacyReport } from '../../src/triggers/privacyReport';
 
 // The judge walkthrough end to end. Only the platform is simulated: Jira is a map of issues and
 // Forge SQL is SQLite. Resolvers, actions, drafting, the trigger and every SQL statement are the real ones.
-const world = vi.hoisted(() => ({ site: '', db: null, issues: new Map(), comments: [], commentStatus: 200, report: null }));
+const world = vi.hoisted(() => ({}));
+// Forge binds asUser() to each invocation, including when two people call a resolver at once.
+const caller = new AsyncLocalStorage();
 
 vi.mock('@forge/sql', async (importActual) => {
   const { ForgeSQLAPIError } = await importActual();
@@ -50,19 +53,25 @@ vi.mock('@forge/sql', async (importActual) => {
 
 vi.mock('@forge/api', () => {
   const ok = (body) => ({ ok: true, status: 200, json: async () => body });
-  async function requestJira(path, init) {
+  async function requestJira(path, init, accountId) {
+    function canRead(key) {
+      const readers = world.projectReaders.get(key.split('-')[0]);
+      // The app has access to both test projects. A user only sees their own search results.
+      return accountId === null || !readers || readers.has(accountId);
+    }
     if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }, { name: 'Task' }]);
     if (path === '/rest/api/3/search/jql') {
       const { jql } = JSON.parse(init.body);
       const component = /component = "([^"]+)"/.exec(jql)?.[1];
-      return ok({ issues: [...world.issues.values()].filter(({ fields }) =>
-        fields.labels.includes('incident')
+      return ok({ issues: [...world.issues.values()].filter(({ key, fields }) =>
+        canRead(key) && fields.labels.includes('incident')
         && (!jql.includes('statusCategory = Done') || fields.status.statusCategory.key === 'done')
         && (!component || fields.components.some((c) => c.name === component))
         && (!jql.includes('component is EMPTY') || !fields.components.length)) });
     }
     const [, key, comment] = /^\/rest\/api\/3\/issue\/([^/?]+)(\/comment)?/.exec(path);
-    if (!world.issues.has(key)) return { ok: false, status: 404 };
+    if (!world.issues.has(key) || !canRead(key)) return { ok: false, status: 404 };
+    if (path.endsWith('/remotelink')) return ok([]);
     if (!comment) return ok(world.issues.get(key));
     const lines = JSON.parse(init.body).body.content.map((p) => p.content[0].text);
     if (world.commentStatus !== 200) return { ok: false, status: world.commentStatus };
@@ -70,9 +79,12 @@ vi.mock('@forge/api', () => {
     return ok({});
   }
   const unavailable = async () => ({ ok: false, status: 403 });
-  const client = { requestJira, requestConfluence: unavailable, requestTeamworkGraph: unavailable };
+  const client = (accountId) => ({
+    requestJira: (path, init) => requestJira(path, init, accountId),
+    requestConfluence: unavailable, requestTeamworkGraph: unavailable,
+  });
   return {
-    default: { asUser: () => client, asApp: () => client },
+    default: { asUser: () => client(caller.getStore() ?? judge.accountId), asApp: () => client(null) },
     privacy: { reportPersonalData: (accounts) => world.report(accounts) },
     getAppContext: () => ({ appAri: 'app/test', installationAri: `installation/${world.site}` }),
     route: String.raw,
@@ -87,12 +99,12 @@ const followUp = example(/\*\*Search follow-up\*\* `([^`]+)`/);
 const checkout = example(/\*\*Checkout summary\*\* `([^`]+)`/);
 
 const judge = { accountId: 'judge-1', displayName: 'Judge' };
-const call = (functionKey, payload = {}, accountId = judge.accountId) =>
-  // Forge sends the signed-in person as the principal, outside the context.
-  resolver({ call: { functionKey, payload }, context: { cloudId: 'cloud-1' } }, { principal: { accountId } });
+const call = (functionKey, payload = {}, accountId = caller.getStore() ?? judge.accountId) =>
+  caller.run(accountId, () =>
+    resolver({ call: { functionKey, payload }, context: { cloudId: 'cloud-1' } }, { principal: { accountId } }));
 
-function createBug(id, text, { done = false, body = '' } = {}) {
-  const key = `OPS-${id}`;
+function createBug(id, text, { done = false, body = '', project = 'OPS' } = {}) {
+  const key = `${project}-${id}`;
   world.issues.set(key, { id: String(id), key, fields: {
     summary: text, labels: ['incident'], issuetype: { name: 'Bug' }, components: [],
     description: body ? textToAdf(body) : null, assignee: judge, created: '2026-12-13T09:00:00Z',
@@ -116,7 +128,8 @@ describe('judge walkthrough, end to end', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     site += 1;
     Object.assign(world, {
-      site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), comments: [], commentStatus: 200,
+      site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
+      comments: [], commentStatus: 200, report: null,
     });
   });
 
@@ -154,6 +167,40 @@ describe('judge walkthrough, end to end', () => {
     const panel = await call('getIssueMatch', { issueKey: next });
     expect(panel.matches[0]).toMatchObject({ incidentId: source, drillId });
     expect(await matchPastIncident({ symptom: followUp })).toContain(source);
+  });
+
+  it('filters cached Jira sources per user while sharing drills across the site (FD-025 / FD-033)', async () => {
+    world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
+    const source = createBug(43, summary, { project: 'PRIVATE', done: true, body: description });
+    const next = createBug(44, followUp);
+    const draft = await call('draftDrillFromIncident', { issueKey: source });
+    expect(draft.ok).toBe(true);
+    const { drillId } = draft;
+    expect(await getIncident(source)).toMatchObject({ id: source, isDemo: false });
+
+    const other = 'player-2';
+    expect(await call('listDrills', {}, other)).toMatchObject([{ drillId, status: 'draft' }]);
+    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
+    expect(await call('listIncidentIssues')).toContainEqual(expect.objectContaining({ key: source }));
+    expect((await call('getIssueMatch', { issueKey: next })).matches[0]).toMatchObject({ incidentId: source, drillId });
+    expect(await matchPastIncident({ symptom: followUp })).toContain(source);
+    expect((await call('getReadiness'))[0].responders).toMatchObject([judge]);
+
+    await caller.run(other, async () => {
+      expect(await call('listIncidentIssues')).toMatchObject([{ key: next }]);
+      expect(await loadIncidentDetails(source)).toBeNull();
+      expect(await call('getIssueMatch', { issueKey: next })).toEqual({ isIncident: true, matches: [] });
+      const result = await matchPastIncident({ symptom: followUp });
+      expect(result).toContain('No past incident matches');
+      for (const hidden of [source, drillId, 'products_v41', judge.displayName]) {
+        expect(result).not.toContain(hidden);
+      }
+      expect(await call('getReadiness')).toMatchObject([{ publishedDrillIds: [drillId], responders: [] }]);
+      expect(await call('draftDrillFromIncident', { issueKey: source })).toMatchObject({
+        ok: false, errors: [expect.stringContaining('cannot open it in Jira')],
+      });
+      expect(await call('listDrills')).toMatchObject([{ drillId, status: 'published' }]);
+    });
   });
 
   it('plays the demo, then clears it without touching the judge’s own drill', async () => {
