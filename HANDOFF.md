@@ -2,7 +2,7 @@
 
 ## 1. Status
 - **14 Dec 2026, ~23:35 IST · Pravardhan (Antigravity)** · **FD-024 / FD-059 `PLAT-33512` live Confluence no-AI re-check verified + `draft.ts`/`jira.ts` parser fixes landed + docs synced.**
-- Both editions (`marketplace` and `judge`) pass **239/239** tests in 24 files, `typecheck`, `ui:build`, and `check-listing.mjs` (13/13 blocks, 0 over limit; all 12 listing PNGs verified against exact pixel dimensions). Judge restored in local workspace.
+- Both editions (`marketplace` and `judge`) pass **240/240** tests in 24 files, `typecheck`, `ui:build`, and `check-listing.mjs` (13/13 blocks, 0 over limit; all 12 listing PNGs verified against exact pixel dimensions). Judge restored in local workspace.
 - **Deployed & upgraded (Pratun, `a253d1e`):** Judge `f3be7939-…` **`development` `v3.6.0`** (`Runs on Atlassian` eligible; minor version bump). All 3 dev sites (`one-atlas-lyot.atlassian.net`, `firedrill-au.atlassian.net`, `one-atlas-snol.atlassian.net`) are `Up-to-date` on v3 (`v3.6.0`). **Production** remains on Judge `v3.0.0` / Marketplace `v2.0.0` until remaining dev checks pass and production is approved. *(Note: `2293969` parser polish is on `main` and will go out with the next dev/prod deploy.)*
 - **Verified live (14 Dec):**
   - **Confluence linked-postmortem no-AI check (`FD-024` / `FD-059`, Pravardhan)** on `one-atlas-lyot.atlassian.net` (`v3.6.0`): **Turn into drill** from `PLAT-33512` issue panel created draft `DRILL-109` (5/5 green validator ticks, Preview played through, left unpublished) picking up `Postmortem PLAT-33512` (`ENGS` page `3506187`) symptoms, trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
@@ -16,7 +16,7 @@ Finish the remaining live checks on Judge `development` (two-user `FD-025`/`FD-0
 - `03eac55`: claimed `FD-059` `PLAT-33512` Confluence guidance re-check in `docs/STATUS.md`.
 - `fbd78e8`: verified live on `one-atlas-lyot.atlassian.net` (`v3.6.0`): `PLAT-33512` → **Turn into drill** → draft `DRILL-109` (5/5 green ticks; Preview verified Confluence trap & verified fix; left unpublished); updated `docs/DEVPOST.md`, `docs/STATUS.md`, `HANDOFF.md`.
 - `2293969`: fixed both parser edge cases surfaced live in `src/shared/draft.ts` and `src/services/jira.ts` (slash-joined labels like `Wrong move / trap:` no longer leave trailing text in alerts; parenthesized `Service: promo-service (depends on promo-redis, promo-db).` parses `promo-service` with dependencies instead of falling back to `checkout-api`) with regression tests in `test/shared/draft.test.ts` and `test/services/jira-helpers.test.ts` (**239/239** green on both editions).
-- Synced stale `227` → `239` test counts and `27/27` UI smoke count in `README.md` and `docs/DEVPOST.md`, and verified all 13 listing copy blocks + 12 PNG asset dimensions for `FD-006`.
+- Synced stale `227` → `240` test counts and `27/27` UI smoke count in `README.md` and `docs/DEVPOST.md`, decoded Confluence storage HTML entities (`&quot;`, `&#39;`, `&apos;`, `&mdash;`, single-pass `&amp;`) in `src/services/confluence.ts` + regression test, and verified all 13 listing copy blocks + 12 PNG asset dimensions for `FD-006`.
 
 ## 4. In progress
 - **FD-059**: offline + Judge dev `v3.6.0` deploy + Search walkthrough + `PLAT-33512` Confluence check + parser polish (`2293969`) done. Remaining before closing: external MCP without-Rovo check and production promotion (Judge + Marketplace).
@@ -39,7 +39,7 @@ Finish the remaining live checks on Judge `development` (two-user `FD-025`/`FD-0
 - **Satwik:** two-user `FD-025`/`FD-033` live check on upgraded Judge `development` `v3.6.0`.
 - **Apoorv / Pravardhan:** external MCP without-Rovo check, production release approval (after `forge login` if deploying from this laptop), and `FD-006` Marketplace Partner Portal submission (save review-ticket link).
 - **Pratun:** production site upgrades and daily `FD-005` smoke checks after production promotion.
-- **Aayush:** Devpost (`docs/DEVPOST.md` remaining `TODO`s: install link after prod promote, video link, Marketplace review ticket, full team names/Devpost handles, CI test count 239, prize split in writing, 4 swag names).
+- **Aayush:** Devpost (`docs/DEVPOST.md` remaining `TODO`s: install link after prod promote, video link, Marketplace review ticket, full team names/Devpost handles, CI test count 240, prize split in writing, 4 swag names).
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens, or passwords in `HANDOFF.md` or anywhere else.

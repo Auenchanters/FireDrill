@@ -247,5 +247,23 @@ describe('incident details for drafting: visibility (FD-033)', () => {
       expect(userConfluence).not.toHaveBeenCalled();
       expect(userJira).not.toHaveBeenCalledWith(expect.stringContaining('/remotelink'), expect.anything());
     });
+
+    it('decodes quotes, apostrophes, dashes, and single-pass ampersands in Confluence storage HTML', async () => {
+      connect({
+        links: [`${SITE}/spaces/OPS/pages/9/Postmortem`],
+        pages: [
+          page(
+            '9',
+            'Postmortem OPS-7',
+            'Don&#39;t: flush &quot;promo-redis&quot; &mdash; it drops &amp;lt;all&amp;gt; cache. Verified fix: Set SWR=true.',
+          ),
+        ],
+        description: false,
+      });
+      const result = await read();
+      expect(result.postmortem).toBe(
+        'Confluence page "Postmortem OPS-7": Don\'t: flush "promo-redis" - it drops &lt;all&gt; cache. Verified fix: Set SWR=true.',
+      );
+    });
   });
 });
