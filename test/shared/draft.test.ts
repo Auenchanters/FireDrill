@@ -153,7 +153,7 @@ describe('draft drills without AI (FD-059)', () => {
     expect(validateScenario(drill)).toEqual({ ok: true, errors: [] });
   });
 
-  it('always yields a valid drill or a clear refusal, whatever the text (fuzz)', () => {
+  it('always yields a valid drill or a clear refusal, whatever the text (fuzz)', { timeout: 30_000 }, () => { // 1500 drafts; slow on a busy machine.
     let seed = 7;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
     const words = ['api', 'db', 'Restart', 'cache', 'payments-api', 'é', '🔥', 'and', ',', ';', 'then', 'depends on',

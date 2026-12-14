@@ -2,8 +2,8 @@
 
 ## 1. Status
 - **14 Dec 2026, ~13:30 IST · Apoorv / Claude Code (cloud session) → next teammate.** FD-059 done in code: **Rovo removed** (team decision: Rovo is paid). `npm test` **205/205**, `npm run typecheck` clean, `npm run ui:build` ok, `node scripts/check-listing.mjs` 13/13, UI smoke **14/14** (`docs/qa/UI_SMOKE.md`).
-- **⚠ Not pushed to GitHub yet.** The cloud session got HTTP 403 on every push (GitHub access for `Auenchanters/FireDrill` not granted to Claude). The commits are on branch `main-3pqccv` in the cloud session only. Apoorv: fix access (see 7) so they can be pushed and a PR opened to `main`.
-- **Not run (needs a Forge login, not available in the cloud):** `forge lint`, `forge deploy`, `forge install --upgrade`. The manifest changed, so run them on a laptop (step 1).
+- **Pushed 14 Dec, ~18:00 IST (Apoorv, laptop):** bundle verified, rebased cleanly on `68b4f36`. Rechecked on Windows: `npm test` **205/205 on both editions**, typecheck clean, `ui:build` ok, check-listing 13/13, **`forge lint -e development` "No issues found" on both editions**. The 1,500-case fuzz test got a 30 s timeout (it took 6–12 s on a busy machine; the builder itself is ~1 ms per draft, max 28 ms, no slow regex).
+- **Still to run on a laptop (PowerShell):** `forge deploy`, `forge install --upgrade` and the live check (step 1).
 - **Deployed builds still have Rovo:** Judge `f3be7939-…` dev v3.5.0 / prod v3.0.0, Marketplace `8fba85a1-…` prod v2.0.0. They match `5a89163`, not this branch.
 
 ## 2. Goal right now
@@ -25,7 +25,7 @@
 - **`[PRIVACY]`:** first daily `firedrill-privacy-report` run not yet confirmed.
 
 ## 5. Next steps, in order
-1. **Apoorv, PowerShell (not Git Bash):** `git fetch origin main-3pqccv` once pushed, review the PR, merge to `main`, `git pull`. Then `npm ci`, `npm run build:judge`, `forge lint` (expect "No issues"; if it says `app.rovo` is not allowed without an agent, remove the `rovo:` block under `app:` in the template and rebuild). Then `npm run deploy:judge` (dev). Removing modules may need `forge deploy -e development --approve MAJOR_VERSION_RULE --non-interactive`. Scopes are unchanged, so `forge install --upgrade` should not ask for new consent.
+1. **Apoorv, PowerShell (not Git Bash):** FD-059 is on `main` and `forge lint` is clean on both editions (14 Dec). `git pull`, `npm run build:judge`, then `npm run deploy:judge` (dev). Removing modules may need `forge deploy -e development --approve MAJOR_VERSION_RULE --non-interactive`. Scopes are unchanged, so `forge install --upgrade` should not ask for new consent.
 2. **Live check on one site (dev):** clear demo data → create a Bug with label `incident` and the README "Search" sample → Done → Drill Library → New drill from an incident → **Turn into drill** → draft appears with green ticks → Preview → Publish → Play `c1a/c2b/c3a` path (dashboards, ask who knows, fix) = 100 → follow-up Bug gets 1 Live Mode comment. Also **Turn into drill** on the issue panel. Then tick DEVPOST L12 and remove the `[FD-059]` markers. Confluence: Turn into drill on `PLAT-33512` should pick up the page's `Wrong move:` / `Verified fix:` (DEVPOST L14).
 3. **Check MCP without Rovo:** on a site **without** a Rovo entitlement, enable external MCP and call `match-past-incident` from Claude Code. If MCP needs Rovo on the site, tell the team: the MCP bonus may need a Rovo-enabled site for judges. Record the result in `docs/SETUP_NOTES.md` section 3 and BLUEPRINT section 30.
 4. Production: `npm run deploy:judge` with `-e production` for the Judge app, and `npm run deploy:marketplace` (then `npm run build:judge` again). Upgrade the team sites (`forge install --upgrade`).
@@ -42,7 +42,7 @@
 - Earlier facts still true: Graph `objects(ids:)` as the user; Judge 10 scopes, Marketplace 7; upgrade with `forge install --upgrade -e <env> -s <site> -p Jira --confirm-scopes --non-interactive`; V1–V14 verified, V15 open.
 
 ## 7. Waiting on a human
-- **Apoorv:** give Claude GitHub access so the branch can be pushed: connect GitHub at claude.ai (Settings → Connectors → GitHub), and make sure the Claude GitHub App is installed on `Auenchanters/FireDrill` (an org owner may need to do it). Then steps 1–4 on a laptop.
+- **Apoorv:** steps 1–4 on a laptop (deploy, live check, MCP without Rovo, production).
 - **Pratun:** site upgrades after the redeploy; FD-005 smoke test.
 - **Satwik:** FD-025 / FD-033 live checks.
 - **Pravardhan:** FD-006 submission with the updated listing text and images.
@@ -55,7 +55,7 @@
 - `manifest.yml` is generated: edit `manifest.template.yml`; after any Marketplace build, `npm run build:judge` again.
 - UI smoke test: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots docs/qa/shots` (needs Playwright + Chromium).
 - Listing images: `node docs/listing/capture.mjs --only app` (dark theme by default) with the local preview running; keep only the files whose content changed (fonts differ between Windows and Linux).
-- Cloud sessions can't run `forge lint`/`deploy` (no Forge login) and, today, can't push (403).
+- Cloud sessions can't run `forge lint`/`deploy` (no Forge login). Their GitHub push may fail (403): hand over a git bundle and push from a laptop.
 - MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409` (a site admin enables external MCP first).
 
 ## 9. Usage at handoff
