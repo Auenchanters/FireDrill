@@ -80,7 +80,7 @@
         <tr>
           <th>Drills</th>
           <td>Drill title, service name, the scenario itself (steps, choices, clues, blast effects), its status
-            (draft or published), whether it came from the demo set, Rovo or a person (a label, not an identity),
+            (draft or published), whether it came from the demo set, the draft builder or a person (a label, not an identity),
             and the ID of the incident it came from.</td>
         </tr>
         <tr>
@@ -91,7 +91,7 @@
         </tr>
         <tr>
           <th>Incident memory</th>
-          <td>When Rovo saves a drill from a Jira issue, a copy of that issue: its key, service, title and
+          <td>When someone turns a Jira issue into a drill, a copy of that issue: its key, service, title and
             description text, the misstep to avoid and the verified fix if the description names them, when it
             was resolved or created. Not its assignee. Demo incidents also include made-up people.</td>
         </tr>
@@ -135,7 +135,7 @@
       <h2>What FireDrill reads</h2>
       <ul>
         <li><strong>Jira</strong> — issues and their fields, including the assignee's display name, through Atlassian's
-          Jira REST API with the scopes shown when you install the app. Screens, Rovo and coding agents read Jira
+          Jira REST API with the scopes shown when you install the app. Screens and coding agents read Jira
           <em>as you</em>. FireDrill writes to Jira in exactly one case: the live-mode comment on a matching
           incident.</li>
         <li><strong>Live mode</strong> — when an incident issue is created, FireDrill reads resolved incidents
@@ -143,13 +143,12 @@
           of the closest match. It only names incidents from the same Jira project, or demo data. If your project
           hides single issues with issue security, a comment could still mention one of them.</li>
         <li><strong>Atlassian Teamwork Graph</strong> — people who resolved a service's incidents. These queries run <em>as you</em>, with your own permissions, when you open a screen or ask
-          Rovo or a connected coding agent; they never run in the background.</li>
-        <li><strong>Rovo</strong> — when you ask the FireDrill Incident Coach to turn an incident into a drill,
-          Rovo (Atlassian's own AI) reads that incident and writes a draft. FireDrill makes no AI calls of its
-          own and sends nothing to any AI service outside Atlassian. Whether a draft is legal is decided by a
-          deterministic validator in the app, not by a model, and a person has to publish it before it
-          joins the drill list, counts towards readiness or is offered as advice. Anyone with access can preview a
-          draft.</li>
+          a connected coding agent; they never run in the background.</li>
+        <li><strong>No AI</strong> — when you choose <em>Turn into drill</em>, FireDrill reads that incident (and its
+          linked Confluence postmortem in the Judge edition) as you and builds a draft with fixed rules. It makes no AI
+          calls and sends nothing to any AI service. A validator in the app decides whether a draft is legal, and a
+          person has to publish it before it joins the drill list, counts towards readiness or is offered as advice.
+          Anyone with access can preview a draft.</li>
         <li><strong>Confluence</strong> — not used by the Marketplace edition of FireDrill. The hackathon judging
           edition of the same app can additionally read Confluence pages for postmortems and runbooks, when an
           admin has connected Confluence.</li>
@@ -211,7 +210,7 @@
       </p>
 
       <footer>
-        FireDrill is built on Atlassian Forge. Atlassian, Jira, Confluence and Rovo are trademarks of Atlassian
+        FireDrill is built on Atlassian Forge. Atlassian, Jira and Confluence are trademarks of Atlassian
         Pty Ltd.
       </footer>
     </main>

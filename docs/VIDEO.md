@@ -44,13 +44,13 @@ replay and show 100.
 > practised. It's counted per service. FireDrill never ranks individuals.
 
 ### 4. Build a drill from your own incident (1:50–2:30)
-**Screen:** Drill Library, **New drill from an incident**, pick the real issue, **Turn into drill**. Speed up the Rovo wait and label
-the speed-up. Show the draft with its checks, **Preview**, **Publish**, and the first step being played.
-**Title:** Best Agents: Rovo agent and skill
+**Screen:** Drill Library, **New drill from an incident**, pick the real issue, **Turn into drill**. The draft appears at once.
+Show the draft with its checks, **Preview**, **Publish**, and the first step being played.
+**Title:** Your incidents become drills
 
-> It works on any team's incidents. Here's a real one from our Jira. The FireDrill Incident Coach in Rovo reads it and
-> writes a drill. Our own rules check that the drill can be played and solved. Then a person reviews it and publishes it. AI
-> proposes, code checks, and a human decides.
+> It works on any team's incidents. Here's a real one from our Jira. FireDrill reads what went wrong and what fixed it, and
+> builds a drill from it in a second, with no AI. Our own rules check that the drill can be played and solved. Then a person
+> reviews it and publishes it.
 
 ### 5. Warn the coding agent (2:30–3:20)
 **Screen:** Claude Code. Type: `checkout-api is throwing RedisTimeoutError. Check FireDrill before you suggest a fix.` Show the tool call,
@@ -85,14 +85,14 @@ Version B. **Title:** Who knows this service?
 Marketplace review ticket, with personal details hidden, then the logo.
 **End card:** Build with context, ship with confidence.
 
-> FireDrill is one Forge app. It has no outside servers, and Rovo provides the AI. A free Jira-only edition has been submitted
+> FireDrill is one Forge app. It has no outside servers and needs no paid AI. A free Jira-only edition has been submitted
 > to the Marketplace. Practise real outages before 2 AM, and have the fix ready when one comes back.
 
 Say the Marketplace line only after the submission is in.
 
 ## After recording
 - [ ] Under 5:00, public, and it plays in a private browser window.
-- [ ] Captions checked by hand: FireDrill, Rovo, Redis, checkout-api, RETRY_JITTER.
+- [ ] Captions checked by hand: FireDrill, Redis, checkout-api, RETRY_JITTER.
 - [ ] Every score and match on screen came from the app.
 - [ ] No tokens, email addresses or customer data in any frame.
 - [ ] The app judges install behaves as the video shows.

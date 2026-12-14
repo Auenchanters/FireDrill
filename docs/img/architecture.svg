@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580" role="img" aria-labelledby="t d">
   <title id="t">FireDrill architecture</title>
-  <desc id="d">Jira screens, the Rovo agent and the MCP server call six shared actions. The actions and the Live Mode trigger use a pure TypeScript core (drill engine, validator, matcher, readiness), which reads Forge SQL, Jira, Confluence and the Teamwork Graph.</desc>
+  <desc id="d">Jira screens, the Turn into drill button and the MCP server call shared resolvers and four read-only actions. They and the Live Mode trigger use a pure TypeScript core (drill engine, draft builder and validator, matcher, readiness), which reads Forge SQL, Jira, Confluence and the Teamwork Graph.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#94a3b8"/>
@@ -32,9 +32,9 @@
   <text x="140" y="125" text-anchor="middle" class="s">Readiness · Issue panel</text>
 
   <rect x="267" y="58" width="200" height="78" rx="10" class="in"/>
-  <text x="367" y="90" text-anchor="middle" class="h">Rovo agent + skill</text>
-  <text x="367" y="110" text-anchor="middle" class="s">FireDrill Incident Coach</text>
-  <text x="367" y="125" text-anchor="middle" class="m">incident-to-drill</text>
+  <text x="367" y="90" text-anchor="middle" class="h">Turn into drill</text>
+  <text x="367" y="110" text-anchor="middle" class="s">your incident → a draft drill</text>
+  <text x="367" y="125" text-anchor="middle" class="s">fixed rules · no AI</text>
 
   <rect x="493" y="58" width="200" height="78" rx="10" class="in"/>
   <text x="593" y="90" text-anchor="middle" class="h">MCP server</text>
@@ -54,8 +54,8 @@
 
   <!-- Row 2: actions -->
   <rect x="40" y="184" width="653" height="60" rx="10" fill="url(#g)" stroke="#f97316" stroke-width="1.5"/>
-  <text x="366" y="210" text-anchor="middle" class="h">6 shared actions</text>
-  <text x="366" y="231" text-anchor="middle" class="m" fill="#fed7aa">match · runbook · responders · readiness · incident details · save draft</text>
+  <text x="366" y="210" text-anchor="middle" class="h">Resolvers + 4 read-only actions</text>
+  <text x="366" y="231" text-anchor="middle" class="m" fill="#fed7aa">match · runbook · responders · readiness · draft from incident</text>
 
   <!-- arrows into core -->
   <path d="M366 244V286" class="ln" marker-end="url(#a)"/>
@@ -68,8 +68,8 @@
   <text x="140" y="356" text-anchor="middle" class="h">Drill engine</text>
   <text x="140" y="376" text-anchor="middle" class="s">clock · blast map · score</text>
   <rect x="267" y="328" width="200" height="64" rx="10" class="box"/>
-  <text x="367" y="356" text-anchor="middle" class="h">Scenario validator</text>
-  <text x="367" y="376" text-anchor="middle" class="s">14 rules on Rovo output</text>
+  <text x="367" y="356" text-anchor="middle" class="h">Draft builder + validator</text>
+  <text x="367" y="376" text-anchor="middle" class="s">14 rules on every draft</text>
   <rect x="493" y="328" width="200" height="64" rx="10" class="box"/>
   <text x="593" y="356" text-anchor="middle" class="h">Incident matcher</text>
   <text x="593" y="376" text-anchor="middle" class="s">symptom → past incident</text>

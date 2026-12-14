@@ -1,6 +1,6 @@
 # FireDrill — Developer & Judge Site Setup Notes (V13)
 
-Practical steps to prepare a fresh Atlassian Cloud site (including `go.atlassian.com/cloud-dev` or a Forge demo site) to test every FireDrill feature: War Room, Live Mode, Rovo Incident Coach, Teamwork Graph, Confluence, and external MCP.
+Practical steps to prepare a fresh Atlassian Cloud site (including `go.atlassian.com/cloud-dev` or a Forge demo site) to test every FireDrill feature: War Room, Live Mode, Turn into drill, Teamwork Graph, Confluence, and external MCP.
 
 ## 1. Provision a free developer site
 
@@ -26,13 +26,12 @@ Two options (both come with Jira Cloud and Confluence Cloud, and make you site a
   `read:jira-work`, `write:jira-work`, `read:jira-user`, `storage:app`, `report:personal-data`, `read:graph:issue:jira`, `read:graph:user:atlassian`, `read:confluence-content.summary`, `read:confluence-content.all`, `search:confluence`.
   *(The free Marketplace edition omits the 3 Confluence scopes: 7 scopes total, including Teamwork Graph and `report:personal-data`.)*
 
-## 3. Rovo (`FireDrill Incident Coach`)
+## 3. Rovo: not needed (removed 14 Dec, FD-059)
 
-- **Forge demo sites (`forge site provision`) and `cloud-dev` sites with Rovo enabled:** **Ask Rovo** (top bar) and **Open Rovo Chat** (floating button) appear automatically in Jira and Confluence, and **FireDrill Incident Coach** is immediately selectable once FireDrill is installed (verified live on `one-atlas-snol.atlassian.net` and `one-atlas-lyot.atlassian.net`).
-- **If Rovo is not visible on a site:**
-  1. Open **Atlassian Administration** (`admin.atlassian.com`) → select your organization → **Apps / Products** → verify **Rovo** is enabled for the Jira site.
-  2. Free consumer Jira sites without Rovo (e.g., standard free tiers without a Rovo entitlement) still run War Room, Drill Library, Readiness, Issue Panel, and Live Mode cleanly; clicking **Turn into drill** displays *"Rovo is not enabled on this Jira site."*
-- **Assignable agents in Jira (V12):** FireDrill's `rovo:agent` runs inside Forge with no external server. Assigning Jira work items directly to an agent uses the Work Item surface / `rovo:agentConnector` (A2A 1.0 remote protocol), which requires an externally hosted agent and is intentionally not used so all data stays inside Atlassian.
+- FireDrill no longer has a Rovo agent or skill. **Turn into drill** builds the draft inside the app with fixed rules, so it works
+  on sites without Rovo. Nothing to enable.
+- The MCP server is still declared with Forge's `rovo:mcp` module. Whether a site needs Rovo turned on for external MCP is
+  **not yet verified**; check it on a site without Rovo before the 16 Dec review (see `HANDOFF.md`).
 
 ## 4. Teamwork Graph (`V7`)
 

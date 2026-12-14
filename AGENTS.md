@@ -1,7 +1,7 @@
 # FireDrill: rules for every coding agent
 
 FireDrill is an Atlassian Forge app for Codegeist 2026: playable incident drills, an incident matcher,
-a Rovo agent + skill, an MCP server and a live-mode trigger. The full design is `docs/BLUEPRINT.md`.
+drafts built from incidents with no AI, an MCP server and a live-mode trigger. (The Rovo agent and skill were removed on 14 Dec, FD-059: Rovo is paid.) The full design is `docs/BLUEPRINT.md`.
 Read it (section 0 first), `src/shared/types.ts`, `HANDOFF.md` and `docs/STATUS.md` before any task.
 
 Claude Code loads this file through `CLAUDE.md`. Antigravity, Cursor, Codex and others read it directly.
@@ -72,8 +72,8 @@ Trigger: the 5-hour or the weekly usage limit reaches **95%** (Claude Code's usa
 
 - One Forge app. `manifest.yml` is GENERATED and gitignored: edit `manifest.template.yml`, then `npm run build:judge`.
 - `src/shared` = pure TypeScript (engine, score, validator, matcher, readiness, format). Never import `@forge/*` there.
-- Screens, the Rovo agent and MCP share the same 6 actions. MCP exposes only read-only actions.
-- Rovo writes drill drafts; `validateScenario` decides legality; a human publishes.
+- Screens and MCP share the same 4 read-only actions; MCP exposes only those. Drafting is the `draftDrillFromIncident` resolver.
+- `src/shared/draft.ts` writes drill drafts with fixed rules (no AI); `validateScenario` decides legality; a human publishes.
 - Demo mode must make everything work on a fresh single-user site.
 
 ## Contracts (frozen)
@@ -88,7 +88,7 @@ Trigger: the 5-hour or the weekly usage limit reaches **95%** (Claude Code's usa
 - Teamwork Graph: only as the user (`api.asUser().requestTeamworkGraph` or the UI bridge). Never in triggers.
 - Graph scopes are per object type: `read:graph:issue:jira`, `read:graph:user:atlassian`, etc.
 - `rovo:mcp` lists `tools:`; `app.rovo` tag max 8 chars (`fdrill`); description max 100 chars.
-- No external servers, no fetch to non-Atlassian hosts, no Forge LLM calls. Rovo provides the AI.
+- No external servers, no fetch to non-Atlassian hosts, no Forge LLM calls, no Rovo agent (paid). No AI at all.
 - Node 22 runtime. TypeScript. React + Vite + Atlaskit. The War Room interior is a dark custom design.
 
 ## How to work

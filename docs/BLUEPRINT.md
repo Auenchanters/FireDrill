@@ -50,11 +50,19 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 0. Rules for agents (read first)
 
+> **14 Dec 2026, FD-059: Rovo is removed (the team avoids it because it is paid).** No `rovo:agent`, no `rovo:skill`, no
+> `get-incident-details` / `save-drill-scenario` actions. **Turn into drill** calls the new resolver `draftDrillFromIncident`,
+> which builds the draft with fixed rules in `src/shared/draft.ts` (no AI) from the incident's `Wrong move:` / `Verified fix:`
+> lines and its linked Confluence postmortem; `validateScenario` checks it and a human publishes. `createdBy` gains
+> `'template'` (`'rovo'` stays valid for drafts saved earlier). The MCP server stays: it is declared with Forge's `rovo:mcp`
+> module and exposes the same 4 read-only actions. We no longer enter the *Best Agents* bonus. Sections below that still
+> mention Rovo describe the earlier design or past live checks; where they disagree with this note, this note wins.
+
 1. **Plan before code.** For every task: restate it, list the files you will touch, list risks, then wait for the human to approve.
 2. **Stay in your lane.** Only edit the folders your ticket names (section 23). Never edit another role's folder without the owner agreeing.
 3. **Contracts are frozen.** Do not change `src/shared/types.ts`, action keys, resolver names, SQL table names or manifest module keys unless the ticket says so. If you think a contract must change, stop and say why.
 4. **Verify Forge facts.** Before using any Forge API, manifest field or scope, look it up with the Forge MCP server tools. Your training data is probably out of date for Forge, Rovo and the Teamwork Graph.
-5. **No outside world.** No external servers, no `fetch` to non-Atlassian hosts, no Forge LLM calls, no new npm packages that call the network. Rovo provides the AI.
+5. **No outside world.** No external servers, no `fetch` to non-Atlassian hosts, no Forge LLM calls, no new npm packages that call the network. No AI at all (FD-059).
 6. **Pure logic stays pure.** `src/shared/` must never import `@forge/*`. It must be testable with `npm test` alone.
 7. **Done means proven.** `npm test` passes, `forge lint` passes, `forge deploy` succeeds, and you clicked through the feature on the site. Paste the results.
 8. **Never commit secrets.** No API tokens, no `.env`. App IDs are not secrets.
@@ -68,7 +76,7 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 1. The product in one page
 
-**FireDrill is a flight simulator for on-call engineers, inside Jira.** It turns a team's past incidents and runbooks into playable outage drills, and brings the verified fix back the moment a similar outage happens again: in Jira, in Rovo chat, and inside the developer's coding agent.
+**FireDrill is a flight simulator for on-call engineers, inside Jira.** It turns a team's past incidents and runbooks into playable outage drills, and brings the verified fix back the moment a similar outage happens again: in Jira and inside the developer's coding agent.
 
 **Pitch line:** *"Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again."*
 
@@ -82,22 +90,22 @@ Teams write postmortems and runbooks that nobody reads until production is down.
 |---|---|---|---|
 | 1 | **Playable drills** | Branching outage: an alert, 3 steps, 3–4 choices per step. Diagnostic choices cost time and reveal clues; traps spread the outage on a live blast map; the root fix stops the clock. Score + debrief at the end. | War Room (Jira project page) |
 | 2 | **Outage matcher (MCP)** | A coding agent sends an error text; FireDrill returns the matching past incident, the trap to avoid and the verified fix. | `rovo:mcp` → Claude Code, Cursor |
-| 3 | **Drill coach (Rovo)** | "Turn INC-251 into a FireDrill": Rovo reads the incident and postmortem, writes a drill, our validator checks it, it's saved as a draft, a human publishes. | Rovo agent + skill |
+| 3 | **Your incidents become drills** | **Turn into drill** on a resolved incident: fixed rules (`src/shared/draft.ts`, no AI) build a 3-step drill from its wrong move, fix and postmortem; our validator checks it; it's saved as a draft; a human publishes. | Issue panel, Drill Library (FD-059; was the Rovo agent + skill) |
 | 4 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph) next to who has passed its drill: readiness per service. | Readiness tab, actions |
 | 5 | **Live mode** | When a new Incident issue is created, FireDrill posts one comment with the matching past incident, trap, fix and drill. | Jira trigger |
 
 ### The knowledge loop
 
-Past incidents → Rovo builds drill drafts → team plays drills → readiness per service → next live outage gets matcher + live-mode warning → new postmortem → back to the start.
+Past incidents → FireDrill drafts drills from them → team plays drills → readiness per service → next live outage gets matcher + live-mode warning → new postmortem → back to the start.
 
 ### Minimum winning version (must work on the team site by 16 Dec)
 
 - "Load Demo Drills" seeds everything.
 - DRILL-101 plays end to end with blast map, clock, score and debrief.
 - `match-past-incident` works from Claude Code over MCP.
-- The Rovo agent answers and builds one valid draft.
+- **Turn into drill** builds one valid draft from a real incident, with no AI (FD-059; replaced "the Rovo agent answers").
 - Readiness tab shows checkout-api.
-- **Bring your own incident:** with demo data cleared, a judge-written incident issue becomes a valid draft drill through Rovo, is published and plays. (The judging asks for "not a single hardcoded demo path"; this is our proof.)
+- **Bring your own incident:** with demo data cleared, a judge-written incident issue becomes a valid draft drill through **Turn into drill**, is published and plays. (The judging asks for "not a single hardcoded demo path"; this is our proof.)
 
 Everything else is polish. **A smaller app that works beats a bigger app that half works.**
 
@@ -184,7 +192,7 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 
 | Bonus ($1,500, 6 winners each) | Official requirement (paraphrased) | Our module(s) | Proof for judges |
 |---|---|---|---|
-| **Best Agents: Rovo/Assignable agents** | A Forge app including the `rovo:agent` module, **or** the `rovo:agentConnector` module, **or** reusable `rovo:skill` and action modules that other agents can invoke as tools | `rovo:agent` (FireDrill Incident Coach) **+** `rovo:skill` (incident-to-drill) **+** 6 actions. Say in Devpost that the skill and actions are reusable by other Rovo agents | Video 1:50; Devpost line. "Assignable" agents: see V12 and section 3 |
+| ~~**Best Agents: Rovo/Assignable agents**~~ **Dropped 14 Dec (FD-059, no Rovo).** | A Forge app including the `rovo:agent` module, **or** the `rovo:agentConnector` module, **or** reusable `rovo:skill` and action modules that other agents can invoke as tools | `rovo:agent` (FireDrill Incident Coach) **+** `rovo:skill` (incident-to-drill) **+** 6 actions. Say in Devpost that the skill and actions are reusable by other Rovo agents | Video 1:50; Devpost line. "Assignable" agents: see V12 and section 3 |
 | **Best app with Atlassian MCP** | A Forge app exposing an MCP server | `rovo:mcp` with 4 read-only tools | Video 2:30 (Claude Code); judge step 6 |
 | **Best apps with Teamwork Graph integration** | Connects data into the graph **and/or** consumes data from the Teamwork Graph API | We **consume** (responders). An app can read the graph or provide a connector, not both, so we only read | Video 1:20, 3:50; Readiness note |
 | **Best Marketplace published app** | Published to the Marketplace or submitted for listing; give the listing link or the Marketplace review-ticket link | Free, Jira-only Marketplace edition (App ID #2) | Review-ticket link in Devpost; on screen at 4:10 |
@@ -703,7 +711,10 @@ drills for the service.
 
 ---
 
-## 13. Actions (Rovo + MCP)
+## 13. Actions (MCP)
+
+> FD-059: the last two rows (`get-incident-details`, `save-drill-scenario`) and the agent are removed. Their logic lives on as
+> `loadIncidentDetails` and `saveDraftScenario` in `src/services/drafting.ts`, called by the `draftDrillFromIncident` resolver.
 
 Owner P4 (`src/actions/*`). Each handler:
 - reads its inputs from the payload (⚠ confirm the payload shape with the Forge MCP: inputs are expected as top-level properties of the first argument);
@@ -741,6 +752,9 @@ The drill was NOT saved. Fix these and call save-drill-scenario again:
 ---
 
 ## 14. Resolvers (screens → backend)
+
+> FD-059 adds one resolver, `draftDrillFromIncident({ issueKey })` → `{ ok: true, drillId, title, serviceName }` or
+> `{ ok: false, errors[] }`. It is the only way to create a draft now.
 
 All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through typed wrappers in `static/main-ui/src/lib/api.ts`.
 
@@ -812,7 +826,7 @@ Owner P3 (`src/services/graph.ts`, `jira.ts`, `confluence.ts`).
 ### First run (P6): onboarding
 Shown once (until `onboarded = true`) over the project page: three short cards, then two buttons.
 1. "Practise real outages before 2 AM": War Room picture.
-2. "Your incidents become drills": Rovo builds, you publish.
+2. "Your incidents become drills": FireDrill drafts (no AI), you publish.
 3. "The fix finds you next time": matcher in your coding agent + live mode.
 Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and **Use my own incidents** (opens Settings). A "Skip" link. Must not slow the 30-second path: the first button goes straight into a drill.
 
@@ -827,10 +841,10 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 - Drill picker when no drill is selected: cards for published drills.
 
 **Drill Library (P6)**
-- List: ID, title, service, status pill (Draft by Rovo / Published), times played.
+- List: ID, title, service, status pill (Draft / Published), times played.
 - Drafts show validation ticks (re-run `validateScenario` client-side): "✓ 3 steps · ✓ exactly 1 root fix · ✓ every choice leads somewhere · ✓ 2 traps with blast effects · ✓ clues on every diagnostic". Buttons Preview (plays it in War Room) / Publish.
 - Empty state: "No drills yet" + big **Load Demo Drills** button. Also a small "Clear demo data" link.
-- **+ New drill from an incident** button: picker of recent incident issues (`listIncidentIssues`) → opens Rovo chat with our agent and `Turn <key> into a FireDrill drill.` A line under it: "Rovo writes a draft; you review and publish." This makes the bring-your-own path one click.
+- **+ New drill from an incident** button: picker of recent incident issues (`listIncidentIssues`) → **Turn into drill** calls `draftDrillFromIncident` and the draft appears in the list (FD-059; it used to open Rovo chat). This makes the bring-your-own path one click.
 
 **Readiness (P6)**
 - Table per service: service, "2 of 5" pill (green all, amber some, red none), last drill date, published drills. Expand row → responder names with drilled ✓/–. Note under table: "Responders = people who resolved this service's incidents (Teamwork Graph)." No ranking.
@@ -843,7 +857,7 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 - Short "Privacy" text: data stays in Forge SQL; no external servers; drafts need a human to publish; no people rankings.
 
 ### Issue panel (`firedrill-issue-panel`, P6)
-- If the issue is an incident (`isIncident`: type or label): best match card (incident, %, trap, fix, drill link) + "Turn into drill" button (opens Rovo chat with FireDrill agent and prompt `Turn <issueKey> into a FireDrill drill.`) + responders for its component.
+- If the issue is an incident (`isIncident`: type or label): best match card (incident, %, trap, fix, drill link) + "Turn into drill" button (calls `draftDrillFromIncident`; FD-059) + responders for its component.
 - Otherwise: one line "FireDrill shows matches on incidents. Add the label `incident` to use it here."
 
 ### Rules
@@ -1138,6 +1152,8 @@ For an offline check, run `npm test -- test/tooling/deploy-editions.test.mjs`.
 ---
 
 ## 20. Rovo skill: SKILL.md
+
+> **Removed 14 Dec (FD-059).** `skills/incident-to-drill/` is deleted; kept here only as history.
 
 `skills/incident-to-drill/SKILL.md` (P4). The folder name must equal `name`.
 
@@ -1577,7 +1593,7 @@ link and fix remain paired until the replacement is published.
 | 3:50–4:10 | Who knows this? | Responders for checkout-api from the Teamwork Graph | Teamwork Graph |
 | 4:10–4:40 | Close | 5-second "how we differ" card (section 2.3 Innovation); one app, no servers, Rovo for AI; Marketplace review ticket on screen; pitch line; end card "Build with context, ship with confidence." | Marketplace |
 
-1080p, team site, zoom 125%, captions, calm voice-over, no music over speech, **public** on YouTube, **under 5:00** (aim 4:40). On-screen chapter titles for each scene (Presentation criterion: "easy to follow"). Blast map on screen before 1:00. Film real computed scores only. Say the bonus name on screen when each bonus feature appears ("Best Agents", "Best MCP", "Teamwork Graph", "Marketplace").
+1080p, team site, zoom 125%, captions, calm voice-over, no music over speech, **public** on YouTube, **under 5:00** (aim 4:40). On-screen chapter titles for each scene (Presentation criterion: "easy to follow"). Blast map on screen before 1:00. Film real computed scores only. Say the bonus name on screen when each bonus feature appears ("Best MCP", "Teamwork Graph", "Marketplace").
 
 ---
 

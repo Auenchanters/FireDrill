@@ -26,23 +26,39 @@ const LABEL_MAX = 90;
 const MESSAGE_MAX = 280;
 const PROMPT_MAX = 240;
 
-const TRAP_LABELS = /^(?:trap|wrong move|do not|don't|mistake|what made it worse)\s*:\s*(.+)$/i;
-const FIX_LABELS = /^(?:verified fix|fix|resolution|resolved by)\s*:\s*(.+)$/i;
-const WHAT_LABELS = /^(?:what happened|impact|symptoms?|summary)\s*:\s*(.+)$/i;
-const CAUSE_LABELS = /^(?:root cause|cause|why)\s*:\s*(.+)$/i;
-const SERVICES_LABELS = /^(?:services?|affected services?|components?)\s*:\s*(.+)$/i;
+const LABELS = {
+  trap: ['what made it worse', 'wrong move', 'mistake', "don't", 'do not', 'trap'],
+  fix: ['verified fix', 'resolved by', 'resolution', 'fix'],
+  what: ['what happened', 'symptoms', 'symptom', 'summary', 'impact'],
+  cause: ['root cause', 'cause', 'why'],
+  services: ['affected services', 'affected service', 'components', 'services', 'service'],
+} as const;
+type LabelKind = keyof typeof LABELS;
+const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), 'timeline', 'runbook', 'owner', 'detection', 'next steps'];
+const alt = (words: readonly string[]) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const ANY_LABEL = /^[a-z' ]{2,24}:\s/i;
 
 function lines(text: string): string[] {
   return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 }
 
-function firstLabeled(text: string, re: RegExp): string {
+/**
+ * The text after a label such as "Wrong move:". Looks at line starts first, then inside running text,
+ * because Confluence page bodies arrive as one flattened line.
+ */
+function firstLabeled(text: string, kind: LabelKind): string {
+  const words = alt(LABELS[kind]);
+  const atStart = new RegExp(`^(?:${words})\\s*:\\s*(.+)$`, 'i');
   for (const line of lines(text)) {
-    const m = re.exec(line);
+    const m = atStart.exec(line);
     if (m) return m[1].trim();
   }
-  return '';
+  const inline = new RegExp(
+    `(?:^|[\\s.;])(?:${words})\\s*:\\s*(.+?)(?=\\s(?:${alt(ALL_LABELS)})\\s*:|$)`,
+    'i',
+  );
+  const m = inline.exec(text.replace(/\s+/g, ' '));
+  return m ? m[1].trim() : '';
 }
 
 /** Cuts text to max characters at a word boundary, adding an ellipsis when it had to cut. */
@@ -144,8 +160,8 @@ function severity(text: string): 'Sev-1' | 'Sev-2' | 'Sev-3' {
 export function extractGuidance(source: DraftSource): { trap: string; fix: string } {
   const text = [source.incident.symptoms, source.postmortem ?? ''].join('\n');
   return {
-    trap: source.incident.trap.trim() || firstLabeled(text, TRAP_LABELS),
-    fix: source.incident.verifiedFix.trim() || firstLabeled(text, FIX_LABELS),
+    trap: source.incident.trap.trim() || firstLabeled(text, 'trap'),
+    fix: source.incident.verifiedFix.trim() || firstLabeled(text, 'fix'),
   };
 }
 
@@ -174,7 +190,7 @@ function plainSentences(text: string): string[] {
 function buildServices(source: DraftSource, text: string, trap: string): {
   primary: string; services: DrillService[]; trapAffected: string[];
 } {
-  const listed = parseServicesLine(firstLabeled(text, SERVICES_LABELS));
+  const listed = parseServicesLine(firstLabeled(text, 'services'));
   const known = (source.knownServices ?? []).filter((s) => s && s !== UNKNOWN_SERVICE);
   const own = source.incident.service?.trim();
   const mentioned = known.filter((s) => mentions(text, s));
@@ -235,7 +251,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
   const { primary, services, trapAffected } = buildServices(source, text, trap);
   const callers = services.filter((s) => s.name !== primary).map((s) => s.name);
   const title = clip(incident.title, 120) || `${primary} incident`;
-  const what = firstLabeled(text, WHAT_LABELS);
+  const what = firstLabeled(text, 'what');
   // Sentences that only retell the wrong move or the fix would give the answer away.
   const fresh = (list: string[]) =>
     list.filter((x) => x !== title && overlap(x, trap) < 0.5 && overlap(x, fix) < 0.5);
@@ -244,7 +260,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
   // The alert shows what people saw; the cause is only found by digging.
   const evidence = clip(what, 400) || symptomLines[0] || postmortemLines[0] || title;
   const cause =
-    clip(firstLabeled(text, CAUSE_LABELS), 400) ||
+    capitalise(clip(firstLabeled(text, 'cause'), 400)) ||
     postmortemLines.find((x) => x !== evidence && !evidence.includes(x)) ||
     symptomLines.find((x) => x !== evidence) ||
     evidence;

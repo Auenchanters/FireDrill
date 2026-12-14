@@ -29,7 +29,7 @@ Practise real outages inside Jira before 2 AM, and get the verified fix the mome
 ## Summary (≤250)
 
 ```
-FireDrill turns your past incidents and runbooks into playable outage drills inside Jira, then brings the verified fix back the moment a similar outage happens again: in Jira, in Rovo chat, and in your coding agent.
+FireDrill turns your past incidents and runbooks into playable outage drills inside Jira, then brings the verified fix back the moment a similar outage happens again: in Jira and in your coding agent.
 ```
 
 ## More details (≤1000)
@@ -41,7 +41,7 @@ FireDrill is a flight simulator for on-call engineers, inside Jira.
 
 Playable drills: a branching outage with an alert, three steps and real choices. Diagnostics cost time and reveal clues, traps spread the outage across a live blast map, the root fix stops the clock. Score and debrief at the end.
 
-Drill coach: ask Rovo to turn an incident into a drill. It reads the incident and the postmortem and writes a draft; a deterministic validator checks it; a human publishes.
+Your incidents become drills: one click turns a resolved incident into a draft, built from its own wrong move and fix with no AI. A validator checks it; a human publishes.
 
 Incident memory: when a matching outage happens again, FireDrill comments on the new issue with the past incident, the trap and the verified fix, and serves the same memory to coding agents over MCP.
 
@@ -132,8 +132,8 @@ The Readiness tab: for each service, how many of its responders have passed its 
 1. **Debrief panel** ([extra-1-debrief.png](listing/extra-1-debrief.png)) — "The debrief after a drill: score and band, every deduction with what it cost, the
    steps that were skipped, who to ask about this service, and the verified fix with a link to the runbook."
 2. **Drill Library** ([extra-2-library.png](listing/extra-2-library.png)) — "The Drill Library: every published
-   drill with its service and source incident, one click to play, and New drill from an incident to have Rovo
-   draft the next one."
+   drill with its service and source incident, one click to play, and New drill from an incident to draft the
+   next one from your own Jira history."
 3. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), verbatim output of two live calls to the Judge MCP server, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
    coding agent can match an error to the past incident, the trap and the verified fix."
 4. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
@@ -167,12 +167,12 @@ Use these for the listing's data questions and the security self-assessment. The
 - **What personal data is stored?** Two things. On a drill attempt, the Atlassian account ID of the player.
   In
   drill text, the names of colleagues a draft suggests asking. The app collects no email addresses, avatars or
-  other profile data, but text copied from an issue is stored as written. A drill records only whether it came from the demo set, Rovo
-  or a person, not who.
+  other profile data, but text copied from an issue is stored as written. A drill records only whether it came from the demo set, the
+  draft builder or a person, not who.
 - **Is data sold or used for marketing?** No, never.
-- **Does the app use AI?** Rovo, Atlassian's own AI, writes drill drafts. The app makes no LLM calls of its
-  own and sends nothing to any AI service outside Atlassian. A deterministic validator, not a model, decides
-  whether a drill is publishable, and a human publishes it.
+- **Does the app use AI?** No. Drill drafts are built by fixed rules from the incident's own text. The app
+  makes no LLM calls and sends nothing to any AI service. A validator decides whether a drill is publishable,
+  and a human publishes it.
 - **Personal data reporting:** about once a week the app reports the stored account IDs through Atlassian's privacy
   API (`report:personal-data`) and deletes the attempts of closed accounts.
 - **Deletion:** uninstalling hands deletion to the Forge platform — Atlassian soft-deletes the app's storage,
@@ -199,7 +199,7 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Done — live site, 13 Dec (`capture-live.mjs`) |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
-| ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec: the team is not using a Rovo screenshot. File names keep their numbers. |
+| ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec; on 14 Dec the team removed Rovo from the app (FD-059). File names keep their numbers. |
 | `extra-4-mcp.png` | 1840×900 | Done — live `match-past-incident` and `get-verified-runbook` output, 13 Dec |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and

@@ -8,16 +8,15 @@
 
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Software_Teams-0052CC?logo=atlassian&logoColor=white)](https://codegeist2026.devpost.com/)
 [![Atlassian Forge](https://img.shields.io/badge/Atlassian_Forge-Runs_on_Atlassian-0052CC?logo=atlassian&logoColor=white)](https://developer.atlassian.com/platform/forge/)
-[![Rovo agent + skill](https://img.shields.io/badge/Rovo-agent_%2B_skill-6554C0)](#four-ways-in-one-brain)
 [![MCP server](https://img.shields.io/badge/MCP-4_read--only_tools-111827)](docs/MCP.md)
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-191_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-204_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
-**FireDrill is a flight simulator for on-call engineers, built into Jira.** It turns a team's own past incidents and runbooks into playable outage drills, then brings the verified fix back the moment a similar outage happens again: in Jira, in Rovo chat, and inside the developer's coding agent over MCP.
+**FireDrill is a flight simulator for on-call engineers, built into Jira.** It turns a team's own past incidents and runbooks into playable outage drills, then brings the verified fix back the moment a similar outage happens again: in Jira, and inside the developer's coding agent over MCP. No AI service is needed: drills are built from the incident's own text.
 
 <img src="docs/listing/banner-1120x548.png" alt="FireDrill: incident drills for Jira" width="820">
 
@@ -55,11 +54,11 @@ The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of op
 |---|---|---|---|
 | 🔥 | **Playable drills** | A branching outage: an alert, three steps, three or four choices per step. Diagnostic moves cost time and reveal clues; traps spread the outage across a live **Blast Map**; the root fix stops the clock. Score and debrief at the end. | War Room (Jira project page) |
 | 🧠 | **Outage matcher (MCP)** | A coding agent sends an error string. FireDrill returns the matching past incident, the trap to avoid and the verified fix, *before* the agent restarts anything. | `rovo:mcp` → Claude Code, Cursor |
-| 🤖 | **Drill coach (Rovo)** | "Turn INC-251 into a FireDrill." Rovo reads the incident and postmortem and writes a drill; FireDrill's validator checks it; it is saved as a draft and a human publishes it. | `rovo:agent` + `rovo:skill` |
+| 🛠️ | **Your incidents become drills** | **Turn into drill** on any resolved incident. FireDrill reads its *Wrong move* and *Verified fix* lines (and a linked Confluence postmortem) and builds a three-step drill with fixed rules, no AI. The validator checks it; it is saved as a draft and a human publishes it. | Issue panel, Drill Library |
 | 👥 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph), next to who has passed its drill: readiness per service. Never a ranking of individuals. | Readiness tab |
 | ⚡ | **Live Mode** | When a new incident issue is filed, FireDrill posts one comment with the matching past incident, the trap and the fix. | Jira trigger |
 
-**The knowledge loop:** past incidents → Rovo builds drill drafts → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
+**The knowledge loop:** past incidents → FireDrill drafts drills from them → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
 
 ## Verified results
 
@@ -70,8 +69,9 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **Drill scoring**, DRILL-101 trap path → expert path | **55 → 100** (restart the primary DB costs −25 and −20 for time) | [`test/shared/score.test.ts`](test/shared/score.test.ts) |
 | **MCP matcher, live** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
-| **Rovo drill authoring, live** | A valid `DRILL-104` draft on the first try from a ~3.5 KB scenario | [BLUEPRINT V5](docs/BLUEPRINT.md#30-day-1-verification-list) |
-| **Unit and integration tests** | **191 passing** across 23 files, in CI on every push | [CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml) |
+| **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
+| **UI smoke test** | 14/14 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
+| **Unit and integration tests** | **204 passing** across 24 files, in CI on every push | [CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml) |
 | **Fresh-site install** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
 ## Screenshots
@@ -83,29 +83,28 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | | |
 |:---:|:---:|
 | ![Debrief](docs/listing/extra-1-debrief.png) **Debrief.** The score, every deduction explained, and what to ask next time. | ![Readiness](docs/listing/highlight-3-readiness.png) **Readiness.** Who has resolved each service's incidents, and who has drilled it. |
-| ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Demo drills, Rovo drafts and published drills; turn any resolved incident into a drill. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
+| ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Demo drills, drafts and published drills; turn any resolved incident into a drill. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
 
 ## Four ways in, one brain
 
-Four entry points share **one set of six actions**, one drill engine and one matcher, so a fix learned in a drill shows up in Jira, in Rovo and in the coding agent.
+Three entry points (the Jira screens, Live Mode and MCP) share one drill engine, one matcher and the same four read-only actions, so a fix learned in a drill shows up in Jira and in the coding agent.
 
 ![FireDrill architecture: four ways in, six shared actions, a pure TypeScript core, Atlassian platform](docs/img/architecture.svg)
 
 **Design principles**
 
-- **AI proposes, code decides, a human publishes.** Rovo writes drill drafts; `validateScenario` enforces 14 rules (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
+- **Fixed rules draft, code decides, a human publishes.** `buildDraftScenario` turns an incident's own text into a drill with no AI; `validateScenario` enforces 14 rules (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
 - **Agents read, never write.** MCP exposes only the four read-only actions.
-- **Runs on Atlassian.** No external servers, no third-party fetches and no Forge LLM calls; Rovo supplies the AI, and data stays in Forge SQL.
+- **Runs on Atlassian, no paid AI.** No external servers, no third-party fetches, no Forge LLM calls and no Rovo; data stays in Forge SQL.
 - **Permission-aware.** Incident text is returned only when the current user can see that Jira issue; Teamwork Graph is queried as the user and never from triggers.
 - **Two editions, one codebase.** `npm run build:judge` (Jira + Teamwork Graph + Confluence) and `npm run build:marketplace` (free, Jira + Teamwork Graph, no Confluence) generate the manifest from [`manifest.template.yml`](manifest.template.yml).
 
 ## Why it is different
 
-Incident tools *manage* incidents, and game-day tools run *outside* the tracker. FireDrill turns **your own Jira incident history** into practice, and pushes the lessons into the places engineers act: the issue being filed, the Rovo chat and the coding agent about to touch the service.
+Incident tools *manage* incidents, and game-day tools run *outside* the tracker. FireDrill turns **your own Jira incident history** into practice, and pushes the lessons into the places engineers act: the issue being filed and the coding agent about to touch the service.
 
 | Codegeist bonus | FireDrill module | Proof |
 |---|---|---|
-| Best Agents: Rovo | `rovo:agent` **FireDrill Incident Coach** + reusable `rovo:skill` **incident-to-drill** + 6 actions other agents can call | [Skill](skills/incident-to-drill/SKILL.md) · [manifest](manifest.template.yml) |
 | Best app with Atlassian MCP | `rovo:mcp` with 4 read-only tools, verified live from Claude Code | [MCP guide](docs/MCP.md) |
 | Best Teamwork Graph integration | Consumes the Graph (as the user) for responders per service | [Graph notes](docs/GRAPH_NOTES.md) |
 | Best Marketplace app | Free, Jira-only Marketplace edition | [Listing copy](docs/LISTING.md) · [Privacy](https://auenchanters.github.io/FireDrill/privacy.html) |
@@ -135,7 +134,7 @@ primary database and recommending `RETRY_JITTER=true`. It should include the dri
 
 ### Turn your own incident into a drill
 
-This path needs Rovo. It also works without demo data. To test it in isolation, choose
+This path needs no AI and no demo data. To test it in isolation, choose
 **Use my own incidents** on a fresh installation. Create a labelled Bug with these fields.
 
 **Search summary** `Search results empty after index rebuild`
@@ -150,9 +149,10 @@ Services: search-api depends on search-index and product-db.
 ```
 
 1. Move this issue to **Done**. Note its Jira key.
-2. In **Drill Library → + New drill from an incident**, find that key, choose **Turn into drill**
-   and send the suggested prompt to FireDrill Incident Coach.
-3. Once Rovo saves the draft, click **Refresh** in the Library. Check the source key and
+2. In **Drill Library → + New drill from an incident**, find that key and choose **Turn into drill**.
+   FireDrill builds the draft from the *Wrong move* and *Verified fix* lines (the **Turn into drill**
+   button on the issue's FireDrill panel does the same).
+3. The draft appears in the Library with its validator ticks. Check the source key and
    choose **Preview**. Return to the Library, **Publish** the drill and **Play** it to the
    end. Note the drill ID.
 4. In the same project, create a second Bug with the `incident` label, this summary and an empty description.
@@ -205,22 +205,21 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 - **Least privilege:** 10 scopes, listed and explained in [`manifest.template.yml`](manifest.template.yml); the Marketplace edition drops every Confluence scope.
 - **User-scoped reads:** incident details and Teamwork Graph queries run as the signed-in user. The only write to Jira is a single Live Mode comment.
 - **Account privacy:** player account IDs are reported to Atlassian weekly, and the attempts of closed accounts are deleted.
-- **Human in the loop:** AI output is validated and saved as a draft; a draft can be previewed, but it joins the drill list, readiness and advice only after a person publishes it.
+- **Human in the loop:** every generated drill is validated and saved as a draft; a draft can be previewed, but it joins the drill list, readiness and advice only after a person publishes it.
 - [Privacy policy](https://auenchanters.github.io/FireDrill/privacy.html) · [Security policy](SECURITY.md)
 
 ## Project structure
 
 ```
 src/
-  shared/        pure TypeScript core: types (frozen contract), engine, score, validate, matcher, readiness, format
-  actions/       the 6 actions shared by Rovo, MCP and the screens
+  shared/        pure TypeScript core: types (frozen contract), engine, score, validate, draft, matcher, readiness, format
+  actions/       the 4 read-only MCP actions
   resolvers/     backends for the Jira screens
   services/      Forge-facing data access: Forge SQL, Jira, Confluence, Teamwork Graph, demo data
   triggers/      Live Mode (avi:jira:created:issue)
   demo/          demo drills, incidents and responders (the only place demo IDs live)
 static/main-ui/  React + Vite UI: War Room, Blast Map, Debrief, Library, Readiness, Settings, issue panel
-skills/          Rovo skill: incident-to-drill
-scripts/         manifest and edition builder, listing checks
+scripts/         manifest and edition builder, listing checks, UI smoke test
 test/            vitest suites mirroring src/, plus tooling and walkthrough tests
 docs/            blueprint, MCP guide, Graph notes, impact research, diagrams, listing assets, privacy page
 manifest.template.yml · editions.json   one template, two editions

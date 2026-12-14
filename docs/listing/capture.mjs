@@ -12,7 +12,7 @@
 //
 // Usage (from the repo root, with the local preview running on :5173):
 //   npm --prefix static/main-ui run dev           # in another terminal
-//   node docs/listing/capture.mjs [--base http://localhost:5173] [--only logo,banner,mcp,app]
+//   node docs/listing/capture.mjs [--base http://localhost:5173] [--only logo,banner,mcp,app] [--theme dark|light]
 //
 // Drives a headless Chrome or Edge over the DevTools protocol with Node's built-in WebSocket,
 // so it needs no dependencies. Screens render at 1280 CSS px wide (the width the UI is QA'd at)
@@ -33,6 +33,7 @@ const argValue = (name, fallback) => {
 };
 const BASE = argValue('--base', 'http://localhost:5173');
 const ONLY = new Set(argValue('--only', 'logo,banner,mcp,app').split(','));
+const THEME = argValue('--theme', 'dark'); // dark | light
 
 // Screens: 1280 CSS px at DSF 1.4375 = 1840 px; 900 px tall = 626.087 CSS px.
 const DSF = 1.4375;
@@ -135,6 +136,10 @@ async function launch() {
   const cdp = await Cdp.connect(page.webSocketDebuggerUrl);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
+  // The listing set is shot in dark mode. Force it, so a machine in light mode gives the same images.
+  if (THEME) {
+    await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: THEME }] });
+  }
   const stop = async () => {
     cdp.close();
     const exited = new Promise((resolve) => proc.once('exit', resolve));

@@ -106,6 +106,19 @@ describe('draft drills without AI (FD-059)', () => {
     expect(drill.verifiedFixSummary).toBe('Roll back the alias');
   });
 
+  it('finds the labels inside a flattened Confluence page body', () => {
+    const incident = { ...judgeIncident, symptoms: 'Promo prices wrong', trap: '', verifiedFix: '', service: 'promo-api' };
+    const postmortem = 'Confluence page "Postmortem PLAT-1": Timeline: 09:00 alert. Root cause: the promo cache never ' +
+      'refreshed. Wrong move: Purging the whole CDN took 30 minutes. Verified fix: Set PROMO_CACHE_SWR=true. ' +
+      'Services: promo-api depends on promo-cache.';
+    const drill = build({ incident, postmortem });
+    expect(drill.doNotRepeatWarning).toBe('Do not repeat this: Purging the whole CDN took 30 minutes.');
+    expect(drill.verifiedFixSummary).toBe('Set PROMO_CACHE_SWR=true.');
+    expect(drill.services.map((x) => x.name)).toEqual(['promo-api', 'promo-cache']);
+    const c2a = drill.nodes.n2.choices.find((c) => c.id === 'c2a')!;
+    expect(c2a.clueOrBlastMessage).toBe('The promo cache never refreshed.');
+  });
+
   it('is deterministic, and the right answer is not always the first button', () => {
     const source = { incident: incidents[0], postmortem: incidents[0].postmortem };
     expect(build(source)).toEqual(build(source));
