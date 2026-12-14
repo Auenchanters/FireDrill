@@ -64,8 +64,10 @@ export function DrillLibrary({
   async function handlePublish(drillId: string) {
     setBusyId(drillId);
     setError(null);
+    setInfoMsg(null);
     try {
-      await publishDrill({ drillId });
+      const result = await publishDrill({ drillId });
+      if (!result.ok) setError(`Could not publish ${drillId}. The drill is no longer available.`);
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish drill.');
@@ -74,10 +76,9 @@ export function DrillLibrary({
     }
   }
 
-  async function openIncidentPicker() {
-    setPickerOpen((v) => !v);
-    if (pickerOpen) return;
+  async function loadIncidentOptions() {
     setLoadingIssues(true);
+    setIncidentOptions([]);
     setError(null);
     try {
       const list = await listIncidentIssues();
@@ -91,6 +92,18 @@ export function DrillLibrary({
     } finally {
       setLoadingIssues(false);
     }
+  }
+
+  function toggleIncidentPicker() {
+    setPickerOpen(!pickerOpen);
+    setError(null);
+    if (!pickerOpen) void loadIncidentOptions();
+  }
+
+  async function refreshLibrary() {
+    setError(null);
+    await onRefresh();
+    if (pickerOpen) await loadIncidentOptions();
   }
 
   async function handleTurnIntoDrill(issueKey: string) {
@@ -127,7 +140,7 @@ export function DrillLibrary({
       {error && (
         <div className="fd-section-msg error" role="alert">
           <span style={{ whiteSpace: 'pre-wrap' }}>{error}</span>
-          <button type="button" className="fd-btn" onClick={() => void onRefresh()}>
+          <button type="button" className="fd-btn" onClick={() => void refreshLibrary()}>
             Retry
           </button>
         </div>
@@ -155,18 +168,19 @@ export function DrillLibrary({
         <div>
           <h2 style={{ margin: 0, fontSize: 17 }}>Drill Library</h2>
           <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
-            FireDrill drafts a drill from your incident's own text; our validator checks every rule; you review and publish.
+            FireDrill drafts a drill from your incident's own text and checks every rule. You review and publish.
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <button
             type="button"
             className="fd-btn fd-btn-primary"
-            onClick={() => void openIncidentPicker()}
+            disabled={loadingIssues || draftingKey !== null}
+            onClick={toggleIncidentPicker}
           >
             + New drill from an incident
           </button>
-          <button type="button" className="fd-btn" onClick={() => void onRefresh()}>
+          <button type="button" className="fd-btn" disabled={loadingIssues || draftingKey !== null} onClick={() => void refreshLibrary()}>
             Refresh
           </button>
           {demoMode && (
@@ -188,11 +202,11 @@ export function DrillLibrary({
             Pick a Jira incident to turn into a FireDrill draft
           </div>
           <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtle)', marginBottom: 10 }}>
-            FireDrill reads the incident's "Wrong move:" and "Verified fix:" lines and drafts a drill; you review and publish.
+            Give "Wrong move:" and "Verified fix:" different actions. Put the fix on its own line, separate from who resolved the incident.
           </div>
           {loadingIssues ? (
             <div className="fd-skeleton" style={{ height: 42 }} />
-          ) : incidentOptions.length === 0 ? (
+          ) : error && incidentOptions.length === 0 ? null : incidentOptions.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
               No incident issues found yet. Add the configured incident label (default{' '}
               <code>incident</code>) to any Jira issue or load demo drills.

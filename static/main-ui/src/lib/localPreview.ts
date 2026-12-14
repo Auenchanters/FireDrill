@@ -87,6 +87,13 @@ function materializeSeedAttempts(): DrillAttempt[] {
   }));
 }
 
+function respondersFor(service: string) {
+  if (!store.settings.demoMode) return [];
+  return DEMO_RESPONDERS
+    .filter((r) => r.services.some((s) => s.toLowerCase() === service.toLowerCase()))
+    .map(({ accountId, displayName }) => ({ accountId, displayName, isDemo: true }));
+}
+
 export async function localInvoke<T>(
   resolver: string,
   payload?: Record<string, unknown>,
@@ -178,9 +185,7 @@ export async function localInvoke<T>(
         }
       }
 
-      const whoToAsk = DEMO_RESPONDERS.filter((r) =>
-        r.services.includes(drill.serviceName),
-      ).map((r) => r.displayName);
+      const whoToAsk = respondersFor(drill.serviceName).map((r) => r.displayName);
 
       const debrief: Debrief = {
         attempt,
@@ -194,6 +199,7 @@ export async function localInvoke<T>(
 
     case 'publishDrill': {
       const drillId = String(payload?.drillId ?? '');
+      if (!store.drills.some((d) => d.drillId === drillId)) return { ok: false } as T;
       store.drills = store.drills.map((d) =>
         d.drillId === drillId ? { ...d, status: 'published' } : d,
       );
@@ -202,35 +208,34 @@ export async function localInvoke<T>(
 
     case 'getReadiness': {
       const requestedService = payload?.service as string | undefined;
+      const published = store.drills.filter((d) => d.status === 'published');
+      const names = new Map<string, string>();
+      for (const service of [...published.map((d) => d.serviceName), ...store.incidents.map((i) => i.service)]) {
+        const key = service.toLowerCase();
+        if (!names.has(key)) names.set(key, service);
+      }
       const services = requestedService
         ? [requestedService]
-        : Array.from(new Set(store.drills.map((d) => d.serviceName))).sort();
+        : Array.from(names.values()).sort((a, b) => a.localeCompare(b));
       const now = new Date();
-      const result: ServiceReadiness[] = services.map((svc) => {
-        const responders = store.settings.demoMode
-          ? DEMO_RESPONDERS.filter((r) => r.services.includes(svc)).map((r) => ({
-              accountId: r.accountId,
-              displayName: r.displayName,
-              isDemo: true,
-            }))
-          : [];
-        return readiness(svc, responders, store.attempts, store.drills, now);
-      });
+      const result: ServiceReadiness[] = services.map((svc) =>
+        readiness(svc, respondersFor(svc), store.attempts, published, now),
+      );
       return result as T;
     }
 
     case 'getIssueMatch': {
-      const firstIncident = store.incidents[0];
-      const matches = firstIncident
+      const issue = store.incidents.find((i) => (i.jiraIssueKey ?? i.id) === payload?.issueKey);
+      const matches = issue
         ? matchIncidents(
-            `${firstIncident.title} ${firstIncident.symptoms}`,
-            store.incidents,
-            { service: firstIncident.service },
+            `${issue.title} ${issue.symptoms}`,
+            store.incidents.filter((i) => i !== issue),
+            { service: issue.service, limit: 3 },
           )
         : [];
       const res: IssueMatchResponse = {
         matches,
-        isIncident: store.incidents.length > 0,
+        isIncident: Boolean(issue),
       };
       return res as T;
     }
@@ -289,7 +294,8 @@ export async function localInvoke<T>(
         .map((d) => Number(/DRILL-(\d+)/.exec(d.drillId)?.[1] ?? 0))
         .reduce((a, b) => Math.max(a, b), 100);
       const drillId = `DRILL-${highest + 1}`;
-      const services = Array.from(new Set([incident.service, ...store.drills.flatMap((d) => d.services.map((s) => s.name))]));
+      const published = store.drills.filter((d) => d.status === 'published');
+      const services = Array.from(new Set([incident.service, ...published.flatMap((d) => d.services.map((s) => s.name))]));
       const built = buildDraftScenario(
         { incident, postmortem: incident.postmortem, knownServices: services },
         { drillId, createdAt: new Date().toISOString() },

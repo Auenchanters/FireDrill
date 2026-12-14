@@ -45,7 +45,26 @@ page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 const tab = (name) => page.getByRole('tab', { name }).click();
+const startButtons = page.getByRole('button', { name: 'Start drill' });
+const newDrill = page.getByRole('button', { name: '+ New drill from an incident' });
 const choose = (text) => page.locator('.wr-choice-btn', { hasText: text }).first().click();
+
+async function draftFrom(source) {
+  await newDrill.click();
+  const row = page.locator('div', { hasText: source.id })
+    .filter({ has: page.getByRole('button', { name: 'Turn into drill' }) }).last();
+  await row.getByRole('button', { name: 'Turn into drill' }).click();
+  const saved = page.getByText(/Draft DRILL-\d+ saved from/).filter({ hasText: source.id });
+  await saved.waitFor({ timeout: 5000 });
+  return /DRILL-\d+/.exec(await saved.textContent())[0];
+}
+
+async function playClean(source) {
+  await choose('dashboards');
+  await choose('Ask: who knows');
+  await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
+  return debriefScore();
+}
 
 async function debriefScore() {
   // The debrief's score chip reads "55 · Runbook gap flagged".
@@ -56,7 +75,7 @@ async function debriefScore() {
 }
 
 try {
-  // 1. First run: onboarding, then demo data.
+  // 1. First run and both demo paths.
   await page.goto(BASE);
   await page.getByRole('heading', { name: 'FireDrill', exact: true }).waitFor();
   await shot('01-first-run');
@@ -67,78 +86,123 @@ try {
   await shot('02-war-room-start');
   check('demo opens DRILL-101 in the War Room', (await page.locator('.wr-shell').innerText()).includes(drill101.drillId));
   await choose(label(drill101, 'c1b'));
-  await page.waitForTimeout(300);
+  await page.locator('.wr-trap-pill.has-traps').waitFor();
   await shot('03-war-room-trap');
   await choose(label(drill101, 'c2a'));
   await choose(label(drill101, 'c3a'));
-  await page.waitForTimeout(400);
-  await shot('04-debrief-55');
   const trapScore = await debriefScore();
+  await shot('04-debrief-55');
   check('DRILL-101 trap path scores 55', trapScore === 55, `got ${trapScore}`);
   await page.getByRole('button', { name: /Replay|Try again|Play again/i }).first().click();
   for (const id of ['c1a', 'c2c', 'c3a']) {
     await choose(label(drill101, id));
-    await page.waitForTimeout(150);
   }
-  await page.waitForTimeout(400);
-  await shot('05-debrief-100');
   const cleanScore = await debriefScore();
+  await shot('05-debrief-100');
   check('DRILL-101 clean path scores 100', cleanScore === 100, `got ${cleanScore}`);
 
-  // 3. Bring your own incident, with no AI: draft from INC-231, preview it, publish it.
+  // 2. Bring your own incident. Verify the picker and readiness before and after publication.
+  await page.getByRole('button', { name: 'Choose another drill' }).click();
   await tab('Drill Library');
-  await page.getByRole('button', { name: '+ New drill from an incident' }).click();
   const source = incidents.find((i) => i.id === 'INC-231');
-  const row = page.locator('div', { hasText: source.id }).filter({ has: page.getByRole('button', { name: 'Turn into drill' }) }).last();
-  await row.getByRole('button', { name: 'Turn into drill' }).click();
-  const saved = page.getByText(/Draft DRILL-\d+ saved from INC-231/);
-  await saved.waitFor({ timeout: 5000 });
-  const draftId = /DRILL-\d+/.exec(await saved.textContent())[0];
+  const draftId = await draftFrom(source);
+  const card = page.locator('.fd-card', { hasText: draftId });
+  await card.getByText('Draft', { exact: true }).waitFor();
   await shot('06-library-draft');
   check('Turn into drill saves a draft with no AI', Boolean(draftId), draftId);
-  const card = page.locator('.fd-card', { hasText: draftId });
-  check('draft passes every validator rule', !(await card.innerText()).match(/✗|must|exceeds/i));
+  check('draft shows all five validation ticks and enables Publish',
+    (await card.innerText()).match(/✓/g)?.length === 5 &&
+    await card.getByRole('button', { name: 'Publish' }).isEnabled());
   check('no Rovo text anywhere in the library', !(await page.locator('main').innerText()).match(/rovo/i));
 
+  await tab('War Room');
+  await startButtons.first().waitFor();
+  check('a draft is absent from the War Room picker',
+    await startButtons.count() === 3 && !(await page.locator('main').innerText()).includes(draftId));
+  await tab('Readiness');
+  await page.locator('.fd-table').waitFor();
+  check('a draft is absent from readiness', !(await page.locator('.fd-table').innerText()).includes(draftId));
+  await tab('Drill Library');
   await card.getByRole('button', { name: 'Preview' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
   await shot('07-draft-preview');
-  await choose('dashboards');
-  await choose('Ask: who knows');
-  await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
-  await page.waitForTimeout(400);
+  check('Preview identifies the unpublished drill', (await page.locator('.wr-preview-banner').innerText()).includes(draftId));
+  const draftScore = await playClean(source);
   await shot('08-draft-debrief');
-  const draftScore = await debriefScore();
   check('generated draft is winnable: clean path scores 100', draftScore === 100, `got ${draftScore}`);
 
   await tab('Drill Library');
-  await page.locator('.fd-card', { hasText: draftId }).getByRole('button', { name: 'Publish' }).click();
-  await page.locator('.fd-card', { hasText: draftId }).getByText('Published').waitFor();
-  check('a person publishes the draft', true);
+  await card.getByRole('button', { name: 'Publish' }).click();
+  await card.getByText('Published', { exact: true }).waitFor();
+  check('a person publishes the draft', await card.getByRole('button', { name: 'Play' }).isVisible());
   await tab('War Room');
-  await page.getByRole('button', { name: /Pick another|Exit preview/i }).first().click().catch(() => {});
-  await page.getByRole('button', { name: 'Start drill' }).first().waitFor();
+  await page.locator('.wr-picker-card, .wr-preview-banner').first().waitFor();
+  check('publishing ends the active draft preview', !await page.locator('.wr-preview-banner').isVisible());
+  await startButtons.first().waitFor();
   await shot('09-war-room-picker');
   check('War Room picker lists the 3 demo drills plus the new one',
-    (await page.getByRole('button', { name: 'Start drill' }).count()) === 4 &&
-      (await page.locator('main').innerText()).includes(draftId));
+    await startButtons.count() === 4 && (await page.locator('main').innerText()).includes(draftId));
 
-  // 4. Readiness and Settings.
+  // 3. Readiness and Settings.
   await tab('Readiness');
-  await page.waitForTimeout(300);
+  await page.locator('.fd-table').waitFor();
   await shot('10-readiness');
-  check('readiness lists services', (await page.locator('.fd-table tbody tr').count()) >= 3);
+  const serviceRow = page.locator('.fd-table tbody tr', { hasText: source.service });
+  check('readiness lists the published drill for its service',
+    (await serviceRow.innerText()).includes(draftId) && await page.locator('.fd-table tbody tr').count() === 3);
   await tab('Settings');
-  await page.waitForTimeout(200);
+  await page.getByRole('button', { name: 'Save settings' }).waitFor();
   await shot('11-settings');
   const settingsText = await page.locator('main').innerText();
   check('settings says no AI calls and no Rovo', settingsText.includes('no AI calls') && !/rovo/i.test(settingsText));
 
-  // 5. Issue panel (fresh preview has no incidents yet: the empty state).
+  // 4. Keep one unpublished drill for a second service, clear the seeds, then play without demo people.
+  await tab('Drill Library');
+  const other = incidents.find((i) => i.service !== source.service);
+  const otherId = await draftFrom(other);
+  await newDrill.click();
+  await page.getByRole('button', { name: 'Turn into drill' }).first().waitFor();
+  await page.getByRole('button', { name: 'Clear demo data' }).click();
+  await page.getByRole('button', { name: 'Clear demo data' }).waitFor({ state: 'hidden' });
+  await card.getByRole('button', { name: 'Play' }).waitFor();
+  check('clearing the demo removes stale incident choices',
+    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
+  check('clearing the demo keeps user-created drills and drafts',
+    await page.locator('.fd-card', { hasText: otherId }).getByText('Draft', { exact: true }).isVisible());
+  await tab('Readiness');
+  await serviceRow.waitFor();
+  check('only published services remain after clearing the demo',
+    await page.locator('.fd-table tbody tr').count() === 1 && (await serviceRow.innerText()).includes('0 of 0'));
+  await tab('War Room');
+  await startButtons.first().waitFor();
+  check('only the user-published drill is playable after clearing the demo', await startButtons.count() === 1);
+  await startButtons.first().click();
+  const publishedScore = await playClean(source);
+  check('published drill still scores 100 without demo data', publishedScore === 100, `got ${publishedScore}`);
+  check('no demo responders in the debrief after clearing the demo', !(await page.locator('main').innerText()).includes('(demo)'));
+  await tab('Settings');
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Load Demo Drills' }).click();
+    await page.getByText('Demo drills loaded').waitFor();
+  }
+  await tab('Drill Library');
+  check('two demo reloads leave three seeds, one user publication and one draft',
+    await page.getByRole('button', { name: 'Play', exact: true }).count() === 4 &&
+    await page.getByRole('button', { name: 'Preview' }).count() === 1);
+  const replacement = await draftFrom(source);
+  const replacementCard = page.locator('.fd-card', { hasText: replacement });
+  await replacementCard.getByRole('button', { name: 'Publish' }).click();
+  await replacementCard.getByText('Published', { exact: true }).waitFor();
+  check('publishing in the Library clears the prompt to publish',
+    !await page.getByText(/Preview it, then publish/).isVisible());
+
+  // 5. The standalone panel starts without any Jira issues.
   await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);
-  await page.waitForTimeout(500);
+  await page.getByText(/FireDrill shows matches on incidents/).waitFor();
   await shot('12-issue-panel-empty');
-  check('issue panel renders', (await page.locator('.fd-app').innerText()).length > 10);
+  check('issue panel explains the incident label on an unmarked issue',
+    await page.getByText('incident', { exact: true }).isVisible() &&
+    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 } catch (err) {

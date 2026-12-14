@@ -1,36 +1,35 @@
 # UI smoke test (local preview)
 
-`scripts/ui-smoke.mjs` clicks through every tab in the local preview the way a judge would, with no Forge
-and no Jira. It fails on a wrong score or any console error. Run it after any change in `static/` or `src/shared/`.
+Run this after changes in `static/` or `src/shared/`. Use an existing Playwright installation with Chromium.
+The script drives the standalone preview and stores screenshots in the folder supplied with `--shots`.
+Use a temporary directory to avoid replacing tracked screenshots.
 
 ```bash
-npm --prefix static/main-ui run dev            # terminal 1, http://localhost:5173
-node scripts/ui-smoke.mjs --shots docs/qa/shots   # terminal 2 (needs Playwright with Chromium)
+npm --prefix static/main-ui run dev                                  # terminal 1
+node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-smoke  # terminal 2
 ```
 
-## Last run: 14 Dec 2026, cloud session (Apoorv / Claude Code), after FD-059
+## 14 Dec 2026 · Satwik / Codex · FD-005 and FD-059
 
-14/14 checks passed:
+**26/26 checks passed** against the locally built UI in headless Chromium. The test uses the in-memory
+adapter, the real drill engine and the same components as the installed app. No Forge login or deployment.
 
-| Check | Result |
+| Path | What the script checks |
 |---|---|
-| First run shows onboarding | pass |
-| Demo opens DRILL-101 in the War Room | pass |
-| DRILL-101 trap path (c1b, c2a, c3a) scores 55 | pass (55) |
-| DRILL-101 clean path (c1a, c2c, c3a) scores 100 | pass (100) |
-| Drill Library → New drill from an incident → Turn into drill (INC-231) saves a draft, no AI | pass (DRILL-104) |
-| The draft passes every validator rule (green ticks) | pass |
-| No Rovo text anywhere in the library | pass |
-| Draft preview, clean path (dashboards, ask who knows, fix) scores 100 | pass (100) |
-| A person publishes the draft | pass |
-| War Room picker lists the 3 demo drills plus the new one | pass |
-| Readiness lists services | pass |
-| Settings says "no AI calls" and has no Rovo text | pass |
-| Issue panel renders (empty state in a fresh preview) | pass |
-| No console errors | pass |
+| First run | Onboarding opens the demo War Room. DRILL-101 scores 55 for c1b → c2a → c3a and 100 for c1a → c2c → c3a. |
+| Create | Turn INC-231 into a draft. Check all five validation ticks, enabled Publish and no agent instructions. |
+| Before publication | The draft stays out of the War Room picker and readiness. Preview identifies the draft and the clean route scores 100. |
+| Publish | A human publishes. Returning to the War Room shows the four published drills. The new drill appears under its service in readiness. Publishing directly also clears the prompt to publish. |
+| Settings | Verify the no-AI explanation. |
+| Clear demo | Keep one user publication and one user draft. Remove sample choices from the open picker. Show only the published service with zero responders. Play to 100 without any demo responders in the debrief. |
+| Load twice | Three sample drills return alongside one publication and one draft. |
+| Issue panel | An unmarked issue shows the incident label hint and has no draft button. |
+| Browser | No console or uncaught page errors. |
 
-Screenshots of the key states are in [`shots/`](shots/): the two debriefs (55 and 100), the library with the
-new draft, the draft preview, its debrief, and Settings.
+The [screenshots](shots/) show selected states from the earlier 14-check run. The new checks caught a
+stale preview banner after publication, cleared incidents left in the picker, and two local preview
+differences in draft-only readiness and demo responder visibility.
 
-Not covered here (needs a live site): the issue panel with a real match, Live Mode comments, the Teamwork Graph,
-Confluence pages and MCP. Those are in BLUEPRINT section 25 (FD-005).
+The [live walkthrough](../../README.md#judge-walkthrough) and [two-user checks](INCIDENT_ACCESS.md) still need
+an upgraded developer site. They cover Jira permissions, Forge SQL, real issue matches, Live Mode,
+Teamwork Graph, Confluence and external MCP. Local results cannot verify those integrations.

@@ -26,7 +26,9 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('warroom');
 
   const [drills, setDrills] = useState<DrillScenario[]>([]);
-  const [selectedDrill, setSelectedDrill] = useState<DrillScenario | null>(null);
+  // A preview ends when its draft is published or removed. Always play the latest loaded row.
+  const [selection, setSelectedDrill] = useState<Pick<DrillScenario, 'drillId' | 'status'> | null>(null);
+  const selectedDrill = drills.find((d) => d.drillId === selection?.drillId && d.status === selection.status) ?? null;
   const [drillsLoading, setDrillsLoading] = useState(true);
 
   const [readinessRows, setReadinessRows] = useState<ServiceReadiness[]>([]);
@@ -99,8 +101,7 @@ export function App() {
       setSettings(s);
       setReadinessRows(rList);
       if (openFirstDrill) {
-        const firstPublished =
-          dList.find((d) => d.status === 'published') ?? dList[0] ?? null;
+        const firstPublished = dList.find((d) => d.createdBy === 'demo' && d.status === 'published') ?? null;
         setSelectedDrill(firstPublished);
         setTab('warroom');
       }
@@ -252,6 +253,7 @@ export function App() {
 
         {tab === 'library' && (
           <DrillLibrary
+            key={settings?.demoMode ? 'demo' : 'site'}
             drills={drills}
             loading={drillsLoading}
             error={bannerError}
