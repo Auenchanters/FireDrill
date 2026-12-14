@@ -429,9 +429,9 @@ describe('judge walkthrough, end to end', () => {
   });
 
   it('keeps concurrent Turn into drill requests paired with their own visible source', async () => {
-    const first = createBug(78, 'Inventory cursor drift', { done: true, body: description });
+    const first = createBug(78, 'Inventory cursor drift', { project: 'PRIVATE', done: true, body: description });
     const second = createBug(79, 'Missing product index', { done: true, body: description });
-    world.restrictedTo.set(first, judge.accountId);
+    world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
     const [a, denied, b] = await Promise.all([
       call('draftDrillFromIncident', { issueKey: first }),
       call('draftDrillFromIncident', { issueKey: first }, 'judge-2'),
