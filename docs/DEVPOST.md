@@ -14,7 +14,7 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187` → the old Rovo draft `DRILL-105` used Confluence-only services, metrics, trap and fix `PROMO_CACHE_STALE_WHILE_REVALIDATE=true`, verified live 13 Dec on `one-atlas-lyot.atlassian.net`). Re-check after the FD-059 redeploy that **Turn into drill** on `PLAT-33512` picks up the page's `Wrong move:` / `Verified fix:` lines.
 - [ ] **Privacy report** ran on a live site without an error (daily trigger deployed in `v3.0.0`+; check logs after 24h cycle). If not, delete the line marked `[PRIVACY]`.
 - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
-- [ ] The test count matches the latest CI run (204 on 14 Dec, after FD-059).
+- [ ] The test count matches the latest CI run (205 on 14 Dec, after FD-059).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Remove the `[PRIVACY]` marker once confirmed. Fill every `TODO`.
 
@@ -76,7 +76,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. 204 automated tests
+draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. 205 automated tests
 run on every push,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
