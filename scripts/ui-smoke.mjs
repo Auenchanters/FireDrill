@@ -78,6 +78,10 @@ try {
   // 1. First run and both demo paths.
   await page.goto(BASE);
   await page.getByRole('heading', { name: 'FireDrill', exact: true }).waitFor();
+  check('header logo loads without an emoji font', await page.locator('img.fd-logo-mark').evaluate(async (logo) => {
+    await logo.decode();
+    return logo.naturalWidth > 0;
+  }));
   await shot('01-first-run');
   check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('demo'));
   await page.getByRole('button', { name: /Load Demo Drills|Try the demo|Try demo/i }).first().click();

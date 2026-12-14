@@ -1,10 +1,10 @@
-# FireDrill — Master Blueprint (v1.0)
+# FireDrill — Master Blueprint
 
-> **This file is the single source of truth for the FireDrill build.** Put it in the repo at `docs/BLUEPRINT.md`. Every coding agent (Claude Code, Antigravity, Cursor) reads it, plus `CLAUDE.md` and `src/shared/types.ts`, before starting any task.
+> Read section 0, [AGENTS.md](../AGENTS.md), [the shared contracts](../src/shared/types.ts), [HANDOFF.md](../HANDOFF.md) and [STATUS.md](STATUS.md) before starting work.
 >
-> Codegeist 2026 · Apps for Software Teams · Team of 6 · v1.2 FINAL, 10 Dec 2026 (full official event details in section 2 and Appendix A; getting-started video notes in sections 2.7 and 22)
+> Codegeist 2026 · Apps for Software Teams · Team of 6 · Updated 14 Dec 2026 for FD-059. Event details are in section 2 and Appendix A.
 >
-> When this file and an agent's memory disagree, **this file wins**. When this file and the live Forge docs disagree, **the live docs win**: check with the Forge MCP server and tell P1, who updates this file.
+> Use this design for what to build and AGENTS.md for how the team works. Check platform facts with Forge MCP and report discrepancies to the captain.
 
 ---
 
@@ -23,14 +23,14 @@
 10. [Incident matcher spec](#10-incident-matcher-spec)
 11. [Readiness spec](#11-readiness-spec)
 12. [Data layer: Forge SQL](#12-data-layer-forge-sql)
-13. [Actions (Rovo + MCP)](#13-actions-rovo--mcp)
+13. [Actions (MCP)](#13-actions-mcp)
 14. [Resolvers (screens → backend)](#14-resolvers-screens--backend)
 15. [Live mode (Jira trigger)](#15-live-mode-jira-trigger)
 16. [Teamwork Graph, Jira and Confluence access](#16-teamwork-graph-jira-and-confluence-access)
 17. [UI spec](#17-ui-spec)
 18. [Manifest template](#18-manifest-template)
 19. [Editions and the build script](#19-editions-and-the-build-script)
-20. [Rovo skill: SKILL.md](#20-rovo-skill-skillmd)
+20. [Drafts from incidents](#20-drafts-from-incidents)
 21. [Demo data (full)](#21-demo-data-full)
 22. [Setup](#22-setup)
 23. [Team, ownership and backlog](#23-team-ownership-and-backlog)
@@ -41,8 +41,8 @@
 28. [Risks and fallbacks](#28-risks-and-fallbacks)
 29. [Judge Q&A](#29-judge-qa)
 30. [Day-1 verification list](#30-day-1-verification-list)
-31. [CLAUDE.md (copy to repo root)](#31-claudemd-copy-to-repo-root)
-32. [First prompts for each member](#32-first-prompts-for-each-member)
+31. [Agent instructions](#31-agent-instructions)
+32. [Picking up the relay](#32-picking-up-the-relay)
 
 Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
@@ -50,13 +50,11 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 0. Rules for agents (read first)
 
-> **14 Dec 2026, FD-059: Rovo is removed (the team avoids it because it is paid).** No `rovo:agent`, no `rovo:skill`, no
-> `get-incident-details` / `save-drill-scenario` actions. **Turn into drill** calls the new resolver `draftDrillFromIncident`,
-> which builds the draft with fixed rules in `src/shared/draft.ts` (no AI) from the incident's `Wrong move:` / `Verified fix:`
-> lines and its linked Confluence postmortem; `validateScenario` checks it and a human publishes. `createdBy` gains
-> `'template'` (`'rovo'` stays valid for drafts saved earlier). The MCP server stays: it is declared with Forge's `rovo:mcp`
-> module and exposes the same 4 read-only actions. We no longer enter the *Best Agents* bonus. Sections below that still
-> mention Rovo describe the earlier design or past live checks; where they disagree with this note, this note wins.
+> **FD-059 · 14 Dec 2026.** The paid Rovo agent, skill and two agent-only actions have been removed from source.
+> **Turn into drill** uses fixed rules, validation and human publication ([section 20](#20-drafts-from-incidents)).
+> Older `createdBy: 'rovo'` drills remain playable. Both editions keep `rovo:mcp` and `app.rovo` for four read-only
+> MCP tools. External access without a Rovo entitlement still needs a live check. Best Agents is out of scope.
+> See [HANDOFF.md](../HANDOFF.md) for the installed versions. Older deployments can still show the agent.
 
 1. **Plan before code.** For every task: restate it, list the files you will touch, list risks, then wait for the human to approve.
 2. **Stay in your lane.** Only edit the folders your ticket names (section 23). Never edit another role's folder without the owner agreeing.
@@ -103,7 +101,7 @@ Past incidents → FireDrill drafts drills from them → team plays drills → r
 - "Load Demo Drills" seeds everything.
 - DRILL-101 plays end to end with blast map, clock, score and debrief.
 - `match-past-incident` works from Claude Code over MCP.
-- **Turn into drill** builds one valid draft from a real incident, with no AI (FD-059; replaced "the Rovo agent answers").
+- **Turn into drill** builds a valid draft from a real Jira issue with synthetic incident text, without AI.
 - Readiness tab shows checkout-api.
 - **Bring your own incident:** with demo data cleared, a judge-written incident issue becomes a valid draft drill through **Turn into drill**, is published and plays. (The judging asks for "not a single hardcoded demo path"; this is our proof.)
 
@@ -122,18 +120,18 @@ Everything else is polish. **A smaller app that works beats a bigger app that ha
 | Hackathon | Codegeist 2026: Atlassian's annual hackathon for apps built on Forge (Atlassian's serverless app platform), run on Devpost |
 | Our category | **Apps for Software Teams**: "Give dev teams the context to ship with confidence. Think smarter code reviews, deployment awareness, issue triage that actually understands what matters." |
 | Other categories (not ours) | Apps for Business Teams (marketing, sales, HR, finance, support, legal); Apps for Specialized Industries (healthcare, finance, manufacturing, automotive, other fields) |
-| Core requirement | Build on Forge **and integrate with at least one** of: Jira, Confluence, Jira Service Management, Bitbucket, Teamwork Graph, Rovo. We use Jira, Rovo, Teamwork Graph and (judge edition) Confluence |
+| Core requirement | Build on Forge **and integrate with at least one** of: Jira, Confluence, Jira Service Management, Bitbucket, Teamwork Graph, Rovo. FireDrill uses Jira, Teamwork Graph and, in Judge, Confluence |
 | Eligibility (Official Rules) | Forge manifest with at least one Forge module; new, or rebuilt on Forge during the submission period |
 | Official deadline | 22 Dec 2026, 12:00 PM PT = **23 Dec, 1:30 AM IST** |
 | Our deadline | **22 Dec, 8:00 PM IST** (5.5 h buffer). Early eligible submission **20 Dec** (see participation prize) |
-| Forge LLMs | Optional. Not turned on by default in the Forge CLI; you're charged only if your code calls the Forge LLM APIs; Codegeist gives no Forge LLM credits. **We don't use them: Rovo does our AI** |
+| Forge LLMs | Optional. Not turned on by default in the Forge CLI; you're charged only if your code calls the Forge LLM APIs; Codegeist gives no Forge LLM credits. **We don't use them: FireDrill uses no AI. Drafts come from fixed rules in `src/shared/draft.ts`** |
 | Total prize pool | $120,000+ plus other prizes |
 | 1st place | **$15,000**, 3 winners. Also: 2 tickets per winning team to **Team 2027 (AMER)** (travel not included), recognition on Atlassian's blog, signed limited-edition **Atlassian Williams Racing** swag |
 | 2nd place | **$8,000**, 3 winners. Opportunity to be featured in the winner announcement on the Atlassian blog |
 | 3rd place | **$5,000**, 3 winners. Same blog opportunity |
 | Grand prize split | **Confirmed (V14):** the prize table gives Qty "3 (1 per Category)" for First, Second **and** Third Place. So we compete against the other *Apps for Software Teams* entries for one 1st, one 2nd and one 3rd |
 | Bonus prizes | 4 bonuses × **$1,500**, **6 winners each** (section 2.4) |
-| **Prize cap** | **One submission can win at most one Grand Prize and one Bonus Prize** (Official Rules). We qualify for all four bonuses = four chances; we push hardest on Agents and MCP |
+| **Prize cap** | **One submission can win at most one Grand Prize and one Bonus Prize** (Official Rules). Pursue MCP, Teamwork Graph and Marketplace with the evidence in section 2.4. |
 | Participation prize | Atlassian Developer Swag Pack, 300 winners, **first come, first served** to entrants of eligible submissions, while supplies last, **max 4 per submission**. We are 6: P1 decides the 4 names fairly (draw lots) |
 | Devpost achievements | Badges on Devpost profiles (First online hackathon, X Hackathons level 1, Hackathon Winner level 1, Generalist). No effect on judging |
 | Judges | A panel selected by the Sponsor; may be Atlassian employees or third parties, may not be listed, and may change. Judging may run in several rounds |
@@ -162,7 +160,7 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 | Words from the brief | FireDrill feature that proves it | Where judges see it |
 |---|---|---|
 | "Surfacing the right knowledge at the right moment" | Outage matcher in the coding agent (MCP) + live-mode comment the moment an incident is filed | Video 2:30, 3:20 |
-| "Connecting work across silos" | One drill joins Jira incidents, Confluence postmortems/runbooks and people from the Teamwork Graph | Rovo builds a drill; debrief "Ask next time" |
+| "Connecting work across silos" | One drill joins Jira incidents, Confluence postmortems/runbooks and people from the Teamwork Graph | Turn into drill and the debrief’s “Ask next time” |
 | "Turning organizational data into a decision" | "Don't restart the DB; set RETRY_JITTER=true"; readiness per service tells a lead which service to drill next | Matcher output; Readiness tab |
 | "Associative memory for your organization" | A symptom recalls the past incident, its trap, its fix and who fixed it | Matcher, live mode, issue panel |
 | "Ship with confidence" | Engineers practise before 2 AM and coding agents check incident history before risky changes | Debrief 55 → 100; MCP scene |
@@ -192,8 +190,8 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 
 | Bonus ($1,500, 6 winners each) | Official requirement (paraphrased) | Our module(s) | Proof for judges |
 |---|---|---|---|
-| ~~**Best Agents: Rovo/Assignable agents**~~ **Dropped 14 Dec (FD-059, no Rovo).** | A Forge app including the `rovo:agent` module, **or** the `rovo:agentConnector` module, **or** reusable `rovo:skill` and action modules that other agents can invoke as tools | `rovo:agent` (FireDrill Incident Coach) **+** `rovo:skill` (incident-to-drill) **+** 6 actions. Say in Devpost that the skill and actions are reusable by other Rovo agents | Video 1:50; Devpost line. "Assignable" agents: see V12 and section 3 |
-| **Best app with Atlassian MCP** | A Forge app exposing an MCP server | `rovo:mcp` with 4 read-only tools | Video 2:30 (Claude Code); judge step 6 |
+| Best Agents (dropped on 14 Dec) | An eligible agent, connector or reusable skill and actions | FD-059 removed the agent and skill | Omit this category from the entry |
+| **Best app with Atlassian MCP** | A Forge app exposing an MCP server | `rovo:mcp` with 4 read-only tools | [MCP rehearsal](MCP.md) and video at 2:30 |
 | **Best apps with Teamwork Graph integration** | Connects data into the graph **and/or** consumes data from the Teamwork Graph API | We **consume** (responders). An app can read the graph or provide a connector, not both, so we only read | Video 1:20, 3:50; Readiness note |
 | **Best Marketplace published app** | Published to the Marketplace or submitted for listing; give the listing link or the Marketplace review-ticket link | Free, Jira-only Marketplace edition (App ID #2) | Review-ticket link in Devpost; on screen at 4:10 |
 
@@ -204,7 +202,7 @@ The official challenge, in short: AI can think, but knowing what to do takes con
 | Access | Installation link for judges and the review team, plus **all necessary instructions**; create the link by following Atlassian's "Start sharing your app" guide | P1 | Section 26 |
 | Demo video | **Under 5 minutes**, shows the project and any relevant bonus-prize specifics, uploaded to **YouTube** and **public** | P6 | Section 27 |
 | Category | Name the category and the bonus prizes; provide the materials each bonus needs (review-ticket link) | P1 | Section 26 |
-| Explanation | Describe how the project meets the main technology requirement | P1 + P4 | Template in section 26 |
+| Explanation | Describe how the project meets the main technology requirement | P1 + P4 | [Devpost draft](DEVPOST.md) |
 | Submit | Complete the **entire** Devpost form before the deadline | P1 | Section 26 |
 
 ### 2.6 Official build sessions
@@ -234,37 +232,31 @@ These were checked against Atlassian docs and developer-community posts in Dec 2
 **Forge basics**
 - Runtime: `nodejs22.x`. Node.js 22 LTS (22.23.4+) or 24 LTS on laptops.
 - CLI: `npm install -g @forge/cli@latest`; login with an API token created as "API token with scopes" → Forge.
-- Free test site: **go.atlassian.com/cloud-dev** (recommended in the official getting-started video; comes with standard Jira, Confluence and Jira Service Management; Rovo and Teamwork Graph need setup from the docs). `forge install --demo-site` (90 days) is a backup.
+- Use a free [developer site](https://go.atlassian.com/cloud-dev) with synthetic data. See [setup and site permissions](SETUP_NOTES.md).
 - Getting started: go.atlassian.com/forge-101. Docs hub: developer.atlassian.com/platform/forge. Help: community.developer.atlassian.com with the tag `codegeist-2026`.
 - Coding agents get current Forge knowledge from the Forge MCP server `https://mcp.atlassian.com/v1/forge/mcp`, or in Claude Code: `/plugin install forge-skills@atlassian-forge-skills` (adds Forge skills, Forge MCP and the Atlassian Design System MCP).
 
-**Rovo**
-- `rovo:agent` lists `actions` and `skills`. Agent descriptions and prompts drive tool choice.
-- `rovo:skill` (Preview): `key`, `source.dir` (a folder with `SKILL.md`), `dependencies.tools` (action keys). The SKILL.md `name` must equal the folder name; `allowed-tools` is space-separated and must include every tool in `dependencies.tools`. ⚠ Confirm whether the manifest block also accepts `name`/`description`; assume not.
-- `rovo:mcp`: lists action keys under **`tools:`** (not `actions:`); `name` max 30 characters. Exposes the tools at `https://mcp.atlassian.com/forge/<appId>`. External MCP access is **off by default**; a site admin turns it on (Administration → Apps → Sites → Connected apps). Tool calls run with the invoking user's permissions.
-- `app.rovo` metadata: `tag` **max 8 characters** (we use `fdrill`), `description` **max 100 characters**, `keywords`. Required for apps with `rovo:mcp`/`rovo:skill` from 5 Jan 2027; include it now. ⚠ Some older CLI versions rejected `app.rovo` in lint: use the latest CLI.
-- Actions: `actionVerb` GET/CREATE/UPDATE/DELETE/TRIGGER; typed `inputs` (string, number, integer, boolean). ⚠ Check the maximum length of a string input (our `scenarioJson`).
-- `rovo.open(...)` from `@forge/bridge` opens Rovo chat with a chosen agent and a pre-filled prompt. ⚠ Check the exact parameters.
+**MCP for coding agents**
+- Forge’s [MCP module](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) names its action keys under `rovo:mcp.tools`. Both editions expose only the four GET actions in section 13.
+- Keep `app.rovo` with tag `fdrill` (up to 8 characters), a description of up to 100 characters and keywords. Atlassian requires this metadata for MCP deployment from 5 Jan 2027. It does not create an agent.
+- A site admin enables the tools on the installed app. The client connects to `https://mcp.atlassian.com/forge/<appId>` using the user’s Atlassian account. The [MCP guide](MCP.md) separates the prior test from the pending FD-059 check.
 
 **Teamwork Graph**
 - Read API is in Preview. Calls run **only as the user**: `api.asUser().requestTeamworkGraph(...)` in the backend or `requestTeamworkGraph()` from `@forge/bridge` in the UI. **Never from triggers** (no user there).
 - Scopes are **per object type**: `read:graph:<object>:<product>`, e.g. `read:graph:issue:jira`, `read:graph:project:jira`, `read:graph:user:atlassian`, `read:graph:team:atlassian`, `read:graph:page:confluence`. The old `read:graph:jira`/`read:graph:confluence` are being retired. You need a scope for every object type a query starts from or returns.
 - Apps with these scopes may need an **org admin** to install: tell judges to install as admins.
-- Query styles: curated queries and persisted Cypher queries. ⚠ Confirm query syntax and naming on Day 1 with a working "hello graph" query.
+- Use `objects(ids:)` with Jira issue IDs. [Graph notes](GRAPH_NOTES.md) record the proven query and per-issue REST fallback.
 - An app can read the graph **or** provide a graph connector, not both. We only read.
 
 **Marketplace and editions**
 - Apps compatible with Jira + Confluence (`app.compatibility`) can be listed **only as paid**. Our Marketplace edition is Jira-only and free.
 - Once an app is submitted for listing it can't be shared by install link. Judges need an install link. So: **two app IDs** from one codebase (section 19).
 
-**Agents in Jira ("assignable agents")**
-- Agents in Jira (beta): Rovo agents and third-party agents can be **assigned work items, @mentioned in comments and added to workflow transitions**. A site admin turns it on; needs Rovo and Jira Cloud Standard, Premium or Enterprise; each invocation uses Rovo credits. Custom Rovo agents appear in the assignee list through the agent's "Work items" surface in Rovo Studio.
-- ⚠ Whether **our Forge `rovo:agent`** can be assigned Jira work items is unconfirmed: V12. If yes, it's a free extra demo (FD-037): assign an incident to "FireDrill Incident Coach" and it builds the drill.
-- Remote agents (`rovo:agentConnector`): agents hosted on **your own infrastructure**, spoken to over A2A-style JSON-RPC, with the Forge app as middleware. Invocations: work-item assignment, comment @mention, workflow transition, manual trigger, Automation, Rovo chat. Adding it makes the app's system user non-mentionable.
-- **We don't use `rovo:agentConnector`:** it needs an external server, which breaks our "no servers, data stays in Atlassian" story and is too much for our team in 12 days. `rovo:agent` + `rovo:skill` + actions already qualify for the Agents bonus.
+**Assignable agents**
+- FD-037 is closed to new work. See V12 and [the session notes](#27-notes-from-the-session-videos). A remote connector would require outside hosting.
 
 **Other**
-- Forge SQL is available (`sql:` module). ⚠ Generate the exact manifest block with `forge module add`; check the import path and migration API with the Forge MCP.
+- The `sql` module uses the MySQL engine. [Database helpers and migrations](../src/services/db.ts) define the stored data.
 - Jira event trigger for new issues: `avi:jira:created:issue` (runs as the app).
 - Forge Realtime is GA but **not needed**; don't use it.
 
@@ -272,37 +264,20 @@ These were checked against Atlassian docs and developer-community posts in Dec 2
 
 ## 4. Architecture
 
-One Forge app. Three ways in (screens, Rovo, MCP) plus one trigger, one set of actions, one engine, one matcher.
+The two editions use one codebase and separate app IDs. The [architecture diagram](img/architecture.svg) shows the data paths.
 
-```
-           On-call engineer          Team lead                 Coding agent
-                 │                       │                           │
-                 ▼                       ▼                           ▼
-        ┌──────────────── FireDrill for Jira (one Forge app) ──────────────────┐
-        │  Jira screens            Rovo agent + skill          MCP server       │
-        │  (War Room, Library,     (FireDrill Incident Coach)  (rovo:mcp)       │
-        │   Readiness, panel)              │                       │            │
-        │        │ resolvers               └──────────┬────────────┘            │
-        │        ▼                                    ▼                         │
-        │  ┌──────────────────────── 6 shared actions ──────────────────────┐   │
-        │  └────────────────────────────────────────────────────────────────┘   │
-        │        ▼                     ▼                        ▼               │
-        │   Drill engine          Incident matcher         Context services     │
-        │   (src/shared)          (src/shared)             (graph, jira,        │
-        │        │                     ▲                    confluence, db)     │
-        │        ▼                     │                        │               │
-        │    Forge SQL  ◄──────  Live-mode trigger  ◄── New Jira incident       │
-        └───────────────────────────────────────────────────────────────────────┘
-                                         │
-                        Jira · Confluence · Teamwork Graph
-             (graph as the user; Jira/Confluence REST as fallback and in the trigger)
-```
+| Entry point | Processing | Result |
+|---|---|---|
+| Jira project page and issue panel | Resolvers call the engine, matcher, validator and data services | Play, debrief, readiness and issue guidance |
+| Turn into drill | `draftDrillFromIncident` reads the issue as the user, builds the scenario and validates it | Shared draft in Forge SQL, pending human publication |
+| Coding agent | Four read-only MCP actions call the same matching and readiness logic | Text and structured results |
+| Jira issue created | Live Mode runs as the app, using only same-project incidents and enabled demo data | At most one comment for a qualifying match |
+| Daily schedule | Privacy trigger checks when the next report is due | Weekly report and cleanup of closed accounts |
 
 **Principles**
-- `src/shared` = pure TypeScript: types, engine, score, validator, matcher, readiness. 100% unit-tested. No `@forge/*` imports.
-- Actions and resolvers are thin: read data via `src/services`, call `src/shared`, format output.
-- Rovo writes drill **drafts**; `validateScenario` decides legality; a human publishes.
-- MCP exposes only read-only actions.
+- `src/shared` contains pure TypeScript. Keep Forge calls in the resolvers, triggers, actions and services.
+- Teamwork Graph runs as the user. Judge can read linked Confluence pages. Marketplace is Jira-only.
+- The Library shares drafts and publications across the installation. Only published drills contribute drill guidance to matches and readiness.
 - Demo mode makes everything work on a fresh, single-user site.
 
 ---
@@ -311,11 +286,11 @@ One Forge app. Three ways in (screens, Rovo, MCP) plus one trigger, one set of a
 
 ```
 firedrill/
-  CLAUDE.md                     # agent rules (section 31); copy as AGENTS.md for Antigravity
+  CLAUDE.md                     # loads AGENTS.md and adds Claude Code instructions
   AGENTS.md
   README.md                     # setup + scripts
   docs/BLUEPRINT.md             # this file
-  docs/TEAM_BRIEF.pdf           # the visual brief
+  docs/qa/                      # local smoke test and live access checklist
   editions.json                 # app IDs + texts per edition (section 19)
   manifest.template.yml         # EDIT THIS (section 18)
   manifest.yml                  # GENERATED, never edit by hand (gitignored: run npm run build:judge)
@@ -326,14 +301,15 @@ firedrill/
   vitest.config.mts
   scripts/
     build-manifest.mjs          # section 19
-  skills/
-    incident-to-drill/SKILL.md  # section 20
+    ui-smoke.mjs                # local browser walkthrough
+    check-listing.mjs           # Marketplace field lengths
   src/
     shared/                     # pure logic, no @forge imports (P2, P3)
       types.ts                  # section 6 — FROZEN
       engine.ts                 # applyChoice, startState (P2)
       score.ts                  # scoreAttempt, band (P2)
       validate.ts               # validateScenario (P2)
+      draft.ts                  # fixed-rule draft builder (FD-059)
       matcher.ts                # normalise, matchIncidents (P3)
       readiness.ts              # readiness (P3)
       format.ts                 # text formatting for actions (P4)
@@ -343,13 +319,13 @@ firedrill/
       confluence.ts             # Confluence REST, judge edition only (P3)
       graph.ts                  # Teamwork Graph, asUser only (P3)
       demo.ts                   # demo seeder (P2)
+      incidents.ts              # permission-filtered memory and responders
+      drafting.ts               # source checks, validation and draft saves
       editionFlags.ts           # isJudgeEdition() etc. (P1)
     actions/                    # one file per action (P4)
       matchPastIncident.ts
       getVerifiedRunbook.ts
       findServiceResponders.ts
-      getIncidentDetails.ts
-      saveDrillScenario.ts
       getServiceReadiness.ts
     resolvers/
       index.ts                  # all resolvers (P5 War Room ones, P6 the rest)
@@ -377,7 +353,7 @@ firedrill/
 
 ## 6. Contracts: `src/shared/types.ts`
 
-Copy exactly. **Frozen** after Day 1.
+The [TypeScript definitions](../src/shared/types.ts) are frozen. Use them directly. Existing drafts may retain their earlier authorship.
 
 ```ts
 // ===== Drills =====
@@ -420,7 +396,7 @@ export interface DrillScenario {
   doNotRepeatWarning: string;
   runbookRef?: string;              // 'RB-checkout step 4' or a Confluence page id
   status: 'draft' | 'published';
-  createdBy: 'demo' | 'rovo' | 'human';
+  createdBy: 'demo' | 'template' | 'human' | 'rovo'; // 'rovo' is retained for older records
   createdAt: string;                // ISO
 }
 
@@ -563,10 +539,10 @@ Labels: `ready` = "On-call ready", `practice` = "Needs practice", `gap` = "Runbo
 
 ## 9. Validator spec
 
-File `src/shared/validate.ts` (P2). `validateScenario(input: unknown): ValidationResult`. Must accept **unknown JSON** (it validates Rovo's output). Each error is one short, specific English sentence that Rovo can act on, e.g. `"Node n2 choice c2b: nextNodeId 'n9' does not exist."`
+File `src/shared/validate.ts` (P2). `validateScenario(input: unknown): ValidationResult`. Must accept **unknown JSON** from saved and newly built scenarios. Each error is one short, specific English sentence that Rovo can act on, e.g. `"Node n2 choice c2b: nextNodeId 'n9' does not exist."`
 
 Rules (each one = one unit test pass + one fail):
-1. Shape: all required fields of `DrillScenario` present with correct types (status/createdBy may be missing; the action sets them).
+1. Shape: all required fields of `DrillScenario` have the correct types. The draft service sets the source, status, authorship and allocated ID before validation.
 2. `drillId` matches `/^DRILL-\d{3,4}$/`.
 3. 2–6 nodes; `startNodeId` exists.
 4. Every node has 2–4 choices; choice `id`s unique across the drill.
@@ -625,7 +601,7 @@ File `src/shared/readiness.ts` (P3).
 export function readiness(service: string, responders: {accountId:string;displayName:string;isDemo:boolean}[], attempts: DrillAttempt[], drills: DrillScenario[], now: Date): ServiceReadiness
 ```
 
-- `publishedDrillIds` = published drills whose `serviceName` equals `service`, ignoring letter case (Rovo and MCP callers type the name). The Readiness tab lists such spellings as one service.
+- `publishedDrillIds` = published drills whose `serviceName` equals `service`, ignoring letter case. The Readiness tab lists such spellings as one service.
 - A responder is `drilled` if they have an attempt on one of those drills with `band === 'ready'` in the last 90 days.
 - `lastDrillAt` = latest `completedAt` of any attempt on those drills, or `null`.
 - Responders come from: demo mode → `responders.json`; real mode → Teamwork Graph (people assigned to resolved incidents of that service), falling back to Jira REST (assignees of resolved Incident issues with that component, or with no component when a published drill made from the issue names the service).
@@ -644,7 +620,7 @@ CREATE TABLE IF NOT EXISTS drills (
   service       VARCHAR(100) NOT NULL,
   source_id     VARCHAR(32)  NOT NULL,
   status        VARCHAR(16)  NOT NULL,          -- draft | published
-  created_by    VARCHAR(16)  NOT NULL,          -- demo | rovo | human
+  created_by    VARCHAR(16)  NOT NULL,          -- demo | template | human | rovo (legacy)
   json          LONGTEXT     NOT NULL,          -- full DrillScenario
   updated_at    VARCHAR(32)  NOT NULL
 );
@@ -702,7 +678,7 @@ for guidance. The first component is the service. Without a component it is `gen
 issue is published, then the drill's `serviceName`. An empty or failed search excludes all cached real incidents. Demo mode can still add
 the seeded incidents. A visible Jira issue takes precedence if its key matches a demo ID.
 
-**Draft review.** A Rovo save stores a draft. For a new Jira source, cache only the issue snapshot
+**Draft review.** `draftDrillFromIncident` saves a validated draft. For a new Jira source, cache only the issue snapshot
 visible to the user. Leave existing incident records intact. For matches, details, runbooks and
 Live Mode, resolve drill links and missing guidance from published scenarios for that source.
 Ignore cached links and proposed fixes from older draft saves. If several drills qualify, link the
@@ -715,23 +691,20 @@ drills for the service.
 
 ## 13. Actions (MCP)
 
-> FD-059: the last two rows (`get-incident-details`, `save-drill-scenario`) and the agent are removed. Their logic lives on as
-> `loadIncidentDetails` and `saveDraftScenario` in `src/services/drafting.ts`, called by the `draftDrillFromIncident` resolver.
+Drafting runs through the UI resolver in section 14. No MCP tool creates, edits or publishes a drill.
 
 Owner P4 (`src/actions/*`). Each handler:
-- reads its inputs from the payload (⚠ confirm the payload shape with the Forge MCP: inputs are expected as top-level properties of the first argument);
-- returns **plain text first, then a fenced JSON block** with the structured result;
-- never throws to the user: on error return `"FireDrill couldn't … because …. Try …."`;
+- reads the named input on the payload or under `payload.inputs`,
+- returns **plain text followed by fenced JSON** on success,
+- gives a short explanation and recovery step on failure, and
 - never invents IDs, people or fixes.
 
 | Key | Verb | Inputs | Does | Returns (JSON part) | Exposed via |
 |---|---|---|---|---|---|
-| `match-past-incident` | GET | `symptom` | `listIncidents()` → `matchIncidents(symptom)` | `MatchResult[]` (top 3) | agent, **MCP** |
-| `get-verified-runbook` | GET | `serviceName` | Incidents + published drills for the service; Confluence runbook excerpt in judge edition | `{ service, verifiedSteps[], knownTraps[], runbookRef }` | agent, **MCP** |
-| `find-service-responders` | GET | `serviceName` | Graph (as user) or demo responders → `readiness()` | `ServiceReadiness` | agent, **MCP** |
-| `get-service-readiness` | GET | `serviceName` | same data, summary-first wording | `ServiceReadiness` | agent, **MCP** |
-| `get-incident-details` | GET | `issueKey` (Jira key or incident ID) | Incident memory + Jira issue + postmortem (Jira text, plus the Confluence page in judge edition) + known services | `{ incident, postmortem, services[], schemaReminder }` | agent, skill |
-| `save-drill-scenario` | CREATE | `issueKey`, `scenarioJson` | Parse JSON → refuse a source the user cannot open (enabled demo incidents are allowed) → set `drillId = nextDrillId()`, `status='draft'`, `createdBy='rovo'`, `sourceIncidentId=issueKey`, `createdAt` → `validateScenario` → if valid, insert the draft (with the next free ID if that one was just taken) and cache a new Jira source as described in section 12 | `{ ok:true, drillId }` or `{ ok:false, errors[] }` | agent, skill |
+| `match-past-incident` | GET | `symptom` | Match current Jira-visible incidents and enabled demo data | Up to three usable matches | MCP |
+| `get-verified-runbook` | GET | `serviceName` | Combine visible incident guidance, publications and optional Judge runbook text | Verified steps, traps and runbook reference | MCP |
+| `find-service-responders` | GET | `serviceName` | Use Graph as the user, per-issue Jira fallback and enabled demo responders | `ServiceReadiness` | MCP |
+| `get-service-readiness` | GET | `serviceName` | Summarise the same readiness data | `ServiceReadiness` | MCP |
 
 **Text templates** (in `src/shared/format.ts`):
 
@@ -744,19 +717,9 @@ Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).
 ```
 No match ≥ 30: `No past incident matches "<symptom>". FireDrill has <N> incidents in memory.`
 
-`save-drill-scenario` fail:
-```
-The drill was NOT saved. Fix these and call save-drill-scenario again:
-1. Node n2 choice c2b: nextNodeId 'n9' does not exist.
-2. ...
-```
-
 ---
 
 ## 14. Resolvers (screens → backend)
-
-> FD-059 adds one resolver, `draftDrillFromIncident({ issueKey })` → `{ ok: true, drillId, title, serviceName }` or
-> `{ ok: false, errors[] }`. It is the only way to create a draft now.
 
 All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through typed wrappers in `static/main-ui/src/lib/api.ts`.
 
@@ -768,6 +731,7 @@ All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through ty
 | `startAttempt` | `{ drillId }` | `PlayState` | P5 |
 | `choose` | `{ drillId, state, choiceId }` | `PlayState` (server runs `applyChoice`) | P5 |
 | `finishAttempt` | `{ drillId, state }` | `Debrief` (saves the attempt) | P5 |
+| `draftDrillFromIncident` | `{ issueKey }` | `{ ok: true, drillId, title, serviceName }` or `{ ok: false, errors[] }` | FD-059 |
 | `publishDrill` | `{ drillId }` | `{ ok }` | P6 |
 | `getReadiness` | `{ service? }` | `ServiceReadiness[]` (all services if none given) | P6 |
 | `getIssueMatch` | `{ issueKey }` | `{ matches: MatchResult[], isIncident }` | P6 |
@@ -786,10 +750,10 @@ The client may run `applyChoice` locally for instant animation, but the **server
 Owner P4 (`src/triggers/liveMode.ts`). Runs **as the app** (no Teamwork Graph).
 
 1. Event `avi:jira:created:issue` → get the issue key from the event.
-2. GET the issue (asApp): `issuetype`, `summary`, `description`, `components`.
+2. Read the issue as the app, including its type, labels, summary, description and components.
 3. Stop unless `isIncident(issue, settings)`: type is `incidentIssueType` **or** label `incidentLabel` (section 12). Note: if the judge adds the label after creating the issue, `created` won't fire again; the judge steps say to add the label while creating.
 4. Stop if `hasLiveComment(issueKey)`.
-5. `matchIncidents(summary + description text, listIncidents(), { service: first component name })`, using only demo incidents and incidents from the new issue's own project. The app can read projects that the issue's readers cannot.
+5. Match summary and description with the first component as a service hint. Exclude the new issue itself. Allow only same-project incidents and enabled demo data, since the app can read projects the issue’s readers cannot.
 6. Stop unless top score ≥ `matchThreshold` (60).
 7. Stop if `claimLiveComment(issueKey, incidentId)` returns false: another delivery of this event is posting. Otherwise POST one comment (ADF) with the template from section 13, ending with: *"— FireDrill (automatic, posted once). Practise it: <the matched incident's drillId>."* If the match has no drill, end with *"No drill yet: open the FireDrill panel → Turn into drill."* **Never hardcode a drill ID.**
 8. If Jira refuses the comment, `releaseLiveComment(issueKey)` so a later delivery can try again.
@@ -843,10 +807,10 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 - Drill picker when no drill is selected: cards for published drills.
 
 **Drill Library (P6)**
-- List: ID, title, service, status pill (Draft / Published), times played.
+- List the drill ID, title, service, status, source key and target MTTR. The Library shares draft text and source keys across the installation.
 - Drafts show validation ticks (re-run `validateScenario` client-side): "✓ 3 steps · ✓ exactly 1 root fix · ✓ every choice leads somewhere · ✓ 2 traps with blast effects · ✓ clues on every diagnostic". Buttons Preview (plays it in War Room) / Publish.
 - Empty state: "No drills yet" + big **Load Demo Drills** button. Also a small "Clear demo data" link.
-- **+ New drill from an incident** button: picker of recent incident issues (`listIncidentIssues`) → **Turn into drill** calls `draftDrillFromIncident` and the draft appears in the list (FD-059; it used to open Rovo chat). This makes the bring-your-own path one click.
+- **+ New drill from an incident** opens `listIncidentIssues`. **Turn into drill** calls `draftDrillFromIncident`. Show missing or ambiguous guidance inline, then offer Preview and Publish on saved drafts. Publishing ends an active preview. Clearing demo data drops the old picker results and keeps user-created drills.
 
 **Readiness (P6)**
 - Table per service: service, "2 of 5" pill (green all, amber some, red none), last drill date, published drills. Expand row → responder names with drilled ✓/–. Note under table: "Responders = people who resolved this service's incidents (Teamwork Graph)." No ranking.
@@ -873,333 +837,67 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 
 ## 18. Manifest template
 
-`manifest.template.yml` (P1) is the source of truth; this copy is a guide and may lag it, so never paste it over the real file. Lines ending in `# judge-only` are removed for the Marketplace edition by the build script. ⚠ Run `forge lint` on the generated file on Day 1 and fix syntax only, never meaning.
+[manifest.template.yml](../manifest.template.yml) defines the modules and scopes. Edit that file and regenerate
+`manifest.yml`. Keep the generated file and `src/services/edition.generated.ts` out of git.
 
-```yaml
-app:
-  id: "{{APP_ID}}"
-  runtime:
-    name: nodejs22.x
-  compatibility:                          # judge-only
-    jira:                                 # judge-only
-      required: true                      # judge-only
-    confluence:                           # judge-only
-      required: false                     # judge-only
-  rovo:
-    tag: fdrill
-    description: "{{ROVO_DESCRIPTION}}"
-    keywords:
-      - incident
-      - gameday
-      - runbook
-      - oncall
+| Surface | Module keys or resources | Check |
+|---|---|---|
+| Custom UI | `firedrill-war-room`, `firedrill-issue-panel` | Both use `main-ui` and `main-resolver`. |
+| Background work | `firedrill-live-mode`, `firedrill-privacy-report` | Issue creation and a daily scheduled check. See section 15. |
+| Storage | `firedrill-db` | Forge SQL. See section 12. |
+| Coding agents | `firedrill-mcp` | The four GET actions in section 13. Retain the `app.rovo` metadata from section 3. |
 
-modules:
-  jira:projectPage:
-    - key: firedrill-war-room
-      resource: main-ui
-      resolver:
-        function: main-resolver
-      title: FireDrill War Room
-  jira:issuePanel:
-    - key: firedrill-issue-panel
-      resource: main-ui
-      resolver:
-        function: main-resolver
-      title: FireDrill
-      icon: resource:icons;firedrill.svg
-  trigger:
-    - key: firedrill-live-mode
-      function: live-mode-fn
-      events:
-        - avi:jira:created:issue
-  scheduledTrigger:
-    - key: firedrill-privacy-report
-      function: privacy-report-fn
-      interval: day
-  sql:
-    - key: firedrill-db
-      engine: mysql                       # V2: required by forge lint
-  rovo:agent:
-    - key: firedrill-coach-agent
-      name: FireDrill Incident Coach
-      description: Builds outage drills from past incidents, matches live symptoms to verified fixes, and finds responders.
-      prompt: |
-        You are FireDrill, an incident readiness coach for Jira.
-        Always call your actions before answering. Never invent incident IDs, drill IDs, fixes or people.
-        If someone describes a live error, call match-past-incident first and state the trap to avoid before anything else.
-        To build a drill, follow the incident-to-drill skill: call get-incident-details, write a DrillScenario JSON,
-        call save-drill-scenario, and if it returns errors fix exactly those and call it once more.
-        Saved drills are drafts. Tell the user to review and publish them in the Drill Library.
-        Never rank or compare individual people. Talk about readiness per service.
-      conversationStarters:
-        - Turn the last resolved incident into a drill
-        - What happened last time checkout-api was slow?
-        - Who is ready to respond for auth-service?
-      skills:
-        - incident-to-drill
-      actions:
-        - match-past-incident
-        - get-verified-runbook
-        - find-service-responders
-        - get-incident-details
-        - save-drill-scenario
-        - get-service-readiness
-  rovo:skill:
-    - key: incident-to-drill
-      source:
-        dir: skills/incident-to-drill
-      dependencies:
-        tools:
-          - get-incident-details
-          - save-drill-scenario
-          - match-past-incident
-          - find-service-responders
-  rovo:mcp:
-    - key: firedrill-mcp
-      name: FireDrill MCP
-      tools:
-        - match-past-incident
-        - get-verified-runbook
-        - find-service-responders
-        - get-service-readiness
-  action:
-    - key: match-past-incident
-      name: Match Past Incident
-      function: match-past-incident-fn
-      actionVerb: GET
-      description: Matches an error message, stack trace keyword or service name against past incidents. Returns the trap to avoid and the verified fix. Call this before changing code or restarting anything during an outage.
-      inputs:
-        symptom:
-          title: Error or symptom
-          type: string
-          required: true
-          description: Error text, metric spike or service name, e.g. RedisTimeoutError checkout-api
-    - key: get-verified-runbook
-      name: Get Verified Runbook
-      function: get-verified-runbook-fn
-      actionVerb: GET
-      description: Returns verified mitigation steps and known traps for a service.
-      inputs:
-        serviceName:
-          title: Service name
-          type: string
-          required: true
-          description: Service or component name, e.g. checkout-api
-    - key: find-service-responders
-      name: Find Service Responders
-      function: find-responders-fn
-      actionVerb: GET
-      description: Returns people who resolved this service's past incidents and whether they have passed its drill.
-      inputs:
-        serviceName:
-          title: Service name
-          type: string
-          required: true
-          description: Service or component name, e.g. checkout-api
-    - key: get-service-readiness
-      name: Get Service Readiness
-      function: service-readiness-fn
-      actionVerb: GET
-      description: Returns how many responders for a service have passed its drill, and when it was last drilled.
-      inputs:
-        serviceName:
-          title: Service name
-          type: string
-          required: true
-          description: Service or component name, e.g. auth-service
-    - key: get-incident-details
-      name: Get Incident Details
-      function: get-incident-details-fn
-      actionVerb: GET
-      description: Returns a resolved incident with its postmortem, runbook text and affected services, for building a drill.
-      inputs:
-        issueKey:
-          title: Incident key
-          type: string
-          required: true
-          description: Jira issue key or incident ID, e.g. INC-251
-    - key: save-drill-scenario
-      name: Save Drill Scenario
-      function: save-drill-scenario-fn
-      actionVerb: CREATE
-      description: Validates a DrillScenario JSON and saves it as a draft drill. Returns the new drill ID, or a numbered list of validation errors to fix.
-      inputs:
-        issueKey:
-          title: Source incident key
-          type: string
-          required: true
-          description: The incident the drill is based on, e.g. INC-251
-        scenarioJson:
-          title: Scenario JSON
-          type: string
-          required: true
-          description: A DrillScenario object as JSON text, following the incident-to-drill skill schema
-  function:
-    - key: main-resolver
-      handler: resolvers/index.handler
-    - key: live-mode-fn
-      handler: triggers/liveMode.handler
-    - key: privacy-report-fn
-      handler: triggers/privacyReport.handler
-    - key: match-past-incident-fn
-      handler: actions/matchPastIncident.handler
-    - key: get-verified-runbook-fn
-      handler: actions/getVerifiedRunbook.handler
-    - key: find-responders-fn
-      handler: actions/findServiceResponders.handler
-    - key: service-readiness-fn
-      handler: actions/getServiceReadiness.handler
-    - key: get-incident-details-fn
-      handler: actions/getIncidentDetails.handler
-    - key: save-drill-scenario-fn
-      handler: actions/saveDrillScenario.handler
-
-resources:
-  - key: main-ui
-    path: static/main-ui/dist
-  - key: icons
-    path: static/icons
-
-permissions:
-  scopes:
-    - read:jira-work
-    - write:jira-work                     # one live-mode comment
-    - read:jira-user
-    - storage:app
-    - report:personal-data                # account IDs of players, see privacyReport.ts
-    - read:graph:issue:jira
-    - read:graph:user:atlassian
-    - read:confluence-content.summary     # judge-only
-    - read:confluence-content.all         # judge-only
-    - search:confluence                   # judge-only
-```
+No agent, skill, incident-detail action or write action belongs in the generated manifest. Both editions
+are checked by [the edition-switch tests](../test/tooling/deploy-editions.test.mjs). Authenticated Forge lint
+and installation checks are separate release steps.
 
 ---
 
 ## 19. Editions and the build script
 
-Two app IDs from one codebase (reason: section 3, Marketplace).
+[editions.json](../editions.json) contains both registered app IDs, descriptions and flags.
+[build-manifest.mjs](../scripts/build-manifest.mjs) applies the chosen values and handles lines marked `# judge-only`.
+The [package scripts](../package.json) generate the intended edition **before** running tests and typechecking.
 
-`editions.json` (P1 fills the IDs after `forge register` twice):
+| Edition | Local build | Distribution |
+|---|---|---|
+| Judge | `npm run build:judge` | Jira and optional Confluence, 10 scopes. Use this app’s production install link. |
+| Marketplace | `npm run build:marketplace` | Free Jira-only app, 7 scopes. The three Confluence scopes and calls are absent. Use the listing or review ticket. |
 
-```json
-{
-  "judge": {
-    "appId": "ari:cloud:ecosystem::app/REPLACE-JUDGE-ID",
-    "rovoDescription": "Incident drills from Jira incidents and Confluence postmortems, plus MCP outage matching.",
-    "isJudgeEdition": true
-  },
-  "marketplace": {
-    "appId": "ari:cloud:ecosystem::app/REPLACE-MARKETPLACE-ID",
-    "rovoDescription": "Incident drills from Jira incidents, plus MCP outage matching and responder readiness.",
-    "isJudgeEdition": false
-  }
-}
-```
+**Offline checks** require Node 22 and the root and UI packages. For each edition run its local build,
+`npm test`, `npm run typecheck` and `npm run ui:build`. Run `node scripts/check-listing.mjs` and the
+[Chromium walkthrough](qa/UI_SMOKE.md). Restore Judge with `npm run build:judge`.
 
-Both descriptions are under 100 characters. Keep them that way.
-
-`scripts/build-manifest.mjs`:
-
-```js
-#!/usr/bin/env node
-// Usage: node scripts/build-manifest.mjs --edition=judge|marketplace
-import { readFileSync, writeFileSync } from 'node:fs';
-
-const arg = process.argv.find(a => a.startsWith('--edition='));
-const edition = arg ? arg.split('=')[1] : '';
-const editions = JSON.parse(readFileSync('editions.json', 'utf8'));
-const cfg = editions[edition];
-if (!cfg) { console.error('Use --edition=judge or --edition=marketplace'); process.exit(1); }
-if (cfg.rovoDescription.length > 100) { console.error('rovoDescription > 100 chars'); process.exit(1); }
-
-let lines = readFileSync('manifest.template.yml', 'utf8').split('\n');
-lines = edition === 'judge'
-  ? lines.map(l => l.replace(/\s+# judge-only\s*$/, ''))
-  : lines.filter(l => !/#\s*judge-only\s*$/.test(l));
-
-const out = lines.join('\n')
-  .replace('{{APP_ID}}', cfg.appId)
-  .replace('{{ROVO_DESCRIPTION}}', cfg.rovoDescription.replace(/"/g, '\\"'));
-
-writeFileSync('manifest.yml', '# GENERATED by scripts/build-manifest.mjs — do not edit\n' + out);
-writeFileSync('src/services/edition.generated.ts',
-  `// GENERATED — do not edit\nexport const IS_JUDGE_EDITION = ${cfg.isJudgeEdition};\n`);
-console.log(`manifest.yml built for ${edition}`);
-```
-
-`package.json` scripts (P1):
-
-```json
-{
-  "scripts": {
-    "test": "node scripts/ensure-edition.mjs && vitest run",
-    "typecheck": "node scripts/ensure-edition.mjs && tsc --noEmit",
-    "ui:build": "npm --prefix static/main-ui run build",
-    "build:judge": "node scripts/build-manifest.mjs --edition=judge",
-    "build:marketplace": "node scripts/build-manifest.mjs --edition=marketplace",
-    "deploy:judge": "npm run build:judge && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy",
-    "deploy:marketplace": "npm run build:marketplace && npm test && npm run typecheck && npm run ui:build && forge lint && forge deploy -e production"
-  }
-}
-```
-
-`forge deploy` uses the app ID in the generated manifest. Both deployment scripts generate
-the target manifest and runtime flag before tests, typechecking and the UI build. Each step
-must succeed before the next one runs. Judge uses the configured default Forge environment.
-Check it with `forge settings list` before deploying. Marketplace targets production.
-For an offline check, run `npm test -- test/tooling/deploy-editions.test.mjs`.
+**Release checks** require the app contributor and the agreed target. Run authenticated lint on the new
+manifest after building the UI. The Judge script passes its environment to `forge deploy`. Select development
+explicitly for the first run ([setup](SETUP_NOTES.md)). Confirm the installed version after upgrade.
+The Marketplace script deploys to **production**. Promote only after testing and team approval.
+A local build, a git push and a Forge deployment are separate steps.
 
 ---
 
-## 20. Rovo skill: SKILL.md
+## 20. Drafts from incidents
 
-> **Removed 14 Dec (FD-059).** `skills/incident-to-drill/` is deleted; kept here only as history.
+1. The issue panel and Library call `draftDrillFromIncident({ issueKey })`. The [draft service](../src/services/drafting.ts)
+   reads Jira as the signed-in user. Only enabled synthetic incidents may be read directly when Jira has no visible source.
+2. Use the current description and, on Judge, available linked postmortem text. Replacements use current source
+   fields. A previous publication cannot supply a missing line to a new draft.
+3. Include distinct `Wrong move:` and `Verified fix:` lines. `Fix:` and `Resolution:` also supply a fix.
+   `Resolved by:` identifies a person. It ends a field and cannot supply the remedy.
+   Begin each action with the distinguishing instruction so the two button labels remain different when shortened.
+   A missing field or indistinguishable actions produce guidance and no save.
+4. The [builder](../src/shared/draft.ts) creates three steps with a stable choice order per incident.
+   It prefers a Jira component, the Services line, then a known service. Dependencies must refer to other services
+   on the map. The starting alert omits labelled answers.
+5. Recheck source access before saving. Allocate the next drill ID, set `createdBy: 'template'` and `status: 'draft'`,
+   validate and insert. Retry a taken ID without replacing another draft. Return errors to the Library or issue panel.
+6. Preview records an attempt. A person checks the source, warnings and fix before publishing.
+   Team members can read the draft and source key in the shared Library. Only published drills appear in the
+   War Room picker or contribute to readiness and incident guidance. Current Jira text remains available independently.
+   Older drills retain their original authorship.
 
-`skills/incident-to-drill/SKILL.md` (P4). The folder name must equal `name`.
-
-````markdown
----
-name: incident-to-drill
-description: Turn a resolved Jira incident into a playable FireDrill scenario, and warn about known outage traps during live errors.
-allowed-tools: get-incident-details save-drill-scenario match-past-incident find-service-responders
----
-
-# Incident to drill
-
-## When to use
-- The user asks to turn an incident into a drill, practise an incident, or create a GameDay.
-- The user describes a live error (then do step 6 first).
-
-## Procedure
-1. Call get-incident-details with the issueKey.
-2. Read what happened, the wrong move people made (the trap), and the verified fix. The postmortem field can hold both the Jira text and a Confluence page: use both, and prefer the page for the cause and the timeline.
-3. Write ONE DrillScenario as JSON (schema below):
-   - 3 nodes (n1, n2, n3); 3-4 choices each; choice ids c1a, c1b, ... unique.
-   - The real trap people fell into is a cascade_trap with the services it broke in affectedServices.
-   - Add one more plausible trap in a later step.
-   - The verified fix is the only root_fix, in the last step, nextNodeId null.
-   - Every diagnostic has a realistic clue: a log line with numbers, or a metric with normal vs current values.
-   - At least one choice has consultsKnowledge true (read the runbook / ask who knows this service).
-   - Time costs: diagnostic 2, trap 15, fix 3. targetMttrMinutes 10.
-   - services lists every service mentioned, with dependsOn edges; initialDegraded = the primary service and its broken dependency.
-   - drillId "DRILL-000" (the app replaces it). Leave status and createdBy out.
-4. Call save-drill-scenario with the issueKey and the JSON as text.
-5. If it returns errors, fix exactly those errors and call save-drill-scenario once more. If it fails again, show the errors and stop.
-6. Live error: call match-past-incident with the error text first. Say the trap to avoid before anything else, then the verified fix.
-7. Finish by telling the user the draft drill ID and that a person must review and publish it in the Drill Library.
-
-## Rules
-- Never invent incident IDs, people, or fixes that are not in the incident details.
-- Never rank or compare people.
-
-## DrillScenario schema
-<paste the DrillChoice, DrillNode, DrillService and DrillScenario interfaces from src/shared/types.ts>
-
-## Example
-<paste src/demo/drills/DRILL-101.json>
-````
+For a reproducible example, use [the Search incident](../README.md#turn-your-own-incident-into-a-drill).
+Choose dashboards, ask who knows the service and apply the fix. Expect 100. Check the issue panel as well.
 
 ---
 
@@ -1273,7 +971,7 @@ Demo attempts seeded so readiness looks real: Priya and Kabir passed DRILL-101 (
 ]
 ```
 
-INC-251 deliberately has **no drill**: it's the one Rovo turns into DRILL-104 in the video.
+INC-251 has **no seeded drill**. It can be used to test creation in the Library. Use the ID returned by the resolver.
 
 ### `src/demo/drills/DRILL-101.json`
 
@@ -1386,7 +1084,7 @@ Fix summary: "Drain slow partner webhooks to the dead-letter queue and throttle 
 - Project **SHOP** ("Acme Shop") with issue type **Incident** and components `checkout-api`, `auth-service`, `webhook-worker`.
 - Confluence space **OPS** with pages: "Postmortem INC-204", "Runbook RB-checkout", "Runbook RB-auth", "Runbook RB-webhooks" (text from the incidents above).
 - The six team members resolve real SHOP incidents copied from the demo incidents so the Teamwork Graph has real responders on the team site.
-- For the video, the incident Rovo turns into a drill is a **real SHOP issue** (e.g. SHOP-42, copied from INC-251's text), not demo JSON, so the "not hardcoded" story is visible on screen.
+- Record the Search example below on a real Jira issue with synthetic data. Show its actual key and the newly allocated drill ID.
 
 ### Sample incident text for the bring-your-own path (judge steps + QA)
 Summary: `Search results empty after index rebuild`
@@ -1402,25 +1100,18 @@ Services: search-api depends on search-index and product-db.
 
 ## 22. Setup
 
-### Every member
-1. Node.js 22 LTS (22.23.4+) or 24 LTS; Git; VS Code or your agent's IDE.
-2. `npm install -g @forge/cli@latest` (no sudo). `forge --version`.
-3. id.atlassian.com → Security → API tokens → "Create API token with scopes" → Forge. `forge login`.
-4. Your own free developer site at **go.atlassian.com/cloud-dev**: log in with your Atlassian ID, choose a unique site name (e.g. `firedrill-p3`), and never build on a company site. It includes Jira, Confluence and Jira Service Management. Turn on Rovo (and check the Teamwork Graph) by following the developer-docs guides; P1's Day-1 notes in `docs/SETUP_NOTES.md` show exactly how. Backup: `forge install --demo-site`.
-   Step-by-step for steps 1–3 and 5: go.atlassian.com/forge-101.
-5. Agent knowledge: Claude Code `/plugin install forge-skills@atlassian-forge-skills`; Antigravity/others add MCP server `https://mcp.atlassian.com/v1/forge/mcp`.
-6. `git clone`, `npm install`, `npm --prefix static/main-ui install`, read `CLAUDE.md` + this file + your section 23 tickets.
-7. To run on your own site: `npm run deploy:judge`, then `forge install --site <your-site>.atlassian.net --product jira`, then `forge tunnel` while developing.
+### Local development
+1. Use Node.js 22 (22.23.4+), Git and an editor. Read the current relay files in section 0.
+2. Install packages on a fresh clone with `npm ci` and `npm ci --prefix static/main-ui`.
+3. Follow section 19 for both editions. The standalone preview and Vitest suite require no Forge account.
 
-### P1 once
-- Repo with section 5 layout, `CLAUDE.md`, `AGENTS.md`, `docs/BLUEPRINT.md`, `types.ts`, `editions.json`, build script, package.json.
-- `forge register` twice → IDs into `editions.json`.
-- Team site (Jira + Confluence), all six as admins; demo Jira content (section 21).
-- Marketplace partner account (with P6); privacy policy page; support email.
-- Chat group with #standup, #blockers, #integration.
-
-### Daily commands
-`npm test` · `npm run build:judge` · `forge lint` · `forge deploy` · `forge install --upgrade` · `forge tunnel` · `forge logs`.
+### Developer installation
+- Use a free developer site with synthetic data. See [setup notes](SETUP_NOTES.md) for the app contributor,
+  install, upgrade and site-admin steps. Use the registered app IDs. Avoid registering a replacement app.
+- An external MCP client is optional for the Jira walkthrough. To test it, use the [MCP instructions](MCP.md).
+  The separate Forge documentation MCP endpoint is `https://mcp.atlassian.com/v1/forge/mcp`.
+- Keep the Marketplace partner listing, privacy policy, support contact and Judge distribution link with the
+  release owners in [STATUS.md](STATUS.md).
 
 ---
 
@@ -1431,13 +1122,13 @@ Services: search-api depends on search-index and product-db.
 | **P1** Captain & integrator | repo, manifest, editions, deploys, install link, Marketplace, Devpost | root, `scripts/`, `editions.json`, `manifest.template.yml`, `src/services/editionFlags.ts` |
 | **P2** Drill engine & content | engine, score, validator, SQL, demo data, seeder | `src/shared/{engine,score,validate}.ts`, `src/services/{db,demo}.ts`, `src/demo/` |
 | **P3** Incident memory & Graph | matcher, readiness, Jira/Confluence/Graph services | `src/shared/{matcher,readiness}.ts`, `src/services/{jira,confluence,graph}.ts` |
-| **P4** Rovo, MCP & live mode | actions, agent prompt, skill, MCP, trigger | `src/actions/`, `src/shared/format.ts`, `skills/`, `src/triggers/` |
+| **P4** MCP and Live Mode | read-only actions, MCP, trigger, fixed-rule drafting with P2 and P6 | `src/actions/`, `src/shared/format.ts`, `src/triggers/`, FD-059 files below |
 | **P5** War Room | drill player, blast map, debrief, War Room resolvers | `static/main-ui/src/warroom/`, War Room resolvers |
 | **P6** Screens, demo & video | Library, Readiness, issue panel, api.ts, listing assets, video | `static/main-ui/src/{library,readiness,panel,lib}/`, other resolvers |
 
 Buddies: P1↔P2, P3↔P4, P5↔P6.
 
-### Backlog (ticket = branch commit prefix)
+### Backlog (use ticket IDs as commit prefixes on main)
 
 **P1**
 - **FD-001** Repo scaffold per section 5; vitest runs one sample test. *Done:* `npm test` green on a clean clone.
@@ -1473,11 +1164,11 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 - **FD-030** `format.ts` text templates (section 13) with tests.
 - **FD-031** Actions `match-past-incident`, `get-verified-runbook`.
 - **FD-032** Actions `find-service-responders`, `get-service-readiness`.
-- **FD-033** Actions `get-incident-details`, `save-drill-scenario` (validator loop, draft only, `nextDrillId`).
-- **FD-034** SKILL.md with schema + DRILL-101 example; agent prompt tuning. *Done:* Rovo turns INC-251, INC-204 and one real SHOP incident into drafts that pass validation (≤ 1 retry).
+- **FD-033** Source access and simultaneous saves through `draftDrillFromIncident`. See the [live checks](qa/INCIDENT_ACCESS.md).
+- **FD-034** Agent and skill superseded by FD-059. Preserve older stored drafts.
 - **FD-035** External MCP on; Claude Code demo rehearsed 5× (RedisTimeoutError → INC-204).
 - **FD-036** Live-mode trigger (section 15). *Done:* new SHOP Incident "RedisTimeoutError on checkout-api" gets exactly one comment, and a Bug with label `incident` also gets one.
-- **FD-037** (stretch, only if V12 = yes) Assignable agent: assigning an incident to "FireDrill Incident Coach" builds a draft drill and comments the draft ID. Never at the cost of FD-031–036.
+- **FD-037** Assignable agent stretch goal dropped (V12 and FD-059).
 - **FD-038** Review the public build sessions. See [section 2.7](#27-notes-from-the-session-videos) for the evidence and decisions (V15).
 
 **P5**
@@ -1491,12 +1182,13 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 - **FD-050** `api.ts` typed resolver wrappers; `App.tsx` routing by module; tabs.
 - **FD-051** Drill Library (list, status, validation ticks, Publish, Load Demo Drills, Clear demo).
 - **FD-052** Readiness tab.
-- **FD-053** Issue panel (match card, Turn into drill via `rovo.open`, responders).
+- **FD-053** Issue panel with a match card, responders and **Turn into drill** via `draftDrillFromIncident`.
 - **FD-054** All empty/loading/error states; light/dark check.
 - **FD-055** Listing assets: icon, 3–5 screenshots, short + long description, privacy page. **By 17 Dec.**
 - **FD-056** Video (section 27): script, record, edit, captions, upload public. **First cut by 20 Dec** (for FD-009), final by 21 Dec.
 - **FD-057** First-run onboarding + Settings tab + "New drill from an incident" picker (section 17).
 - **FD-058** Impact research: 2–3 credible, linked sources on incident cost / on-call onboarding for the pitch. No invented numbers. **By 17 Dec.**
+- **FD-059** Remove the paid agent and skill. Create validated drafts using `src/shared/draft.ts`, `src/services/drafting.ts`, the resolver and both UI entry points. Retain MCP and earlier drills. Verify after upgrade.
 
 ---
 
@@ -1504,48 +1196,47 @@ Buddies: P1↔P2, P3↔P4, P5↔P6.
 
 | Date | Focus | Milestone |
 |---|---|---|
-| Wed 10 Dec | Setup, repo, types, app IDs, team site | P1 scaffold done |
-| Thu 11 Dec | Day-1 proofs; DRILL-101 JSON; first UI shell | Graph + MCP proof recorded |
-| Fri 12 – Sat 13 Dec | Engine, score, validator, matcher, readers, actions start, player | **13 Dec: contracts working** (tests green; DRILL-101 plays in a bare UI; INC-204 ranked first) |
-| Sun 14 – Tue 16 Dec | SQL, demo seeder, blast map, debrief, agent + skill + MCP, Library | **16 Dec: minimum winning version** on team site |
-| Wed 17 Dec | Live mode, readiness, panel, listing assets | P6 assets to P1 |
-| Thu 18 Dec | Marketplace submission; bug fixes | **18 Dec: Marketplace submitted · feature freeze 11:59 PM** |
-| Fri 19 – Sat 20 Dec | Polish, realism, install link, clean-site tests, first video cut | **20 Dec: clean-site test passed · early Devpost submission (FD-009)** |
-| Sun 21 Dec | Video recording and editing | Video public on YouTube |
-| Mon 22 Dec | Devpost write-up, final checks | **Submitted by 8:00 PM IST** |
+| Thu 10 – Sun 13 Dec | Setup, contracts, core features, early Judge and Marketplace deployments | Previous-build evidence in section 30 |
+| Mon 14 – Wed 16 Dec | FD-059 deployment and upgrade, no-demo walkthrough, external MCP and two-user checks | **16 Dec team review** |
+| Thu 17 Dec | Criteria review and listing assets | Address the lowest scoring criterion |
+| Fri 18 Dec | Marketplace submission and bug fixes | **Feature freeze 11:59 PM** |
+| Sat 19 Dec | Clean-site install test from the Judge production link | Record build, scopes and result |
+| Sun 20 Dec | First video cut and early Devpost submission | FD-009 |
+| Mon 21 Dec | Video editing and captions | Public YouTube video under five minutes |
+| Tue 22 Dec | Final Devpost checks | **Internal deadline 8:00 PM IST** |
 
-Daily: 10:00 standup (10 min) · PRs by 20:00 · P1 deploy + smoke test 21:00.
+Follow the relay on `main`. Daily smoke testing is tracked in FD-005.
 
 ---
 
 ## 25. Testing and QA
 
-**Unit (CI on every PR):** all must-pass tests in sections 8, 9, 10, 11 + engine transitions + format templates.
+**Offline checks** are in section 19. CI runs the typecheck and tests on pushes to `main` and pull requests. Run the [local UI walkthrough](qa/UI_SMOKE.md) separately.
 
 **Evening smoke test (P1, 10 min, on team site):**
 - [ ] `forge lint` clean; `forge deploy` ok
 - [ ] Load Demo Drills works (and twice in a row)
 - [ ] DRILL-101: path c1b→c2a→c3a gives 55 gap; replay c1a→c2c→c3a gives 100 ready
 - [ ] Blast map turns orders-api + billing-worker red after c1b
-- [ ] Rovo: "Turn INC-251 into a FireDrill drill" → valid draft appears in Library → Publish works
-- [ ] Claude Code: match "RedisTimeoutError checkout-api" → INC-204
+- [ ] Library → INC-251 → Turn into drill. Check validation, Preview, Publish, the picker and readiness. Use the returned ID.
+- [ ] An admin enables the four external tools. Follow the [MCP rehearsal](MCP.md) with `RedisTimeoutError checkout-api`. Record the client, site entitlement and build.
 - [ ] With demo drills loaded, create a Bug labelled `incident` with summary `RedisTimeoutError on checkout-api`, no component or description → exactly one comment naming INC-204 and DRILL-101
 - [ ] Readiness shows checkout-api with responders
 
 **Clean-site test (19–20 Dec, by someone who didn't build it):** install from the link as site admin on a **fresh Jira Software site with no Incident issue type**; follow Devpost judge steps word for word; play a drill within 30 s; try to break it (no drills, unknown service, empty symptom, invalid JSON, non-incident issue); light/dark; 1280 px.
 
-**No-demo test** (required before early submission). Follow the [README walkthrough](../README.md#turn-your-own-incident-into-a-drill) on a fresh developer installation with Rovo enabled. Apply the `incident` label to each Bug at creation and leave components empty.
+**No-demo test** (required before early submission). Follow the [README walkthrough](../README.md#turn-your-own-incident-into-a-drill) on a fresh developer installation. Apply the `incident` label to each Bug at creation and leave components empty.
 
 1. Choose **Use my own incidents**, create a Bug with the section 21 sample and move it to Done.
 2. Generate a draft in the Drill Library, refresh, preview, publish and play to the end.
 3. Create a second Bug with summary `search-api: Search results empty after index rebuild (EmptyIndexError)` and an empty description. Expect one Live Mode comment naming the first Bug, its fix and the new drill.
 
-**Draft visibility check** (FD-025 / FD-033). On a developer installation, use a separate synthetic
-resolved incident with no explicit fix. Save a draft that proposes a distinctive fix. Check the
-matcher, incident details, issue panel, runbook and a new Live Mode comment before publication.
-The proposed fix and draft link must be absent. Publish and repeat with a fresh follow-up issue.
-The published guidance should appear. Save a replacement draft and confirm the earlier published
-link and fix remain paired until the replacement is published.
+**Draft and access checks (FD-025 / FD-033 / FD-059).** Use the [two-user checklist](qa/INCIDENT_ACCESS.md)
+and [replacement procedure](SETUP_NOTES.md#7-two-user-checks-on-a-developer-site-fd-025-and-fd-033).
+For a new, unlinked source, try `Resolved by:` without a fix, then identical wrong and correct actions.
+Each should request a correction and leave the Library unchanged. Supply distinct guidance and retry.
+Jira’s own fix can already be visible before publication. Check that the draft link is absent and that
+an older published link stays in place until the replacement is published.
 
 **Criteria review (17 Dec, whole team, 30 min):** score our own build 1–5 on each of the five criteria in section 2.3 and fix the lowest first.
 
@@ -1555,47 +1246,32 @@ link and fix remain paired until the replacement is published.
 
 ## 26. Submission
 
-**Marketplace (by 18 Dec):** `npm run deploy:marketplace` (App ID #2, production) → listing: FireDrill, free, Jira only, tagline, descriptions, icon, screenshots, privacy policy, support email, data answers ("data stays in Forge SQL; no external servers; no data sold") → submit → save the review ticket link. **Never share App ID #2 by install link.**
+Use [DEVPOST.md](DEVPOST.md) for the form and [LISTING.md](LISTING.md) for Marketplace. Replace placeholders
+with verified evidence. Keep the previous build’s results dated.
 
-**Install link (by 19 Dec):** judge edition to production (App ID #1) → developer console → Distribution → install link → test on a clean site.
+- **18 Dec** · Submit the free Jira-only Marketplace app once its production build and listing are ready.
+  Keep the review-ticket URL for the Marketplace bonus.
+- **19 Dec** · Check the Judge production install link on a fresh developer site. Confirm the build matches the video.
+- **20–22 Dec** · Aayush submits under Apps for Software Teams. Include the verified MCP and Teamwork Graph
+  evidence. Include Marketplace only with its listing or review ticket. Review the team details, public video,
+  privacy report and live walkthrough before finalising the form.
 
-**The finished Devpost text is in [DEVPOST.md](DEVPOST.md).** Use it instead of the templates below, which are out of date: linked pages come from Jira, not from the Teamwork Graph.
-
-**Devpost (early version 20 Dec, final 22 Dec by 8 PM IST):** category Apps for Software Teams; tick all four bonuses with one line each; install link + steps; public YouTube video < 5 min; review ticket link + "Same codebase; separate app ID for the free Jira-only Marketplace listing, so the Judge edition's install link stays active."; technology explanation; write-up; screenshots; architecture image; all six members.
-
-**Judge steps (paste):**
-1. Install FireDrill on Jira with the install link **as a site admin** (Rovo must be on for the site). Open any project → "FireDrill War Room" → **Try the demo drills** → play DRILL-101 (try "Restart the primary database").
-2. Optional: connect Confluence in Atlassian Administration.
-3. Rovo chat → "FireDrill Incident Coach" → "Turn INC-251 into a FireDrill drill" or "What happened last time checkout-api was slow?"
-4. **Try it with your own incident.** Create a Bug labelled `incident` with the [README sample](../README.md#turn-your-own-incident-into-a-drill) and move it to Done. In **Drill Library → + New drill from an incident**, choose **Turn into drill** and send the Rovo prompt. After Rovo saves the draft, refresh the Library, preview, publish and play it.
-5. **Live Mode.** With demo drills loaded, create a Bug with summary `RedisTimeoutError on checkout-api` and an empty description. Add the label `incident` while creating it. Expect one FireDrill comment with the matching checkout incident and drill. With demo data off, use the search follow-up in the README instead.
-6. Optional MCP: admin enables external MCP for FireDrill (Administration → Apps → Sites → Connected apps); add `https://mcp.atlassian.com/forge/<appId>` to Claude Code or Cursor (Settings tab has a Copy button); ask it to match "RedisTimeoutError checkout-api".
-
-**Explanation of the technology requirement (Devpost template, P1 + P4):**
-> FireDrill is a single Forge app (manifest + Forge modules) built during Codegeist 2026. It integrates with **Jira** (`jira:projectPage`, `jira:issuePanel`, an `avi:jira:created:issue` trigger, Jira REST), **Rovo** (`rovo:agent` FireDrill Incident Coach, `rovo:skill` incident-to-drill, 6 Forge actions), an **MCP server** (`rovo:mcp` with 4 read-only tools for Claude Code/Cursor), the **Teamwork Graph API** (read as the user, per-object `read:graph:*` scopes, to find who resolved a service's incidents and linked postmortems) and, in the judge edition, **Confluence** (postmortems and runbooks). Data lives in **Forge SQL**. There are no external servers and no Forge LLM calls: Rovo writes drill drafts, and our deterministic validator decides what is legal before a human publishes. <N> unit tests cover the engine, scoring, validator and matcher.
-
-**One line per bonus (Devpost):**
-- Agents: `rovo:agent` + reusable `rovo:skill` + 6 actions; Rovo turns any incident into a validated, playable drill.
-- MCP: `rovo:mcp` exposes incident memory to coding agents: match an error to the past incident, trap and verified fix.
-- Teamwork Graph: reads people and linked pages from the graph to show who knows each service and readiness per service.
-- Marketplace: free Jira-only edition submitted for listing: <review ticket link>.
+**Judge steps** for the upgraded Judge edition
+1. As site admin, install from the Judge link and open FireDrill War Room in a Jira project. Use synthetic issues.
+2. Try the demo drills. Play the 55 and 100 routes in section 25.
+3. Create a Bug labelled `incident` at creation with summary `RedisTimeoutError on checkout-api` and an empty description. Look for one Live Mode comment and open the issue panel.
+4. Use the [Search sample](../README.md#turn-your-own-incident-into-a-drill), mark it Done, then use **Turn into drill**. Check the draft, preview it, publish it and play. Try the follow-up in the same project.
+5. Open Readiness and inspect checkout-api. Check that responders are grouped by service.
+6. Optional MCP test with an enabled installation and a connected client. See [the four calls](MCP.md#verify-the-calls).
 
 ---
 
 ## 27. Demo video script
 
-| Time | Scene | Shows | Bonus |
-|---|---|---|---|
-| 0:00–0:30 | Hook: problem, who, why | "2 AM. Checkout is down. The fix is in a postmortem nobody remembers." Who it's for: on-call engineers and the leads who onboard them. Why it matters: one sourced number (FD-058). One line from the brief: "the right knowledge at the right moment" | |
-| 0:30–1:20 | War Room | Load demo → DRILL-101 → Restart DB → services red, clock +15 → finish → 55. Replay perfectly → green, 100 | |
-| 1:20–1:50 | Debrief + readiness | Skipped runbook step; checkout-api "2 of 5 drilled" | Teamwork Graph |
-| 1:50–2:30 | Rovo builds a drill | From a **real SHOP issue** (not demo JSON): New drill from an incident → Rovo draft with ticks → Publish → play first step. Say: "works on any team's incidents" | Agents |
-| 2:30–3:20 | Claude Code + MCP | RedisTimeoutError → INC-204 match → agent refuses to restart, adds jitter | MCP |
-| 3:20–3:50 | Live mode | Create incident → comment appears | |
-| 3:50–4:10 | Who knows this? | Responders for checkout-api from the Teamwork Graph | Teamwork Graph |
-| 4:10–4:40 | Close | 5-second "how we differ" card (section 2.3 Innovation); one app, no servers, Rovo for AI; Marketplace review ticket on screen; pitch line; end card "Build with context, ship with confidence." | Marketplace |
-
-1080p, team site, zoom 125%, captions, calm voice-over, no music over speech, **public** on YouTube, **under 5:00** (aim 4:40). On-screen chapter titles for each scene (Presentation criterion: "easy to follow"). Blast map on screen before 1:00. Film real computed scores only. Say the bonus name on screen when each bonus feature appears ("Best MCP", "Teamwork Graph", "Marketplace").
+Follow [VIDEO.md](VIDEO.md) for the shot list, narration and evidence checks. The planned cut runs 4:40.
+Show the actual Jira issue and draft ID, validation ticks and human publication. Record the coding-agent
+scene on a verified installation. Keep credentials, OAuth screens and personal information out of frame.
+Publish on YouTube only after checking the release build, bonus claims and running time.
 
 ---
 
@@ -1603,163 +1279,79 @@ link and fix remain paired until the replacement is published.
 
 | Risk | Signal | Fallback | Owner |
 |---|---|---|---|
-| Behind schedule | Not playable on 16 Dec | Cut in order: Confluence reading → live mode → readiness tab. Keep War Room, MCP matcher, Rovo drafts. **(decide: P1)** | P1 |
-| Rovo writes invalid drills | Validator errors after retry | Improve SKILL.md example; tighten prompt; last resort: simple drill-builder form | P4 |
-| `scenarioJson` too long | Day-1 check | Add `save-drill-step` action to save node by node under a draft ID **(decide: team)** | P4 |
+| Behind schedule | Not playable on 16 Dec | Cut in order: Confluence reading → live mode → readiness tab. Keep War Room, MCP matcher, drafts from incidents. **(decide: P1)** | P1 |
+| Draft creation fails | Missing or ambiguous advice | Add distinct wrong-move and verified-fix lines to the source, then retry. See section 20. | P4, P6 |
+| Older site opens a chat | Turn into drill opens the retired workflow | Confirm the app ID, environment, deployment and upgrade before collecting proof. | P1 |
 | Drills feel like a quiz | 16 Dec team review | P5 prioritises clues, sparkline, animation over any new feature | P5 |
 | Graph returns nothing on test sites | Day-1 proof | Demo responders; team resolves SHOP incidents on team site | P3 |
-| `rovo:skill` / `app.rovo` lint errors | `forge lint` | Latest CLI; else deploy without the skill (agent + actions still qualify) | P4 |
-| External MCP blocked | No tools in Claude Code | Record on team site; show the same tool through Rovo chat | P4 |
+| `app.rovo` lint errors | Installed CLI disagrees with Forge docs | Check the current CLI and MCP requirements before changing metadata. | P4 |
+| External MCP blocked | No tools in the client | Confirm site, account and tool access. Record the entitlement and result. Demonstrate Jira separately and keep unverified MCP claims out of the submission. | P4 |
 | Duplicate live comments | Two comments | Fixed: the trigger claims the issue in `live_comments` before posting, and the primary key lets only one event win. A refused comment releases the claim. If the function dies between claiming and posting, that issue gets no comment | P4 |
 | Two drills saved at the same moment | One draft missing from the Library | Fixed: a new draft is inserted, never upserted. If its ID was just taken, the save picks the next one | P2, P4 |
 | Install link broken | Clean-site test | Fix before 21 Dec; outranks all features | P1 |
-| Judges see only demo data ("single hardcoded demo path") | 16 Dec review | Bring-your-own path (judge step 4) + "New drill from an incident" button + real SHOP issue in the video | P4, P6 |
+| Judges see only demo data | Walkthrough omits a real issue | Create a synthetic Search Bug and show its generated draft and follow-up match. | P6 |
 | Judge site has no Incident issue type | Clean-site test | Label-based detection (section 12); onboarding points to Settings | P3, P6 |
-| Judge site lacks Rovo / agents in Jira (plan or admin setting) | Clean-site test | Judge steps say "Rovo must be on"; War Room, Library and matcher in the issue panel still work without Rovo | P1 |
-| Swag cap (4 of 6) causes friction | Before 20 Dec | Draw lots on Day 1 | P1 |
+| Swag cap (4 of 6) | Names undecided before submission | Agree the four names and confirm the prize split in writing. | P1 |
 
 ---
 
 ## 29. Judge Q&A
 
 - **Isn't this a quiz?** A quiz has answers; a drill has a clock, clues and consequences. Wrong moves spread the outage, exactly like the incident they came from.
-- **Where do drills come from?** The team's own resolved incidents. Rovo drafts one in seconds; a human reviews and publishes.
-- **What if Rovo writes a bad drill?** Our validator checks every draft against fixed rules and tells Rovo exactly what to fix; nothing goes live until a person publishes.
+- **Where do drills come from?** A resolved Jira issue and, on Judge, an optional Confluence postmortem. FireDrill uses the recorded wrong move and fix to build a draft. A person reviews and publishes it.
+- **What if the incident is incomplete?** The builder asks for missing or conflicting instructions. The validator checks the scenario before a draft can be saved.
 - **Why not AI scoring?** Scores must be fair and repeatable; every point is explained.
 - **Isn't this incident.io game days?** Those run outside Jira. FireDrill builds drills from your Jira incident history and brings that memory into coding agents and new incidents.
 - **Do you rank engineers?** No. Readiness is per service. Drills are blame-free.
 - **How does a coding agent benefit?** Before restarting or changing anything, it checks whether the same symptom caused an incident before, and what the trap and fix were.
-- **Where does data go?** Nowhere outside Atlassian: one Forge app, Forge SQL, Rovo for AI.
-- **Is it just a scripted demo?** No. Clear the demo data, write your own incident, and Rovo turns it into a validated drill you can publish and play; the matcher and live mode use your own incidents too.
+- **Where does data go?** FireDrill stores drills and attempts in Forge SQL. An authorised MCP client can receive the tool results it requests. The app runs without an outside server or LLM calls.
+- **Can judges try their own incident?** Yes. Use the Search sample in section 21 or another synthetic issue with distinct guidance. Preview, publish, play and check a second issue in that project.
 - **How does this fit the Codegeist theme?** It is the "right knowledge at the right moment": the Teamwork Graph and your incident history tell an engineer, or their coding agent, what went wrong last time and who fixed it.
-- **Why not a remote (assignable) agent?** It needs an external server. FireDrill keeps all data in Atlassian; the Rovo agent, skill and actions do the work inside Forge.
-- **Who pays?** Teams with on-call rotations: platform/SRE teams, companies onboarding new on-call engineers. Free for small teams, per-user above.
+- **Why skip a remote agent?** It would need an external host. The app builds and validates drills inside Forge.
+- **Who is it for?** Teams with on-call rotations and engineers joining those rotations. The Marketplace edition is free and Jira-only.
 - **What's next?** Multi-person real-time drills, drills from Jira Service Management alerts, real metric charts from monitoring tools.
 
 ---
 
 ## 30. Day-1 verification list
 
-Do these on 10–11 Dec and write the answers into this file (P1 updates it):
+These are dated results from the builds tested. V3, V5, V6 and V8 describe the retired agent and skill.
+A previously verified deployment does not establish that the latest commit is installed. Follow section 25
+and [HANDOFF.md](../HANDOFF.md) for release checks.
 
 | # | Check | Owner | Result |
 |---|---|---|---|
 | V1 | `forge lint` passes on the generated judge manifest | P1 | Verified (Forge CLI 16.1.0): `No issues found.` on both judge and marketplace manifests after adding `engine: mysql`, shortening two function keys to ≤23 chars (`find-responders-fn`, `service-readiness-fn`), and documenting `find-service-responders` in `SKILL.md`. `forge deploy` succeeded (`v2.0.0`, Runs on Atlassian eligible) |
 | V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | Verified: `sql:` block requires `engine: mysql` (`- key: firedrill-db` + `engine: mysql`). `@forge/sql` API: `sql.prepare<T>(q).bindParams(...).execute()` (`{ rows }`), `migrationRunner.enqueue(name, ddl).run()` (idempotent) |
 | V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | Verified (Forge CLI 16.1.0): `key`/`source.dir`/`dependencies.tools` passes `forge lint` cleanly; `SKILL.md` body must reference every tool declared in `dependencies.tools` to avoid lint warnings |
-| V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | Verified (Forge CLI 16.1.0): passes `forge lint` and `forge deploy` cleanly |
+| V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | Verified (Forge CLI 16.1.0): passes `forge lint` and `forge deploy` cleanly. [Forge MCP reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) checked 14 Dec. Keep `app.rovo` for deployments from 5 Jan 2027. |
 | V5 | Action payload shape (inputs as top-level properties?) | P4 | Verified live on `one-atlas-snol.atlassian.net`: Rovo called `get-incident-details` and `save-drill-scenario` with top-level inputs (`issueKey`, `scenarioJson`) cleanly |
 | V6 | Max length of a string action input (`scenarioJson`) | P4 | Verified live on `one-atlas-snol.atlassian.net`: full 3-step `DrillScenario` JSON (~3.5 KB) passed through `save-drill-scenario` (`DRILL-104`) on first try with zero truncation or retries |
 | V7 | Working Teamwork Graph query as user (responders for an issue/project); exact scopes needed | P3 | **Verified live** (FD-004, 13 Dec 2026, Pravardhan). Root `jiraWorkItem(id)` was undefined on `/graphql/twg`; switched `src/services/graph.ts` to batch `objects(ids: [ID!]!) { id data { ... on JiraWorkItem { issueId assignee { ... on AtlassianUser { accountId name } } } } }` with scopes `read:graph:issue:jira` + `read:graph:user:atlassian`. Verified live on `one-atlas-lyot.atlassian.net` (`development v3.5.0`, `PLAT-33510` / `search-api`): 5/5 invocations logged `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }`. Full details in [Graph notes](GRAPH_NOTES.md). |
 | V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
-| V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | **Verified live** (FD-035, 12 Dec 2026). Claude Code 2.1.346 authenticated to the Judge endpoint and listed exactly the four read-only tools. All 8 scripted calls passed. Five searches returned INC-204 at 86% with DRILL-101. The runbook returned RB-checkout step 4. Responders and readiness both returned 2 of 5 drilled. [Redacted terminal report](evidence/fd-004-mcp.png) · [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). |
+| V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | **Verified live** (FD-035, 12 Dec 2026). Claude Code 2.1.346 authenticated to the Judge endpoint and listed exactly the four read-only tools. All 8 scripted calls passed. Five searches returned INC-204 at 86% with DRILL-101. The runbook returned RB-checkout step 4. Responders and readiness both returned 2 of 5 drilled. [Redacted terminal report](evidence/fd-004-mcp.png) · [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). **FD-059 pending** — recheck after upgrade on a site without a Rovo entitlement. |
 | V10 | Trigger event payload for `avi:jira:created:issue` | P4 | Verified live on `one-atlas-snol.atlassian.net`: creating Story `PLAT-33510` with label `incident` fired `firedrill-live-mode` (`event.issue.key`) and posted exactly 1 matching comment (`INC-204`, 89%, `DRILL-101`) |
 | V11 | Installing as admin on a fresh site works with all scopes | P1 | **Re-verified live** (13 Dec 2026, Pravardhan): `forge install --demo-site -p Jira -e development` and `-p Confluence` installed Judge `v3.0.0` cleanly on fresh site `one-atlas-lyot.atlassian.net` with all 10 updated scopes (Jira + SQL + `report:personal-data` + 2 Graph scopes `read:graph:issue:jira`/`read:graph:user:atlassian` + 3 Confluence scopes); all 4 tabs loaded cleanly alongside existing installations. |
 | V12 | Can a Forge `rovo:agent` be assigned Jira work items (agents in Jira, "Work items" surface)? On which plans? | P4 | **Verified from Atlassian docs (13 Dec 2026, Pravardhan):** Assigning Jira work items natively uses the Work Item surface / `rovo:agentConnector` (A2A 1.0 external remote agent protocol), which requires an externally hosted server. Native Forge `rovo:agent` runs inside Forge via Rovo Chat/Studio without external servers, so `FD-037` stretch stays **no** to preserve FireDrill's zero-egress Runs-on-Atlassian architecture. |
-| V13 | The cloud-dev site has standard Jira, Confluence and JSM (per the official video). Still to check: how to turn on **Rovo**, the **Teamwork Graph** and **agents in Jira** there (docs guides); write the steps in `docs/SETUP_NOTES.md`. Judges will use similar sites | P1 | **Verified & documented (13 Dec 2026, Pravardhan):** Wrote [docs/SETUP_NOTES.md](SETUP_NOTES.md) covering `cloud-dev` / `forge site provision`, 10-scope Judge install, Rovo availability (active out of the box on Forge demo sites like `one-atlas-lyot.atlassian.net`), Teamwork Graph (`objects(ids)` active automatically via granted scopes), label-based incident fallback, and External MCP Admin Connected apps toggle. |
+| V13 | Developer site and access setup | P1 | [Setup notes](SETUP_NOTES.md) verified on the earlier Judge installation by Pravardhan, 13 Dec. Includes provisioning, the ten scopes, Graph, incident labels and admin controls for external MCP. The earlier site had Rovo enabled. |
 | V14 | Official Rules: grand-prize split per category, team size limit, student/age/country eligibility, editing after submitting | P1 | **Done 11 Dec 2026** (full read of <https://codegeist2026.devpost.com/rules>, recorded in section 2.1): grand prizes are **1 per Category per place** (1st, 2nd and 3rd each Qty 3); **no team size limit**, but a Team must name one **Representative**, who is paid and allocates the money; eligibility is **age of majority** + country exclusions (Brazil, Quebec, Russia, Belarus, Crimea, Cuba, Iran, North Korea, Syria, Sudan, Myanmar, OFAC) with **no student rule**; **edits are allowed until the deadline only** — nothing may change after 22 Dec 12:00 pm PT, which makes the 20 Dec early submission safe. Also: Stage One pass/fail gate, ties broken on Technological Implementation first, judging runs to **3 Feb 2027** so the install link must stay alive |
 | V15 | Notes from the three session videos (section 2.7) | P4 | 14 Dec · [FD-038 session notes](#27-notes-from-the-session-videos) cover all three recordings using sampled frames, the published Q&A and the prior transcript notes. AI is optional. Keep the MCP setup step and omit the remote agent. |
 
 ---
 
-## 31. CLAUDE.md (copy to repo root)
+## 31. Agent instructions
 
-> Done on 11 Dec: the live rules are in `AGENTS.md` (this text plus the relay and handoff rules); `CLAUDE.md` imports it. Edit `AGENTS.md`, not this copy.
-
-```markdown
-# FireDrill — rules for coding agents
-
-FireDrill is an Atlassian Forge app for Codegeist 2026: playable incident drills, an incident matcher,
-a Rovo agent + skill, an MCP server and a live-mode trigger. The full design is docs/BLUEPRINT.md.
-Read it, and src/shared/types.ts, before any task.
-
-## Architecture (do not change without the team)
-- One Forge app. manifest.yml is GENERATED: edit manifest.template.yml, then `npm run build:judge`.
-- src/shared = pure TypeScript (engine, score, validator, matcher, readiness, format). Never import @forge/* there.
-- Screens, the Rovo agent and MCP share the same 6 actions. MCP exposes only read-only actions.
-- Rovo writes drill drafts; validateScenario decides legality; a human publishes.
-- Demo mode must make everything work on a fresh single-user site.
-
-## Contracts (frozen)
-- src/shared/types.ts, action keys, resolver names, SQL tables, manifest module keys.
-- Drill IDs DRILL-### and incident IDs (INC-204…) are data, never invented at runtime.
-
-## Platform facts
-- Check every Forge API, manifest field and scope with the Forge MCP server before using it.
-- Teamwork Graph: only as the user (api.asUser().requestTeamworkGraph or the UI bridge). Never in triggers.
-- Graph scopes are per object type: read:graph:issue:jira, read:graph:user:atlassian, etc.
-- rovo:mcp lists `tools:`; app.rovo tag max 8 chars (fdrill); description max 100 chars.
-- No external servers, no fetch to non-Atlassian hosts, no Forge LLM calls. Rovo provides the AI.
-- Node 22 runtime. TypeScript. React + Vite + Atlaskit. The War Room interior is a dark custom design.
-
-## How to work
-- Plan first: restate the task, list files, wait for approval.
-- Only touch the folders your ticket names (BLUEPRINT section 23).
-- Tests (vitest) for everything in src/shared, including the must-pass tests in the blueprint.
-- Before saying "done": npm test, forge lint, forge deploy, click through it. Show results.
-- Commit messages: "FD-###: what changed". Never commit .env or tokens.
-- Every screen: loading, empty, error, success. Never rank individual people.
-- Ask a human before adding a scope, a module, or changing a contract.
-- Never hardcode demo IDs (DRILL-101, INC-204…) outside src/demo and tests: judges check it isn't "a single hardcoded demo path".
-- An incident = issue type from settings OR the label "incident". Use isIncident(); never assume the Incident issue type exists.
-- Build only on your own free developer site (go.atlassian.com/cloud-dev), never a company site.
-- Stuck >30 min on Forge: ask your human to post on community.developer.atlassian.com tagged codegeist-2026.
-```
+The repository’s [AGENTS.md](../AGENTS.md) defines approvals, ownership, the git relay and the handoff template.
+[CLAUDE.md](../CLAUDE.md) loads it for Claude Code. Maintain those files directly to avoid outdated copies here.
 
 ---
 
-## 32. First prompts for each member
+## 32. Picking up the relay
 
-Paste into your coding agent after cloning the repo.
-
-**P1**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 5, 18, 19, 22 and 30.
-Task FD-001 + FD-002: scaffold the repo exactly as section 5, add vitest with one sample test,
-create editions.json, scripts/build-manifest.mjs and the package.json scripts from section 19,
-and manifest.template.yml from section 18. Use the Forge MCP tools to check the manifest.
-Plan first; do not write code until I approve.
-```
-
-**P2**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 6–9, 12 and 21.
-Task FD-010 + FD-011: create src/shared/types.ts exactly as section 6 and src/demo/drills/DRILL-101.json
-exactly as section 21, with a vitest test that loads the JSON as a DrillScenario.
-Then FD-012: startState and applyChoice per section 7 with tests. Plan first.
-```
-
-**P3**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 10, 11, 16 and 21.
-Task FD-020: implement normalise and matchIncidents in src/shared/matcher.ts exactly per section 10,
-using src/demo/incidents.json, with every must-pass test. No @forge imports. Plan first.
-Then help P1 with FD-004: one Teamwork Graph query as the user (use the Forge MCP tools for syntax).
-```
-
-**P4**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 13, 15, 18 and 20.
-Task FD-030: implement src/shared/format.ts text templates from section 13 with tests.
-Then draft skills/incident-to-drill/SKILL.md from section 20.
-Use the Forge MCP tools to confirm the action payload shape (V5) and string input length (V6). Plan first.
-```
-
-**P5**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 6, 7, 14 and 17 (War Room).
-Task FD-040: build the War Room drill player in static/main-ui/src/warroom/ from DRILL-101.json,
-running applyChoice locally until the resolvers exist. Dark ops design: alert, step prompt,
-choices, clue log, clock. Then FD-041 blast map. Plan first; show me a component list.
-```
-
-**P6**
-```
-Read CLAUDE.md and docs/BLUEPRINT.md sections 14 and 17.
-Task FD-050: create static/main-ui (React + Vite + TypeScript + Atlaskit), App.tsx routing by moduleKey,
-tabs War Room | Drill Library | Readiness, and lib/api.ts with typed wrappers for every resolver in section 14.
-Use the Atlassian Design System MCP tools. Plan first.
-```
+Follow Pickup in [AGENTS.md](../AGENTS.md). Use the latest [handoff](../HANDOFF.md) and
+[ticket board](STATUS.md) for the owner, installed versions and next task. Check the approved scope before editing.
+For live work, distinguish a local test, an authenticated Forge check and evidence from an upgraded installation.
+Record the target, app version, result and any missing evidence, excluding secrets and personal data.
 
 ---
 

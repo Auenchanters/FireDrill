@@ -175,9 +175,7 @@ export function App() {
     <div className="fd-app">
       <header className="fd-topbar">
         <div className="fd-brand-row">
-          <span className="fd-logo-mark" aria-hidden="true">
-            🔥
-          </span>
+          <img className="fd-logo-mark" src={new URL('../../icons/firedrill.svg', import.meta.url).href} alt="" />
           <div>
             <h1 className="fd-brand-title">FireDrill</h1>
             <div className="fd-brand-sub">

@@ -11,12 +11,12 @@ node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-sm
 
 ## 14 Dec 2026 · Satwik / Codex · FD-005 and FD-059
 
-**26/26 checks passed** against the locally built UI in headless Chromium. The test uses the in-memory
+**27/27 checks passed** against the locally built UI in headless Chromium. The test uses the in-memory
 adapter, the real drill engine and the same components as the installed app. No Forge login or deployment.
 
 | Path | What the script checks |
 |---|---|
-| First run | Onboarding opens the demo War Room. DRILL-101 scores 55 for c1b → c2a → c3a and 100 for c1a → c2c → c3a. |
+| First run | The header logo loads as an image (the old emoji rendered as an empty box without an emoji font). Onboarding opens the demo War Room. DRILL-101 scores 55 for c1b → c2a → c3a and 100 for c1a → c2c → c3a. |
 | Create | Turn INC-231 into a draft. Check all five validation ticks, enabled Publish and no agent instructions. |
 | Before publication | The draft stays out of the War Room picker and readiness. Preview identifies the draft and the clean route scores 100. |
 | Publish | A human publishes. Returning to the War Room shows the four published drills. The new drill appears under its service in readiness. Publishing directly also clears the prompt to publish. |
