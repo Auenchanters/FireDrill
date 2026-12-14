@@ -39,6 +39,7 @@ vi.mock('@forge/sql', async (importActual) => {
               return { rows: world.db.prepare(toSqlite(query)).all(...params) };
             } catch (err) {
               if (!/UNIQUE constraint/.test(err.message)) throw err;
+              if (err.message.includes('drills.drill_id')) world.drillCollisions += 1;
               throw new ForgeSQLAPIError({ status: 400 }, {
                 code: 'SQL_EXECUTION_ERROR', message: err.message, debug: { code: 'ER_DUP_ENTRY', errno: 1062 },
               });
@@ -72,7 +73,11 @@ vi.mock('@forge/api', () => {
     const [, key, comment] = /^\/rest\/api\/3\/issue\/([^/?]+)(\/comment)?/.exec(path);
     if (!world.issues.has(key) || !canRead(key)) return { ok: false, status: 404 };
     if (path.endsWith('/remotelink')) return ok([]);
-    if (!comment) return ok(world.issues.get(key));
+    if (!comment) {
+      const issue = world.issues.get(key);
+      world.afterIssueRead?.(key);
+      return ok(issue);
+    }
     const lines = JSON.parse(init.body).body.content.map((p) => p.content[0].text);
     if (world.commentStatus !== 200) return { ok: false, status: world.commentStatus };
     world.comments.push({ key, text: lines.join('\n') });
@@ -129,7 +134,7 @@ describe('judge walkthrough, end to end', () => {
     site += 1;
     Object.assign(world, {
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
-      comments: [], commentStatus: 200, report: null,
+      afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
     });
   });
 
@@ -219,6 +224,43 @@ describe('judge walkthrough, end to end', () => {
     await call('clearDemo');
     expect((await call('listDrills')).map((d) => d.drillId)).toEqual([drillId]);
     expect(await matchPastIncident({ symptom: checkout })).not.toContain('INC-204');
+  });
+
+  it('refuses a draft if Jira access is lost between reading the issue and saving (FD-033)', async () => {
+    const source = createBug(58, summary, { done: true, body: description });
+    const readers = new Set([judge.accountId]);
+    world.projectReaders.set('OPS', readers);
+    world.afterIssueRead = () => readers.delete(judge.accountId);
+
+    expect(await call('draftDrillFromIncident', { issueKey: source })).toMatchObject({
+      ok: false, errors: [expect.stringContaining('cannot open it in Jira')],
+    });
+    expect(readers.size).toBe(0);
+    expect(await call('listDrills')).toEqual([]);
+    expect(await getIncident(source)).toBeNull();
+  });
+
+  it('returns the correct draft to each person when resolver saves collide (FD-033)', async () => {
+    world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
+    const first = createBug(59, 'Search A', { project: 'PRIVATE', done: true, body: description });
+    const second = createBug(60, 'Search B', { done: true, body: description.replace('products_v41', 'products_v42') });
+    const [a, b] = await Promise.all([
+      call('draftDrillFromIncident', { issueKey: first }, judge.accountId),
+      call('draftDrillFromIncident', { issueKey: second }, 'player-2'),
+    ]);
+    expect(a).toMatchObject({ ok: true, title: 'Search A' });
+    expect(b).toMatchObject({ ok: true, title: 'Search B' });
+    // Prove the duplicate-key retry ran, even if two serialized requests would also have passed.
+    expect(world.drillCollisions).toBeGreaterThan(0);
+    expect(a.drillId).not.toBe(b.drillId);
+    const saved = await call('listDrills');
+    expect(saved).toHaveLength(2);
+    for (const [reply, source, marker] of [[a, first, 'products_v41'], [b, second, 'products_v42']]) {
+      expect(saved.find((d) => d.drillId === reply.drillId)).toMatchObject({
+        sourceIncidentId: source, title: reply.title, status: 'draft', createdBy: 'template',
+        verifiedFixSummary: expect.stringContaining(marker),
+      });
+    }
   });
 
   it('keeps every draft when several are saved at the same moment', async () => {
