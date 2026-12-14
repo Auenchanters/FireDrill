@@ -8,7 +8,9 @@ import { handler as matchPastIncident } from '../../src/actions/matchPastInciden
 import { handler as resolver } from '../../src/resolvers/index';
 import { loadIncidentDetails, saveDraftScenario } from '../../src/services/drafting';
 import { claimLiveComment, getIncident, insertDrill, listAttempts, upsertIncident } from '../../src/services/db';
+import { isJudgeEdition } from '../../src/services/editionFlags';
 import { textToAdf } from '../../src/services/jira';
+import { validateScenario } from '../../src/shared/validate';
 import { handler as liveMode } from '../../src/triggers/liveMode';
 import { handler as privacyReport } from '../../src/triggers/privacyReport';
 
@@ -73,7 +75,7 @@ vi.mock('@forge/api', () => {
     }
     const [, key, comment] = /^\/rest\/api\/3\/issue\/([^/?]+)(\/comment)?/.exec(path);
     if (!world.issues.has(key) || !canRead(key)) return { ok: false, status: 404 };
-    if (path.endsWith('/remotelink')) return ok([]);
+    if (path.endsWith('/remotelink')) return ok(world.links.get(key) ?? []);
     if (!comment) {
       const issue = world.issues.get(key);
       world.afterIssueRead?.(key);
@@ -87,7 +89,8 @@ vi.mock('@forge/api', () => {
   const unavailable = async () => ({ ok: false, status: 403 });
   const client = (accountId) => ({
     requestJira: (path, init) => requestJira(path, init, accountId),
-    requestConfluence: unavailable, requestTeamworkGraph: unavailable,
+    requestConfluence: (path) => world.confluence(path, accountId),
+    requestTeamworkGraph: unavailable,
   });
   return {
     default: { asUser: () => client(caller.getStore() ?? judge.accountId), asApp: () => client(null) },
@@ -141,6 +144,7 @@ describe('judge walkthrough, end to end', () => {
     site += 1;
     Object.assign(world, {
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
+      links: new Map(), confluence: vi.fn(async () => ({ ok: false, status: 403 })),
       afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
     });
   });
@@ -179,6 +183,55 @@ describe('judge walkthrough, end to end', () => {
     const panel = await call('getIssueMatch', { issueKey: next });
     expect(panel.matches[0]).toMatchObject({ incidentId: source, drillId });
     expect(await matchPastIncident({ symptom: followUp })).toContain(source);
+  });
+
+  it('can still preview and publish a draft saved by the retired agent (FD-059)', async () => {
+    const source = createBug(45, checkout, { done: true });
+    const legacy = {
+      ...checkoutDrill, drillId: 'DRILL-121', sourceIncidentId: source, createdBy: 'rovo', status: 'draft',
+    };
+    expect(await insertDrill(legacy)).toBe(true);
+    const [stored] = await call('listDrills');
+    expect(validateScenario(stored)).toEqual({ ok: true, errors: [] });
+    expect((await play(stored.drillId, ['c1a', 'c2c', 'c3a'])).attempt.score).toBe(100);
+    expect(await call('publishDrill', { drillId: stored.drillId })).toEqual({ ok: true });
+
+    const fresh = createBug(46, summary, { done: true, body: description });
+    const result = await call('draftDrillFromIncident', { issueKey: fresh });
+    expect(result.ok).toBe(true);
+    expect(await call('listDrills')).toMatchObject([
+      { ...legacy, status: 'published' },
+      { drillId: result.drillId, sourceIncidentId: fresh, createdBy: 'template', status: 'draft' },
+    ]);
+  });
+
+  it('uses a linked postmortem in Judge and stays Jira-only in Marketplace (FD-059)', async () => {
+    const source = createBug(47, 'Promo cache lag', { done: true });
+    const site = 'https://test.atlassian.net';
+    world.links.set(source, [{ object: { url: `${site}/wiki/spaces/OPS/pages/875/Review` } }]);
+    world.confluence.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        _links: { base: `${site}/wiki` },
+        results: [{
+          id: '875', title: 'Postmortem',
+          body: { storage: { value: '<p>Wrong move: Clear every cache.</p><p>Verified fix: Restore the index.</p><p>Services: promo-api.</p>' } },
+        }],
+      }),
+    });
+    const result = await call('draftDrillFromIncident', { issueKey: source });
+    if (!isJudgeEdition()) {
+      expect(world.confluence).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ ok: false, errors: [expect.stringContaining('Wrong move:'), expect.stringContaining('Verified fix:')] });
+      expect(await call('listDrills')).toEqual([]);
+      return;
+    }
+    expect(world.confluence).toHaveBeenCalledWith(expect.stringContaining('id in (875)'), judge.accountId);
+    expect(result).toMatchObject({ ok: true, serviceName: 'promo-api' });
+    expect(await call('getDrill', { drillId: result.drillId })).toMatchObject({
+      sourceIncidentId: source, createdBy: 'template', status: 'draft',
+      verifiedFixSummary: 'Restore the index.', doNotRepeatWarning: expect.stringContaining('Clear every cache.'),
+    });
   });
 
   it('filters cached Jira sources per user while sharing drills across the site (FD-025 / FD-033)', async () => {
