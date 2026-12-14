@@ -51,7 +51,7 @@ export function clip(text: string, max: number): string {
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max - 1);
   const space = cut.lastIndexOf(' ');
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
+  return `${(space > max * 0.4 ? cut.slice(0, space) : cut).replace(/[\s,;:.-]+$/, '')}…`;
 }
 
 function capitalise(text: string): string {
@@ -149,6 +149,20 @@ export function extractGuidance(source: DraftSource): { trap: string; fix: strin
   };
 }
 
+function significantWords(text: string): Set<string> {
+  return new Set((text.toLowerCase().match(/[\p{L}\p{N}_-]{4,}/gu) ?? []));
+}
+
+/** Share of the sentence's words that also appear in other: 1 means it says nothing new. */
+function overlap(sentence: string, other: string): number {
+  const a = significantWords(sentence);
+  if (a.size === 0) return 0;
+  const b = significantWords(other);
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared += 1;
+  return shared / a.size;
+}
+
 function plainSentences(text: string): string[] {
   return lines(text)
     .filter((l) => !ANY_LABEL.test(l))
@@ -220,14 +234,24 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
 
   const { primary, services, trapAffected } = buildServices(source, text, trap);
   const callers = services.filter((s) => s.name !== primary).map((s) => s.name);
-  const title = clip(incident.title || `${primary} incident`, 120);
+  const title = clip(incident.title, 120) || `${primary} incident`;
   const what = firstLabeled(text, WHAT_LABELS);
-  const sentences = plainSentences([source.postmortem ?? '', incident.symptoms].join('\n'))
-    .filter((s) => s !== title && !trap.includes(s) && !fix.includes(s));
-  const evidence = what || sentences[0] || title;
-  const cause = firstLabeled(text, CAUSE_LABELS) || sentences.find((s) => s !== evidence) || evidence;
-  const trapAction = actionFromTrap(trap);
-  const fixAction = actionFromFix(fix);
+  // Sentences that only retell the wrong move or the fix would give the answer away.
+  const fresh = (list: string[]) =>
+    list.filter((x) => x !== title && overlap(x, trap) < 0.5 && overlap(x, fix) < 0.5);
+  const symptomLines = fresh(plainSentences(incident.symptoms));
+  const postmortemLines = fresh(plainSentences(source.postmortem ?? ''));
+  // The alert shows what people saw; the cause is only found by digging.
+  const evidence = clip(what, 400) || symptomLines[0] || postmortemLines[0] || title;
+  const cause =
+    clip(firstLabeled(text, CAUSE_LABELS), 400) ||
+    postmortemLines.find((x) => x !== evidence && !evidence.includes(x)) ||
+    symptomLines.find((x) => x !== evidence) ||
+    evidence;
+  // Text with no words (only punctuation, an emoji) still needs a readable button.
+  const words = (t: string) => /[\p{L}\p{N}]{2,}/u.test(t);
+  const trapAction = words(actionFromTrap(trap)) ? actionFromTrap(trap) : `Repeat what was tried during ${incident.id}`;
+  const fixAction = words(actionFromFix(fix)) ? actionFromFix(fix) : `Apply the verified fix from ${incident.id}`;
   const restartIsTrap = /\brestart/i.test(trap);
   const runbook = incident.runbookRef?.trim();
 
@@ -245,19 +269,19 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     restartIsTrap
       ? {
           id,
-          label: `Wait for ${primary} to recover on its own`,
+          label: clip(`Wait for ${primary} to recover on its own`, LABEL_MAX),
           outcomeType: 'diagnostic',
           timeCostMinutes: 5,
-          clueOrBlastMessage: `Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`,
+          clueOrBlastMessage: clip(`Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`, MESSAGE_MAX),
           affectedServices: [],
           nextNodeId,
         }
       : {
           id,
-          label: `Restart ${primary}`,
+          label: clip(`Restart ${primary}`, LABEL_MAX),
           outcomeType: 'diagnostic',
           timeCostMinutes: 3,
-          clueOrBlastMessage: `${primary} comes back after the restart with the same symptoms: the cause is still there.`,
+          clueOrBlastMessage: clip(`${primary} comes back after the restart with the same symptoms: the cause is still there.`, MESSAGE_MAX),
           affectedServices: [],
           nextNodeId,
         };
@@ -268,7 +292,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     choices: arrange([
       {
         id: 'c1a',
-        label: `Check ${primary} dashboards and recent changes`,
+        label: clip(`Check ${primary} dashboards and recent changes`, LABEL_MAX),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         clueOrBlastMessage: clip(`Dashboards show: ${evidence}`, MESSAGE_MAX),
@@ -278,7 +302,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
       trapChoice('c1b', 'n2'),
       {
         id: 'c1c',
-        label: runbook ? `Read runbook ${clip(runbook, 60)}` : `Read the ${incident.id} postmortem`,
+        label: clip(runbook ? `Read runbook ${runbook}` : `Read the ${incident.id} postmortem`, LABEL_MAX),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,
@@ -301,13 +325,13 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
         label: 'Find what changed just before the alert',
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
-        clueOrBlastMessage: clip(cause === evidence ? `The timeline points here: ${cause}` : cause, MESSAGE_MAX),
+        clueOrBlastMessage: clip(cause === evidence || clip(cause, MESSAGE_MAX).length < 15 ? `The timeline for ${incident.id} points here: ${cause}` : cause, MESSAGE_MAX),
         affectedServices: [],
         nextNodeId: 'n3',
       },
       {
         id: 'c2b',
-        label: `Ask: who knows ${primary}?`,
+        label: clip(`Ask: who knows ${primary}?`, LABEL_MAX),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,

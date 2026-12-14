@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import incidentsJson from '../../src/demo/incidents.json';
+import { mapJiraIssueToIncident, textToAdf } from '../../src/services/jira';
+import {
+  actionFromFix,
+  actionFromTrap,
+  buildDraftScenario,
+  clip,
+  parseServicesLine,
+} from '../../src/shared/draft';
+import type { DraftSource } from '../../src/shared/draft';
+import { applyChoice, startState } from '../../src/shared/engine';
+import { scoreAttempt } from '../../src/shared/score';
+import type { DrillScenario, IncidentMemory } from '../../src/shared/types';
+import { validateScenario } from '../../src/shared/validate';
+
+const incidents = incidentsJson as IncidentMemory[];
+const OPTS = { drillId: 'DRILL-000', createdAt: '2026-12-14T00:00:00Z' };
+
+function build(source: DraftSource): DrillScenario {
+  const out = buildDraftScenario(source, OPTS);
+  if (!out.ok) throw new Error(out.errors.join('\n'));
+  return out.scenario;
+}
+
+function play(drill: DrillScenario, ids: string[]) {
+  let state = startState(drill);
+  for (const id of ids) state = applyChoice(drill, state, id);
+  return { state, result: scoreAttempt(drill, state) };
+}
+
+// The README's bring-your-own-incident sample, the text a judge pastes into Jira
+// (test/integration/judge-path.test.mjs reads the same text from README.md).
+const summary = 'Search results empty after index rebuild';
+const description = [
+  'What happened: After the nightly rebuild, search-api returned 0 results for 35 minutes. The indexer logged EmptyIndexError. Error rate stayed 0% because empty results are valid responses.',
+  'Wrong move: On-call restarted search-api twice; the index was still empty and the restart dropped the query cache.',
+  'Verified fix: Point the search alias back to the previous index (products_v41), then re-run the rebuild with validation on.',
+  'Services: search-api depends on search-index and product-db.',
+].join('\n');
+const judgeIncident = mapJiraIssueToIncident({
+  key: 'OPS-41',
+  fields: { summary, description: textToAdf(description), components: [], created: '2026-12-13T09:12:00Z' },
+} as Parameters<typeof mapJiraIssueToIncident>[0]);
+
+describe('draft drills without AI (FD-059)', () => {
+  it.each(incidents.map((i) => [i.id, i] as const))('%s becomes a valid, winnable draft', (_, incident) => {
+    const drill = build({ incident, postmortem: incident.postmortem, knownServices: [incident.service] });
+    expect(validateScenario(drill)).toEqual({ ok: true, errors: [] });
+    expect(drill).toMatchObject({
+      status: 'draft', createdBy: 'template', sourceIncidentId: incident.id,
+      serviceName: incident.service, verifiedFixSummary: incident.verifiedFix,
+    });
+    expect(drill.runbookRef).toBe(incident.runbookRef);
+
+    // Dashboards, ask who knows, apply the fix: a clean run scores 100.
+    const clean = play(drill, ['c1a', 'c2b', 'c3a']);
+    expect(clean.state.resolved).toBe(true);
+    expect(clean.result.score).toBe(100);
+
+    // The incident's own wrong move costs points and takes services down.
+    const trapped = play(drill, ['c1b', 'c2a', 'c3a']);
+    expect(trapped.state.trapsHit).toEqual(['c1b']);
+    expect(trapped.result.score).toBeLessThan(70);
+  });
+
+  it('turns the judge sample incident into a search-api drill with its real dependencies', () => {
+    expect(judgeIncident.service).toBe('general');
+    const drill = build({ incident: judgeIncident, postmortem: judgeIncident.postmortem, knownServices: ['general'] });
+    expect(validateScenario(drill).ok).toBe(true);
+    expect(drill.serviceName).toBe('search-api');
+    expect(drill.services).toEqual([
+      { name: 'search-api', dependsOn: ['search-index', 'product-db'] },
+      { name: 'search-index', dependsOn: [] },
+      { name: 'product-db', dependsOn: [] },
+    ]);
+    expect(drill.alert).toMatchObject({ severity: 'Sev-1', time: '09:12' });
+    expect(drill.alert.text).toContain('returned 0 results for 35 minutes');
+
+    const choices = Object.values(drill.nodes).flatMap((n) => n.choices);
+    const label = (id: string) => choices.find((c) => c.id === id)!.label;
+    expect(label('c1b')).toBe('Restarted search-api twice');
+    expect(label('c3a')).toBe('Point the search alias back to the previous index (products_v41)');
+    // The incident's wrong move was a restart, so the filler choice is not "Restart search-api".
+    expect(label('c2c')).toBe('Wait for search-api to recover on its own');
+    expect(drill.doNotRepeatWarning).toContain('restarted search-api twice');
+    expect(play(drill, ['c1a', 'c2b', 'c3a']).result.score).toBe(100);
+  });
+
+  it('refuses to guess when the incident does not say what went wrong or what fixed it', () => {
+    const bare = { ...judgeIncident, symptoms: 'Search broke', postmortem: undefined, trap: '', verifiedFix: '' };
+    const out = buildDraftScenario({ incident: bare }, OPTS);
+    expect(out.ok).toBe(false);
+    if (out.ok) return;
+    expect(out.errors).toEqual([
+      'OPS-41 does not say what made it worse. Add a line "Wrong move: …" to its description.',
+      'OPS-41 does not say what fixed it. Add a line "Verified fix: …" to its description.',
+    ]);
+  });
+
+  it('reads the wrong move and fix from a linked postmortem when the Jira fields are empty', () => {
+    const incident = { ...judgeIncident, symptoms: 'Search broke', trap: '', verifiedFix: '' };
+    const postmortem = 'Confluence page "Postmortem": notes\nTrap: Purging the CDN\nFix: Roll back the alias';
+    const drill = build({ incident, postmortem });
+    expect(drill.doNotRepeatWarning).toBe('Do not repeat this: Purging the CDN');
+    expect(drill.verifiedFixSummary).toBe('Roll back the alias');
+  });
+
+  it('is deterministic, and the right answer is not always the first button', () => {
+    const source = { incident: incidents[0], postmortem: incidents[0].postmortem };
+    expect(build(source)).toEqual(build(source));
+    const firstIds = incidents.flatMap((incident) =>
+      Object.values(build({ incident, postmortem: incident.postmortem }).nodes).map((n) => n.choices[0].id));
+    expect(new Set(firstIds).size).toBeGreaterThan(2);
+  });
+
+  it('puts only services the incident names on the blast map, never every known service', () => {
+    const drill = build({
+      incident: incidents[0], postmortem: incidents[0].postmortem,
+      knownServices: ['checkout-api', 'orders-api', 'billing-worker', 'auth-service', 'unrelated-svc'],
+    });
+    const names = drill.services.map((s) => s.name);
+    expect(names).toEqual(expect.arrayContaining(['checkout-api', 'orders-api', 'billing-worker']));
+    expect(names).not.toContain('auth-service');
+    expect(names).not.toContain('unrelated-svc');
+    // The trap names orders-api and billing-worker, so those go down when it is chosen.
+    const trap = drill.nodes.n1.choices.find((c) => c.id === 'c1b')!;
+    expect(trap.affectedServices.sort()).toEqual(['billing-worker', 'orders-api']);
+  });
+
+  it('keeps every text inside the validator limits for very long incidents', () => {
+    const long = 'word '.repeat(400);
+    const drill = build({
+      incident: {
+        ...incidents[1], title: long, symptoms: long, trap: `Restarting ${long}`,
+        verifiedFix: `Apply ${long}`, runbookRef: `RB ${long}`,
+      },
+      postmortem: long,
+    });
+    expect(validateScenario(drill)).toEqual({ ok: true, errors: [] });
+  });
+
+  it('always yields a valid drill or a clear refusal, whatever the text (fuzz)', () => {
+    let seed = 7;
+    const rand = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const words = ['api', 'db', 'Restart', 'cache', 'payments-api', 'é', '🔥', 'and', ',', ';', 'then', 'depends on',
+      'Wrong move:', 'Fix:', 'Services:', '\n', 'queue', 'x'.repeat(120), 'the', '.', 'general', '\t', '"', '–',
+      'services: a depends on b, c and d'];
+    const text = (n: number) =>
+      Array.from({ length: n }, () => words[Math.floor(rand() * words.length)]).join(rand() < 0.5 ? ' ' : '');
+    for (let i = 0; i < 1500; i += 1) {
+      const incident: IncidentMemory = {
+        id: `FZ-${i}`, service: rand() < 0.3 ? 'general' : text(1).trim() || 'general', title: text(Math.floor(rand() * 6)),
+        symptoms: text(30), trap: rand() < 0.2 ? '' : text(12), verifiedFix: rand() < 0.2 ? '' : text(12),
+        resolvedBy: [], occurredAt: rand() < 0.1 ? 'not a date' : '2026-12-01T03:04:00Z', isDemo: false,
+      };
+      const out = buildDraftScenario({ incident, postmortem: text(40), knownServices: ['payments-api', 'db'] }, OPTS);
+      if (out.ok) {
+        expect(validateScenario(out.scenario).errors).toEqual([]);
+      } else {
+        expect(out.errors.length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('draft text helpers', () => {
+  it('turns a wrong move into a button label', () => {
+    expect(actionFromTrap('Restarting the primary DB dropped in-flight orders and took down orders-api.'))
+      .toBe('Restarting the primary DB');
+    expect(actionFromTrap('Flushing all user sessions logged out every user.')).toBe('Flushing all user sessions');
+    expect(actionFromTrap('On-call restarted search-api twice; the index was still empty.'))
+      .toBe('Restarted search-api twice');
+  });
+
+  it('keeps the first step of a long fix', () => {
+    expect(actionFromFix('Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out.'))
+      .toBe('Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out');
+    expect(actionFromFix('Drain the slow partner webhooks to the dead-letter queue right away, then throttle every non-critical hook for an hour.'))
+      .toBe('Drain the slow partner webhooks to the dead-letter queue right away');
+  });
+
+  it('parses a Services line with or without "depends on"', () => {
+    expect(parseServicesLine('search-api depends on search-index and product-db.'))
+      .toEqual({ primary: 'search-api', dependsOn: ['search-index', 'product-db'], all: ['search-api', 'search-index', 'product-db'] });
+    expect(parseServicesLine('checkout-api, redis-cache & orders-api'))
+      .toEqual({ primary: 'checkout-api', dependsOn: [], all: ['checkout-api', 'redis-cache', 'orders-api'] });
+    expect(parseServicesLine('')).toEqual({ primary: undefined, dependsOn: [], all: [] });
+  });
+
+  it('clips at a word boundary', () => {
+    expect(clip('one two three four', 12)).toBe('one two…');
+    expect(clip('short', 12)).toBe('short');
+  });
+});
