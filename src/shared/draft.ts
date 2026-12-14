@@ -28,13 +28,14 @@ const PROMPT_MAX = 240;
 
 const LABELS = {
   trap: ['what made it worse', 'wrong move', 'mistake', "don't", 'do not', 'trap'],
-  fix: ['verified fix', 'resolved by', 'resolution', 'fix'],
+  fix: ['verified fix', 'resolution', 'fix'],
   what: ['what happened', 'symptoms', 'symptom', 'summary', 'impact'],
   cause: ['root cause', 'cause', 'why'],
   services: ['affected services', 'affected service', 'components', 'services', 'service'],
 } as const;
 type LabelKind = keyof typeof LABELS;
-const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), 'timeline', 'runbook', 'owner', 'detection', 'next steps'];
+// Attribution ends the previous field, but a person's name cannot supply a fix.
+const ALL_LABELS: string[] = [...Object.values(LABELS).flat(), 'resolved by', 'timeline', 'runbook', 'owner', 'detection', 'next steps'];
 const alt = (words: readonly string[]) => words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
 const ANY_LABEL = /^[a-z' ]{2,24}:\s/i;
 const NEXT_LABEL = new RegExp(`(?:^|\\s)(?:${alt(ALL_LABELS)})\\s*:`, 'i');
@@ -188,6 +189,8 @@ function overlap(sentence: string, other: string): number {
 
 function plainSentences(text: string): string[] {
   return lines(text)
+    // Linked pages arrive flattened. Don't put the page title, answer or byline in the alert.
+    .map((l) => fieldValue(l.replace(/^Confluence page "[^"]*":\s*/, '')))
     .filter((l) => !ANY_LABEL.test(l))
     .flatMap((l) => l.split(/(?<=[.!?])\s+/))
     .map((s) => s.trim())
@@ -219,7 +222,7 @@ function buildServices(source: DraftSource, text: string, trap: string): {
   // Dependencies named on the "Services:" line. Without a "depends on", treat the others as callers.
   if (listed.dependsOn.length > 0 && key(listed.primary ?? '') === key(primary)) {
     for (const dep of listed.dependsOn) add(dep, []);
-    services.get(key(primary))!.dependsOn.push(...listed.dependsOn.filter((d) => services.has(key(d))));
+    add(primary, listed.dependsOn.filter((d) => services.has(key(d))));
   } else {
     for (const other of listed.all.filter((s) => key(s) !== key(primary))) add(other, [primary]);
   }
@@ -273,15 +276,30 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     evidence;
   // Text with no words (only punctuation, an emoji) still needs a readable button.
   const words = (t: string) => /[\p{L}\p{N}]{2,}/u.test(t);
-  const trapAction = words(actionFromTrap(trap)) ? actionFromTrap(trap) : `Repeat what was tried during ${incident.id}`;
-  const fixAction = words(actionFromFix(fix)) ? actionFromFix(fix) : `Apply the verified fix from ${incident.id}`;
-  const restartIsTrap = /\brestart/i.test(trap);
+  const trapAction = actionFromTrap(trap);
+  const fixAction = actionFromFix(fix);
+  const trapLabel = clip(words(trapAction) ? trapAction : `Repeat what was tried during ${incident.id}`, LABEL_MAX);
+  const fixLabel = clip(words(fixAction) ? fixAction : `Apply the verified fix from ${incident.id}`, LABEL_MAX);
+  // Check what the player actually sees. Two different sentences can clip to the same button.
+  const labelKey = (label: string) => stripEnd(label).toLowerCase().replace(/\s+/g, ' ');
+  const sourceLabels = new Set([labelKey(trapLabel), labelKey(fixLabel)]);
+  if (labelKey(trap) === labelKey(fix) || sourceLabels.size === 1) {
+    return { ok: false, errors: [
+      `${incident.id} gives the same action for "Wrong move:" and "Verified fix:". Start each line with a distinct action.`,
+    ] };
+  }
+  const generatedLabel = (label: string, alternative: string) => {
+    const button = clip(label, LABEL_MAX);
+    if (!sourceLabels.has(labelKey(button))) return button;
+    return sourceLabels.has(labelKey(alternative)) ? 'Review the incident timeline' : alternative;
+  };
+  const restartInSource = /\brestart/i.test(trap) || /\brestart/i.test(fix);
   const runbook = incident.runbookRef?.trim();
 
   const alertText = clip(evidence, 200);
   const trapChoice = (id: string, nextNodeId: string): DrillChoice => ({
     id,
-    label: clip(trapAction, LABEL_MAX),
+    label: trapLabel,
     outcomeType: 'cascade_trap',
     timeCostMinutes: 15,
     clueOrBlastMessage: clip(`This is what made ${incident.id} worse: ${trap}`, MESSAGE_MAX),
@@ -289,10 +307,10 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     nextNodeId,
   });
   const stall = (id: string, nextNodeId: string): DrillChoice =>
-    restartIsTrap
+    restartInSource
       ? {
           id,
-          label: clip(`Wait for ${primary} to recover on its own`, LABEL_MAX),
+          label: generatedLabel(`Wait for ${primary} to recover on its own`, 'Collect five more minutes of metrics'),
           outcomeType: 'diagnostic',
           timeCostMinutes: 5,
           clueOrBlastMessage: clip(`Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`, MESSAGE_MAX),
@@ -315,7 +333,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     choices: arrange([
       {
         id: 'c1a',
-        label: clip(`Check ${primary} dashboards and recent changes`, LABEL_MAX),
+        label: generatedLabel(`Check ${primary} dashboards and recent changes`, 'Inspect the initial alert'),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         clueOrBlastMessage: clip(`Dashboards show: ${evidence}`, MESSAGE_MAX),
@@ -325,12 +343,12 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
       trapChoice('c1b', 'n2'),
       {
         id: 'c1c',
-        label: clip(runbook ? `Read runbook ${runbook}` : `Read the ${incident.id} postmortem`, LABEL_MAX),
+        label: generatedLabel(runbook ? `Read runbook ${runbook}` : `Read the ${incident.id} postmortem`, 'Consult the incident notes'),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,
         clueOrBlastMessage: clip(
-          runbook ? `Runbook ${runbook}: ${fix}` : `The ${incident.id} postmortem warns: do not repeat "${trapAction}". The fix that worked: ${fix}`,
+          runbook ? `Runbook ${runbook}: ${fix}` : `The ${incident.id} postmortem warns: do not repeat "${trapLabel}". The fix that worked: ${fix}`,
           MESSAGE_MAX,
         ),
         affectedServices: [],
@@ -372,7 +390,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     choices: arrange([
       {
         id: 'c3a',
-        label: clip(fixAction, LABEL_MAX),
+        label: fixLabel,
         outcomeType: 'root_fix',
         timeCostMinutes: 3,
         clueOrBlastMessage: clip(`This is the fix that resolved ${incident.id}. ${primary} recovers.`, MESSAGE_MAX),

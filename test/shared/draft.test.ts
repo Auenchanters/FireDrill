@@ -127,6 +127,54 @@ describe('draft drills without AI (FD-059)', () => {
     expect(drill.verifiedFixSummary).toBe('Restore the alias.');
   });
 
+  it('treats Resolved by as attribution, including on a flattened page', () => {
+    const incident = { ...judgeIncident, symptoms: 'Search broke', trap: '', verifiedFix: '' };
+    const byline = 'Confluence page "Postmortem": Wrong move: Flush the cache. Resolved by: Casey';
+    expect(buildDraftScenario({ incident, postmortem: byline }, OPTS)).toMatchObject({
+      ok: false, errors: [expect.stringContaining('Verified fix:')],
+    });
+    const drill = build({ incident, postmortem: byline + ' Resolution: Point to products_v41.' });
+    expect(drill.verifiedFixSummary).toBe('Point to products_v41.');
+    expect(drill.alert.text).toBe(incident.title);
+    expect(JSON.stringify(drill)).not.toContain('Casey');
+  });
+
+  it('never gives a diagnostic restart the same label as the real fix', () => {
+    const incident = { ...judgeIncident, service: 'search-api', trap: 'Flush cache.', verifiedFix: 'Restart search-api.' };
+    const drill = build({ incident });
+    const restarts = drill.nodes.n3.choices.filter((c) => c.label === 'Restart search-api');
+    expect(restarts).toMatchObject([{ outcomeType: 'root_fix' }]);
+    expect(drill.nodes.n2.choices.some((c) => c.label === 'Restart search-api')).toBe(false);
+    expect(play(drill, ['c1a', 'c2b', 'c3a']).result.score).toBe(100);
+  });
+
+  it.each([
+    ['Restart search-api.', 'restart  search-api'],
+    ['On-call flushed the queue; workers stalled.', 'Flushed the queue.'],
+    ['Clear ' + 'x'.repeat(95) + ' on A', 'Clear ' + 'x'.repeat(95) + ' on B'],
+  ])('asks for different actions when the final labels would look the same (%s)', (trap, verifiedFix) => {
+    const out = buildDraftScenario({ incident: { ...judgeIncident, trap, verifiedFix } }, OPTS);
+    expect(out).toMatchObject({ ok: false, errors: [expect.stringMatching(/Wrong move:.*Verified fix:/)] });
+  });
+
+  it('keeps generated labels distinct when the source mentions waiting or checking dashboards', () => {
+    const incident = { ...judgeIncident, service: 'search-api', trap: 'Check search-api dashboards and recent changes.' };
+    for (const trap of [incident.trap, 'Wait for search-api to recover on its own.']) {
+      const drill = build({ incident: { ...incident, trap, verifiedFix: 'Restart search-api.' } });
+      for (const node of Object.values(drill.nodes)) {
+        const labels = node.choices.map((c) => c.label.toLowerCase());
+        expect(new Set(labels).size).toBe(labels.length);
+      }
+    }
+  });
+
+  it('does not draw self links or duplicate dependencies with mixed-case service names', () => {
+    const incident = { ...judgeIncident, symptoms: 'Services: search-api depends on Search-API, Index and INDEX.' };
+    expect(build({ incident }).services).toEqual([
+      { name: 'search-api', dependsOn: ['Index'] }, { name: 'Index', dependsOn: [] },
+    ]);
+  });
+
   it.each([
     ['Wrong move:\nVerified fix: Restore the alias.', 'Wrong move:'],
     ['Verified fix: Wrong move: Flush the cache.', 'Verified fix:'],

@@ -205,6 +205,28 @@ describe('judge walkthrough, end to end', () => {
     ]);
   });
 
+  it.each([
+    ['Resolved by: Casey', 'Verified fix:'],
+    ['Verified fix: Restart search-api.', 'distinct action'],
+  ])('refuses unclear guidance without saving any drill or snapshot (%s)', async (line, reason) => {
+    const source = createBug(48, summary, { done: true, body: `Wrong move: Restart search-api.\n${line}` });
+    expect(await call('draftDrillFromIncident', { issueKey: source })).toMatchObject({
+      ok: false, errors: [expect.stringContaining(reason)],
+    });
+    expect(await call('listDrills')).toEqual([]);
+    expect(await getIncident(source)).toBeNull();
+
+    // The same person can correct the source issue and retry immediately.
+    world.issues.get(source).fields.description = textToAdf(
+      'Wrong move: Restart search-api.\nResolved by: Casey\nVerified fix: Restore the index.',
+    );
+    const corrected = await call('draftDrillFromIncident', { issueKey: source });
+    expect(corrected.ok).toBe(true);
+    expect(await call('listDrills')).toMatchObject([{
+      drillId: corrected.drillId, verifiedFixSummary: 'Restore the index.', status: 'draft',
+    }]);
+  });
+
   it('uses a linked postmortem in Judge and stays Jira-only in Marketplace (FD-059)', async () => {
     const source = createBug(47, 'Promo cache lag', { done: true });
     const site = 'https://test.atlassian.net';
@@ -230,6 +252,7 @@ describe('judge walkthrough, end to end', () => {
     expect(result).toMatchObject({ ok: true, serviceName: 'promo-api' });
     expect(await call('getDrill', { drillId: result.drillId })).toMatchObject({
       sourceIncidentId: source, createdBy: 'template', status: 'draft',
+      alert: { text: 'Promo cache lag' },
       verifiedFixSummary: 'Restore the index.', doNotRepeatWarning: expect.stringContaining('Clear every cache.'),
     });
   });
