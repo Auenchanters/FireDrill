@@ -1,16 +1,16 @@
 # HANDOFF
 
 ## 1. Status
-- **14 Dec 2026, 18:35 IST · Utkarsh / Codex** · Local only on `main`, rebased through Satwik’s `803055d`. Latest app code `20f3370`, tests and docs through `3bad30c`. No push, deployment, upgrade or submission.
+- **14 Dec 2026, 18:40 IST · Utkarsh / Codex** · `main` includes Satwik’s `803055d`, app changes through `20f3370`, tests and docs through `3bad30c` and the verification summary in `f8f96a2`. No deployment, upgrade or submission.
 - **227/227 tests in 24 files and typechecks passed in both editions.** All 20 integration cases also passed in shuffled order (seed 31415). UI build, 14/14 local Chromium smoke checks and 13/13 listing checks passed. Judge restored.
-- Offline Forge client lint found no issues on either edition. Full CLI lint requires login on this machine. Apoorv verified authenticated lint at `403ab92`, before the local changes.
+- Offline Forge client lint found no issues on either edition. Full CLI lint requires login on this machine. Apoorv verified authenticated lint at `403ab92`, before the latest changes.
 - Last reported Forge versions still include Rovo (`5a89163`). Judge `f3be7939-…` dev v3.5.0 / prod v3.0.0, Marketplace `8fba85a1-…` prod v2.0.0. FD-059 needs a deployment and site upgrade.
 
 ## 2. Goal right now
 Ship FD-059 on Judge development and verify the six items for the 16 Dec review. Load demo data, play DRILL-101, match via external MCP, draft from incident text without AI, check checkout-api readiness and run the no-demo walkthrough.
 
 ## 3. Done this session
-- Reviewed and incorporated the upstream Graph tests, FD-059 and Satwik’s access checks. Local patches remain on this checkout until the owner authorizes sharing.
+- Reviewed and incorporated the upstream Graph tests, FD-059 and Satwik’s access checks. The combined branch includes all upstream commits through `803055d`.
 - `3655e9c`, `1be53b7` and `cdefe45` cover demo on/off visibility, concurrent saves, current published guidance and replacement runbooks in `src/actions/getVerifiedRunbook.ts` and `src/services/incidents.ts`.
 - `8165dbe` fixes incorrect responder attribution in `src/services/graph.ts`. An unidentified row in a partial batch could displace the wrong Jira assignee. Missing or conflicting identities now fall back per issue. The query and scopes are unchanged.
 - `94b2cd7` isolates permission-filtered Jira issue types by installation, invocation and auth mode. See [Graph notes](docs/GRAPH_NOTES.md) and `test/services/tenant-isolation.test.ts`.
@@ -30,7 +30,7 @@ Ship FD-059 on Judge development and verify the six items for the 16 Dec review.
 - **[PRIVACY]** awaits confirmation of the first daily `firedrill-privacy-report` run.
 
 ## 5. Next steps, in order
-1. Keep these commits local as requested. Before any later authorized push, reconcile remote changes with rebase. Once the revision is shared and approved, Apoorv runs authenticated lint, builds Judge and deploys to the agreed development target from PowerShell. Module removal may require explicit major-version approval. Confirm the deployment version and upgrade the dev installation before testing.
+1. Apoorv pulls the latest `main` from PowerShell, runs `npm run build:judge`, checks authenticated Forge lint and deploys to the agreed development target. Module removal may require explicit major-version approval. Confirm the deployment version and upgrade the dev installation before testing.
 2. Run the [README Search walkthrough](README.md#turn-your-own-incident-into-a-drill) on an isolated site without demo data. Check green ticks, Preview, Publish, Play (dashboards → ask who knows → fix, score 100), one same-project follow-up comment, and **Turn into drill** in the issue panel. Recheck the linked Confluence guidance on `PLAT-33512` on its original site. Update [DEVPOST](docs/DEVPOST.md) L12/L14 and remove `[FD-059]` only after proof.
 3. Satwik runs [FD-025 / FD-033](docs/qa/INCIDENT_ACCESS.md) on the development build with two profiles and separate project permissions. Use fresh synthetic issues without competing matches. Record the build, A/B observations, keys and returned IDs in STATUS. Check the inferred service before and after replacement publication. Local tests alone cannot close either ticket.
 4. Apoorv checks external MCP on a site without a Rovo entitlement. Try `match-past-incident` from Claude Code after the admin enables external MCP. Record the result in SETUP_NOTES section 3 and BLUEPRINT section 30. Tell the team if the site needs Rovo.
@@ -50,7 +50,7 @@ Ship FD-059 on Judge development and verify the six items for the 16 Dec review.
 - Apoorv owns the deployment, first live walkthrough, MCP entitlement check and production release.
 - Pratun owns site upgrades and daily smoke testing. Satwik needs the upgraded dev build and two test users for FD-025 / FD-033.
 - Pravardhan owns FD-006. Use the listing text and images from `1c23a10` and save the review-ticket link.
-- Aayush owns Devpost. Confirm the local count of 227 against CI after sharing, confirm the prize split in writing, four swag names, full names and Devpost handles. Use [VIDEO.md](docs/VIDEO.md) for the no-AI scene.
+- Aayush owns Devpost. Check the 227-test count against CI on the submitted revision. Confirm the prize split in writing, four swag names, full names and Devpost handles. Use [VIDEO.md](docs/VIDEO.md) for the no-AI scene.
 
 ## 8. Environment notes
 - On Windows run Forge and deploy scripts in PowerShell or cmd. Git Bash can remove the login. Use `npm.cmd` if needed. Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
@@ -63,4 +63,4 @@ Ship FD-059 on Judge development and verify the six items for the 16 Dec review.
 - FSRT 0.1.1 reported no findings on either app build. OpenGrep 1.16.2 ran 46 rules on 53 matching files per edition with no file errors. Six flags concerned local scripts and one concerned the Jira cache now isolated by invocation, installation and mode. The later upstream merge only changed tests and docs.
 
 ## 9. Usage at handoff
-Utkarsh / Codex · five-hour window 72% used, weekly 32% used.
+Utkarsh / Codex · five-hour window 75% used, weekly 32% used.
