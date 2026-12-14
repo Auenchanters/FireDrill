@@ -1,62 +1,55 @@
 # HANDOFF
 
 ## 1. Status
-- **14 Dec 2026, ~13:30 IST · Apoorv / Claude Code (cloud session) → next teammate.** FD-059 done in code: **Rovo removed** (team decision: Rovo is paid). `npm test` **205/205**, `npm run typecheck` clean, `npm run ui:build` ok, `node scripts/check-listing.mjs` 13/13, UI smoke **14/14** (`docs/qa/UI_SMOKE.md`).
-- **Pushed 14 Dec, ~18:00 IST (Apoorv, laptop):** bundle verified, rebased cleanly on `68b4f36`. Rechecked on Windows: `npm test` **205/205 on both editions**, typecheck clean, `ui:build` ok, check-listing 13/13, **`forge lint -e development` "No issues found" on both editions**. The 1,500-case fuzz test got a 30 s timeout (it took 6–12 s on a busy machine; the builder itself is ~1 ms per draft, max 28 ms, no slow regex).
-- **Still to run on a laptop (PowerShell):** `forge deploy`, `forge install --upgrade` and the live check (step 1).
-- **Deployed builds still have Rovo:** Judge `f3be7939-…` dev v3.5.0 / prod v3.0.0, Marketplace `8fba85a1-…` prod v2.0.0. They match `5a89163`, not this branch.
+- 14 Dec 2026, 18:33 IST · Satwik / Codex · `main` through `0d661d6` before this handoff. FD-025 and FD-033 have three new local integration tests. Live verification remains open.
+- **208/208 tests across 24 files on both editions**, typechecks green, UI build passed, 13/13 listing checks. Node 22.24.0 on Linux. Judge restored. No runtime, manifest, deployment or access changes this session.
+- Forge CLI 16.1.0 could not lint here because it was signed out. Apoorv verified `forge lint -e development` on both editions on Windows at `403ab92` and recorded 14/14 local UI checks in [UI_SMOKE.md](docs/qa/UI_SMOKE.md).
+- Last reported Forge versions still include Rovo (`5a89163`). Judge `f3be7939-…` dev v3.5.0 / prod v3.0.0, Marketplace `8fba85a1-…` prod v2.0.0. FD-059 needs a deployment and site upgrade.
 
 ## 2. Goal right now
-- FD-059: ship the no-Rovo build. Minimum winning version (BLUEPRINT section 1) is now: demo seeds; DRILL-101 plays; MCP `match-past-incident` from Claude Code; **Turn into drill builds a valid draft with no AI**; Readiness shows checkout-api; bring-your-own incident works with demo cleared.
-- Then as before: privacy-report log check, two-user + simultaneous-save checks, 16 Dec review, Marketplace submission 18 Dec, clean-site test 19 Dec, early Devpost 20 Dec, video 21–22 Dec.
+Ship FD-059 on Judge development and verify the six items for the 16 Dec review. Load demo data, play DRILL-101, match via external MCP, draft from incident text without AI, check checkout-api readiness and run the no-demo walkthrough.
 
-## 3. Done this session (Apoorv / Claude Code, 14 Dec, branch `main-3pqccv`)
-- `b6710cc` Rovo out of the app: `manifest.template.yml` loses `rovo:agent`, `rovo:skill`, actions `get-incident-details` / `save-drill-scenario` and their functions. `skills/` and the two action files deleted. **MCP stays** (`rovo:mcp`, 4 read-only tools). New resolver `draftDrillFromIncident` (`src/resolvers/index.ts`) → `src/services/drafting.ts` (`loadIncidentDetails`, `saveDraftScenario`, `draftDrillFromIncident`, same permission and ID-race rules as the old actions) → `src/shared/draft.ts` `buildDraftScenario` (fixed rules, no AI). UI: issue panel and Drill Library **Turn into drill** call it directly; Rovo wording gone from onboarding, library, settings. `createdBy` gains `'template'` (`'rovo'` still valid for old rows) in `types.ts` + `validate.ts`. Tests moved to `test/services/drafting-save.test.ts` and `test/services/incident-details.test.ts`; `judge-path.test.mjs` now drafts with no AI and still scores 100 + Live Mode comment.
-- `1cbfb84` `test/shared/draft.test.ts` (16 tests, 1,500-case fuzz). A one-off 20,000-case fuzz: 0 invalid drafts.
-- `59d3b04` `scripts/ui-smoke.mjs` (Playwright, local preview) + `docs/qa/UI_SMOKE.md` + `docs/qa/shots/`.
-- `1c23a10` Docs: README, DEVPOST (Best Agents bonus dropped; Rovo live checks unticked until re-run), LISTING, `privacy.html`, SECURITY, SETUP_NOTES, VIDEO, AGENTS, BLUEPRINT (FD-059 note at the top of section 0; older Rovo text is history). `docs/img/architecture.{svg,png}` and listing `extra-2-library.png`, `extra-5-first-run.png` redone; `capture.mjs --theme dark` (default).
-- This commit: STATUS (FD-059 row, FD-033/034 notes), this file, test counts in README/DEVPOST.
+## 3. Done this session
+- `91e6a59` claimed FD-025 / FD-033 in [STATUS](docs/STATUS.md).
+- `018a00b` added separate Jira project permissions per caller in `test/integration/judge-path.test.mjs`. The same cached source is visible to one user and hidden from the other in the picker, incident details, panel and MCP matches. Readiness excludes the hidden source's assignee. Both users see the shared drill.
+- `6a44cc1` added checks in the same suite for lost access during `draftDrillFromIncident` and overlapping saves by two users. The simulated SQL store saw a duplicate drill ID and the retry preserved both source keys, titles and fixes. All 13 integration tests passed in six shuffled orders.
+- `0d661d6` added [the live checklist](docs/qa/INCIDENT_ACCESS.md). This handoff returns both ticket rows to blocked pending live proof.
 
 ## 4. In progress
-- **FD-059 live check:** nothing deployed yet (needs a laptop with Forge login).
-- **FD-006 (Pravardhan):** Partner Portal listing → submit → review-ticket link. Listing copy and 2 images changed in `1c23a10`; use the new ones.
-- **FD-007 (Pratun, Pravardhan):** clean-site walkthrough via the Judge prod install link (after the redeploy).
-- **FD-025 / FD-033 (Satwik):** two-user visibility and simultaneous-save live checks. The save path is now the resolver, same rules.
-- **`[PRIVACY]`:** first daily `firedrill-privacy-report` run not yet confirmed.
+- **FD-059** landed in `b6710cc`, `1cbfb84`, `59d3b04`, `1c23a10` and `403ab92`. The issue panel and Library call `draftDrillFromIncident` → `src/services/drafting.ts` → `src/shared/draft.ts`. Live verification on this build is outstanding.
+- **FD-025 / FD-033** need two Jira users on the upgraded Judge development installation. No edits are half finished.
+- **FD-006 / FD-007** need a Marketplace submission with the updated assets and a clean-site walkthrough on the promoted Judge build.
+- **[PRIVACY]** awaits confirmation of the first daily `firedrill-privacy-report` run.
 
 ## 5. Next steps, in order
-1. **Apoorv, PowerShell (not Git Bash):** FD-059 is on `main` and `forge lint` is clean on both editions (14 Dec). `git pull`, `npm run build:judge`, then `npm run deploy:judge` (dev). Removing modules may need `forge deploy -e development --approve MAJOR_VERSION_RULE --non-interactive`. Scopes are unchanged, so `forge install --upgrade` should not ask for new consent.
-2. **Live check on one site (dev):** clear demo data → create a Bug with label `incident` and the README "Search" sample → Done → Drill Library → New drill from an incident → **Turn into drill** → draft appears with green ticks → Preview → Publish → Play `c1a/c2b/c3a` path (dashboards, ask who knows, fix) = 100 → follow-up Bug gets 1 Live Mode comment. Also **Turn into drill** on the issue panel. Then tick DEVPOST L12 and remove the `[FD-059]` markers. Confluence: Turn into drill on `PLAT-33512` should pick up the page's `Wrong move:` / `Verified fix:` (DEVPOST L14).
-3. **Check MCP without Rovo:** on a site **without** a Rovo entitlement, enable external MCP and call `match-past-incident` from Claude Code. If MCP needs Rovo on the site, tell the team: the MCP bonus may need a Rovo-enabled site for judges. Record the result in `docs/SETUP_NOTES.md` section 3 and BLUEPRINT section 30.
-4. Production: `npm run deploy:judge` with `-e production` for the Judge app, and `npm run deploy:marketplace` (then `npm run build:judge` again). Upgrade the team sites (`forge install --upgrade`).
-5. **After ~15:00 UTC 14 Dec:** `forge logs -e production --since 24h` and `-e development`: expect `firedrill-privacy-report: N reported, M closed`. Tick DEVPOST L15, remove `[PRIVACY]`.
-6. Satwik: two-user + simultaneous-save live checks → STATUS FD-025 / FD-033.
-7. **Wed 16 Dec team review** on one site: the six items above. Cut order if needed: Confluence reading, Live Mode, Readiness tab.
-8. **Fri 18 Dec** FD-006 Marketplace submission + feature freeze. **Sat 19** FD-007 clean-site test. **Sun 20** FD-009 early Devpost (Aayush). **Mon 21–Tue 22** FD-056 video (`docs/VIDEO.md`, scene 4 rewritten for no AI), FD-008 final form; internal deadline Tue 22 Dec 8:00 PM IST.
+1. Apoorv pulls `main` and runs `npm run build:judge` and `npm run deploy:judge` on the authorized development target from PowerShell. Module removal may require explicit major-version approval. Confirm the deployment version and upgrade the dev installation before testing.
+2. Run the [README Search walkthrough](README.md#turn-your-own-incident-into-a-drill) on an isolated site without demo data. Check green ticks, Preview, Publish, Play (dashboards → ask who knows → fix, score 100), one same-project follow-up comment, and **Turn into drill** in the issue panel. Recheck the linked Confluence guidance on `PLAT-33512` on its original site. Update [DEVPOST](docs/DEVPOST.md) L12/L14 and remove `[FD-059]` only after proof.
+3. Satwik runs [FD-025 / FD-033](docs/qa/INCIDENT_ACCESS.md) on the development build with two profiles and separate project permissions. Use fresh synthetic issues without competing matches. Record the build, A/B observations, keys and returned IDs in STATUS. Local tests alone cannot close either ticket.
+4. Apoorv checks external MCP on a site without a Rovo entitlement. Try `match-past-incident` from Claude Code after the admin enables external MCP. Record the result in SETUP_NOTES section 3 and BLUEPRINT section 30. Tell the team if the site needs Rovo.
+5. After the release checks and production approval, deploy Judge explicitly to production and run `npm run deploy:marketplace` for Marketplace production. Restore Judge with `npm run build:judge`. Pratun upgrades the team sites and runs FD-005. Keep the Marketplace app off install links.
+6. After 20:30 IST on 14 Dec, check `forge logs -e production --since 24h` and development for `firedrill-privacy-report: N reported, M closed`. Update DEVPOST L15 and remove `[PRIVACY]` on confirmation.
+7. Wed 16 Dec team review. If cuts are needed, start with Confluence, then Live Mode, then Readiness.
+8. Fri 18 Dec FD-006 submission and feature freeze. Sat 19 Dec FD-007 fresh-site test. Sun 20 Dec FD-009 early Devpost. Mon 21–Tue 22 Dec FD-056 video and FD-008 final form. Internal deadline Tue 22 Dec 8 PM IST.
 
 ## 6. Decisions and facts learned
-- **14 Dec: no Rovo (FD-059).** Rovo is paid, so the agent, skill and agent-only actions are gone and **Best Agents** is no longer entered. One submission wins at most one bonus anyway; MCP, Teamwork Graph and Marketplace remain.
-- **MCP kept.** It is declared with Forge's `rovo:mcp` module and uses no Rovo AI in our code. Whether the site needs Rovo for external MCP is **unverified** (step 3).
-- **Draft builder rules** (`src/shared/draft.ts`): needs a wrong move and a fix (from `Wrong move:` / `Trap:` / `Do not:` and `Verified fix:` / `Fix:` / `Resolution:` lines, at line start or inside running text, because Confluence bodies arrive flattened). Without them it refuses with a message saying which line to add; it never guesses. Primary service: Jira component, else the `Services:` line, else a known service named in the text. Three steps; clean path `c1a → c2b → c3a` = 100; the incident's wrong move is the trap in steps 1 and 3; choice order is a stable shuffle per incident.
-- **Drafts are still human-published;** a draft can be previewed (play is recorded) but joins lists/readiness/advice only after publish.
-- Earlier facts still true: Graph `objects(ids:)` as the user; Judge 10 scopes, Marketplace 7; upgrade with `forge install --upgrade -e <env> -s <site> -p Jira --confirm-scopes --non-interactive`; V1–V14 verified, V15 open.
+- FD-059 removed the paid Rovo agent and skill. The team dropped Best Agents. The four read-only tools still use `rovo:mcp`. External MCP without a Rovo entitlement remains unverified.
+- The fixed-rule builder needs a wrong move and a fix from the incident or linked postmortem. Missing guidance produces a request for the missing line. It prefers a component, then the Services line, then a known service. Choice order is stable per incident. The clean path is `c1a → c2b → c3a`. Earlier `createdBy: 'rovo'` rows remain readable.
+- The Library shares drafts and published drills site-wide, including their source keys. Jira access governs incident search and new draft requests. Preview records a play. Publication enables drill guidance and readiness. Use synthetic data only.
+- The checklist distinguishes overlapping clicks from a proven SQL retry. Local Jira and SQLite tests verify the guard logic. Actual Jira permissions and Forge SQL still need live checks.
+- Graph uses `objects(ids:)` as the user. Judge has 10 scopes, Marketplace 7. V1–V14 were verified on prior builds. V15 remains open.
 
 ## 7. Waiting on a human
-- **Apoorv:** steps 1–4 on a laptop (deploy, live check, MCP without Rovo, production).
-- **Pratun:** site upgrades after the redeploy; FD-005 smoke test.
-- **Satwik:** FD-025 / FD-033 live checks.
-- **Pravardhan:** FD-006 submission with the updated listing text and images.
-- **Aayush + team:** prize split in writing, 4 swag names, full names and Devpost handles, early submission 20 Dec. Team should know Best Agents is dropped.
+- Apoorv owns the deployment, first live walkthrough, MCP entitlement check and production release.
+- Pratun owns site upgrades and daily smoke testing. Satwik needs the upgraded dev build and two test users for FD-025 / FD-033.
+- Pravardhan owns FD-006. Use the listing text and images from `1c23a10` and save the review-ticket link.
+- Aayush owns Devpost. Reconcile the 205-test counts in README and DEVPOST with CI (208 locally), confirm the prize split in writing, four swag names, full names and Devpost handles. Use [VIDEO.md](docs/VIDEO.md) for the no-AI scene.
 
 ## 8. Environment notes
-- **Windows: never run `forge` from Git Bash** (that includes `npm run deploy:*` and an agent's bash tool): it deletes the Forge login. Use PowerShell or cmd; `npm.cmd` if `npm.ps1` is blocked.
-- Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
-- Fresh clone: `npm ci` at the root **and** `npm ci --prefix static/main-ui`.
-- `manifest.yml` is generated: edit `manifest.template.yml`; after any Marketplace build, `npm run build:judge` again.
-- UI smoke test: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots docs/qa/shots` (needs Playwright + Chromium).
-- Listing images: `node docs/listing/capture.mjs --only app` (dark theme by default) with the local preview running; keep only the files whose content changed (fonts differ between Windows and Linux).
-- Cloud sessions can't run `forge lint`/`deploy` (no Forge login). Their GitHub push may fail (403): hand over a git bundle and push from a laptop.
-- MCP URL: `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409` (a site admin enables external MCP first).
+- On Windows run Forge and deploy scripts in PowerShell or cmd. Git Bash can remove the login. Use `npm.cmd` if needed. Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
+- Fresh clone requires `npm ci` and `npm ci --prefix static/main-ui`. Generate `manifest.yml` from `manifest.template.yml`. Restore Judge after every Marketplace build.
+- For just the 13 integration cases, run `npm test -- test/integration/judge-path.test.mjs`. Node 22's experimental SQLite warning is expected.
+- For the local UI, run `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots docs/qa/shots` with Playwright and Chromium. Listing capture uses `node docs/listing/capture.mjs --only app`. Watch for font-only differences across operating systems.
+- Judge MCP endpoint is `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`.
 
 ## 9. Usage at handoff
-Apoorv / Claude Code (cloud): usage not visible in this session. Pravardhan / Antigravity: unavailable. Aayush / Claude Code: 5-hour 69%, weekly 80% (12 Dec).
+Satwik / Codex · 5-hour and weekly percentages unavailable.
