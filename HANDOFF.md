@@ -5,7 +5,7 @@
 - **15 Dec 2026, 9:00 PM IST · handed off by Aayush (Claude Code).** Last work commit `9827c56` (plus the bot's log commit). **Tests green:** 280/280 and `typecheck` on both editions (`judge`, `marketplace`), UI build, listing check 13/13, `npm audit` 0/0. GitHub Actions CI green on `9827c56`.
 - **Checked locally on today's `main`:** UI smoke `scripts/ui-smoke.mjs` 28/28 (5 runs in a row); accessibility `scripts/a11y-scan.mjs` 14/14 screens, 0 violations (light and dark); Forge's 16 client-side linters on every source file (`scripts/forge-lint-local.mjs`, no login): **Judge 0 errors, Marketplace 1** (section 6).
 - **Live state:** Judge `development` **`v3.8.0`** (`c8f393b`, Pravardhan, 15 Dec), Judge `production` `v3.0.0`, Marketplace `production` `v2.0.0`.
-- **Pravardhan (15 Dec):** Judge `development` `v3.7.0` installed on Rovo-free `pravardhan26.atlassian.net` with demo drills; Atlassian Admin enabled "Expose tools to MCP-compatible apps" without a Rovo entitlement. Only the external MCP tool call itself remains for V9 / FD-059.
+- **Pravardhan (15 Dec, V9 / FD-059 CLOSED):** On Rovo-free `pravardhan26.atlassian.net` (`development` **`v3.8.0`**, no Rovo/Rovo Dev in `Atlassian apps`, `Active Rovo users: 0`), enabled "Expose tools to MCP-compatible apps" in Admin without a Rovo license and verified live over OAuth 2.1 Streamable HTTP (`2025-03-26`, `mcp-remote` auth): `tools/list` returned only the 4 read-only tools (`*_development`) and **8/8 live calls passed** (`5/5` `match-past-incident` → `INC-204` 86% with `DRILL-101` & `(runbook RB-checkout step 4)`, `get-verified-runbook` → `RB-checkout step 4`, `find-service-responders` & `get-service-readiness` → `2 of 5 drilled`). Recorded in `docs/SETUP_NOTES.md` section 3 and `docs/BLUEPRINT.md` V9/V13.
 - **Admins only (old branch 3) is ready on branch `claude/firedrill-admin-guard`**, on top of today's `main`: 284/284 both editions, smoke 28/28, a11y clean. Not merged (team decision, step 2).
 - **Root reference files** (`AUDIT.md`, `FORGE_CHECKS.md`, `build/`, `patches/`, the bundle, ...) stay: team decision 15 Dec. Don't delete or edit them.
 
@@ -29,14 +29,14 @@ Deploy today's `main` to Judge `development` and check it live before the **Wed 
 
 ## 4. In progress
 - Nothing half done. All work is on `main` or the Admins only branch.
-- Open from before: FD-059 live items (external MCP call without Rovo, production promotion), FD-025/FD-033 two-user check, FD-006/FD-007 Marketplace submission and clean-site test.
+- Open from before: FD-059 production promotion (Rovo-free external MCP verified live 15 Dec), FD-025/FD-033 two-user check, FD-006/FD-007 Marketplace submission and clean-site test.
 
 ## 5. Next steps, in order
 1. **Remaining from step 1 (`v3.8.0` deployed & clicked through on `pravardhan26`):** Confirm Issue Panel iframe height under `@forge/bridge` 7.5 (in one capture it appeared clipped at ~120px — check whether it auto-resizes or needs a bridge/CSS fix), test arrow-key tab navigation manually inside Jira, and retake `docs/listing/highlight-2-issue-panel*.png` with `node docs/listing/capture-live.mjs` (for the updated `(runbook RB-checkout step 4)` wording).
 2. **Team, Wed 16 Dec review:** (a) Live Mode default threshold: 60 reaches about 40% of repeat outages, 50 about 90%, no wrong comments in either (BLUEPRINT section 10 says 60). (b) Admins only: if yes, open a PR from `claude/firedrill-admin-guard`, merge, deploy to `development`, test with one admin and one non-admin (non-admin sees the banner, Publish/Save/demo buttons disabled, server refuses). It changes a contract (`SettingsMap.adminOnly`, `canManage`). (c) The Marketplace lint finding (section 6), only if a `forge lint` or deploy ever blocks on it.
 3. **Satwik (FD-025 / FD-033):** two-user check with [docs/qa/INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md) on Judge `development`. Record build, A/B results, keys and IDs in `docs/STATUS.md`.
-4. **Pravardhan or Apoorv (FD-059):** call `match-past-incident` from Claude Code against `pravardhan26`. Record in `docs/SETUP_NOTES.md` section 3 and BLUEPRINT section 30 (V9).
-5. **Production (after 1–4 pass and the team approves):** deploy Judge to `production`, `npm run deploy:marketplace`, then `npm run build:judge`. Pratun upgrades team sites and runs the FD-005 smoke test. Keep the Marketplace app off install links.
+4. ~~**Pravardhan or Apoorv (FD-059):** external MCP on Rovo-free `pravardhan26`~~ — **DONE 15 Dec (Pravardhan, `v3.8.0`):** 8/8 live calls passed (`5/5` `INC-204` at 86%, `RB-checkout step 4`, `2/5` drilled), recorded in `SETUP_NOTES.md` section 3 & `BLUEPRINT.md` V9.
+5. **Production (after 1–3 pass and the team approves):** deploy Judge to `production`, `npm run deploy:marketplace`, then `npm run build:judge`. Pratun upgrades team sites and runs the FD-005 smoke test. Keep the Marketplace app off install links.
 6. **Dates:** Wed 16 Dec review (cut order if needed: Confluence → Live Mode → Readiness). Fri 18 Dec FD-006 Marketplace submission + feature freeze. Sat 19 Dec FD-007 clean-site test. Sun 20 Dec FD-009 early Devpost. Mon 21–Tue 22 Dec FD-056 video, FD-008 final Devpost (internal deadline Tue 22 Dec 8 PM IST).
 
 ## 6. Decisions and facts learned
@@ -48,8 +48,8 @@ Deploy today's `main` to Judge `development` and check it live before the **Wed 
 
 ## 7. Waiting on a human
 - **Aayush:** steps 2a–2c at the Wed 16 Dec review; Devpost `TODO`s in `docs/DEVPOST.md` (full names and Devpost accounts, prize split in writing, 4 swag names; install link, video and review ticket once they exist). Aayush's machine has no Forge login.
-- **Pravardhan or Pratun:** step 1 (deploy and check) and step 5 (production).
-- **Pravardhan or Apoorv:** step 4 (external MCP call). **Satwik:** step 3.
+- **Pravardhan or Pratun:** remaining step 1 visual/screenshot check (`highlight-2-issue-panel*.png`) and step 5 (production after team go-ahead).
+- **Satwik:** step 3 (two-user `FD-025`/`FD-033`). *(Step 4 external MCP without Rovo is DONE.)*
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords in this file or anywhere else.

@@ -30,8 +30,7 @@ Two options (both come with Jira Cloud and Confluence Cloud, and make you site a
 
 - FireDrill no longer has a Rovo agent or skill. **Turn into drill** builds the draft inside the app with fixed rules, so it works
   on sites without Rovo. Nothing to enable.
-- The MCP server is still declared with Forge's `rovo:mcp` module. Whether a site needs Rovo turned on for external MCP is
-  **not yet verified**; check it on a site without Rovo before the 16 Dec review (see `HANDOFF.md`).
+- The MCP server is still declared with Forge's `rovo:mcp` module. **Verified live 15 Dec 2026 (Pravardhan) on a site without a Rovo entitlement (`pravardhan26.atlassian.net`, Judge `development` `v3.8.0`):** `Atlassian apps` had no Rovo / Rovo Dev app (`Active Rovo users: 0`), Atlassian Admin allowed enabling **Expose tools to MCP-compatible apps** with no Rovo license gate, and an OAuth 2.1 MCP client (`mcp-remote` auth + Streamable HTTP `2025-03-26`) listed only the 4 read-only tools and passed 8/8 calls (5/5 `match-past-incident` → `INC-204` at 86% with `DRILL-101` and `(runbook RB-checkout step 4)`, `get-verified-runbook` → `RB-checkout step 4`, `find-service-responders` & `get-service-readiness` → `2 of 5 drilled`). External MCP does **not** require a Rovo entitlement.
 
 ## 4. Teamwork Graph (`V7`)
 
