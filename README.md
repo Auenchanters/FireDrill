@@ -12,7 +12,7 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-280_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-284_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
@@ -71,7 +71,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
 | **UI smoke test** | 28/28 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish, Clear demo, issue panel, keyboard tabs | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
-| **Unit and integration tests** | **280 passing** across 25 files | [Test suite](test/) |
+| **Unit and integration tests** | **284 passing** across 25 files | [Test suite](test/) |
 | **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; **0 false matches** at the default thresholds; ~35 ms over 1,000 incidents | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
 | **Fresh-site install** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
@@ -175,7 +175,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 280 tests, no network (Forge APIs mocked)
+npm test                              # 284 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -193,7 +193,7 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 ## Testing and quality
 
-- **280 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+- **284 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
