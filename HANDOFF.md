@@ -1,11 +1,11 @@
  # HANDOFF
  
 ## 1. Status
-- **15 Dec 2026, ~7:30 PM IST · Aayush (Claude Code).** 12 commits on top of `23c62ad` (section 3). **Tests green:** 280/280 and typecheck on both editions, UI build, listing check 13/13, `npm audit` 0/0.
+- **15 Dec 2026, ~9:15 PM IST · Aayush (Claude Code).** `main` at `88b1369` (section 3). **Tests green:** 280/280 and typecheck on both editions, UI build, listing check 13/13, `npm audit` 0/0, smoke 28/28 (5 runs in a row), accessibility 14/14 screens.
 - **15 Dec 2026 · Pravardhan (Antigravity) handoff update (on top of Apoorv's `5a10c6b`):** Installed Judge `development` `v3.7.0` on Rovo-free site **`pravardhan26.atlassian.net`** (`Atlassian apps` 6/6 with no Rovo/Rovo Dev, no `Ask Rovo` button, `Active Rovo users: 0`), loaded demo drills (`DRILL-101..103`), and verified **Atlassian Admin allowed enabling `Expose tools to MCP-compatible apps` without requiring a Rovo entitlement** (persisted as `Enabled`). Only the OAuth 2.1 external MCP tool call (`match-past-incident`, etc.) remains to finish the `V9` / `FD-059` without-Rovo check.
 - **Checked locally on today's code (bridge 7.5):** UI smoke `scripts/ui-smoke.mjs` **28/28**; accessibility `scripts/a11y-scan.mjs` **14/14 screens, 0 violations** (light and dark); both generated manifests pass `@forge/manifest`'s full validation (the local copy, 13.10, doesn't know `app.rovo`, which CLI 16.1.0 accepts, so that block was left out of the check).
 - **Still not deployed.** Live state unchanged: Judge `development` `v3.7.0`, Judge `production` `v3.0.0`, Marketplace `production` `v2.0.0`. Aayush's machine has no Forge CLI or login.
-- Apoorv's earlier notes, still true: today's audit fixes, `@forge/bridge` 7.5 and the npm overrides are on `main`; branch 3 (Admins only) is only in the bundle and `patches/admin-guard/`. **The root reference files (`AUDIT.md`, `build/`, `patches/`, the bundle, ...) stay, team decision 15 Dec.**
+- Today's audit fixes, `@forge/bridge` 7.5 and the npm overrides are on `main`. **Branch 3 (Admins only) is now ready as branch `claude/firedrill-admin-guard`** (patch applied on today's `main`, 284/284 both editions, smoke 28/28, a11y clean); not merged. **The root reference files (`AUDIT.md`, `build/`, `patches/`, the bundle, ...) stay, team decision 15 Dec.**
 
 ## How to pick up (teammates and their Claude sessions, local or cloud)
 1. `git pull` on `main` (should be at `05984b3` or later), then `npm ci` and `npm ci --prefix static/main-ui`.
@@ -27,6 +27,8 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 - `dfed95a` FD-050: removed unused `@atlaskit/tokens` (no import anywhere). `bb30108` FD-015: named the reserved sample drill range.
 - `96f1889` FD-059: BLUEPRINT matches the code (ID regex, previews save no attempt, `publishDrill` errors, tokens not Atlaskit, V3/V5/V6/V8 historical).
 - `114cffb` FD-005: README results and counts, DEVPOST counts, `docs/qa/UI_SMOKE.md`.
+- Later (Aayush): `98bd30b` FD-050 the app Jira serves no longer ships the sample data (`localPreview.ts` loads on demand outside Jira; main chunk 234 → 201 KB). `88b1369` FD-005 smoke test waits for the Library to settle after Clear demo (was flaky under delay).
+- Review of today's audit/dependency commits (step 1 of the old list): **no problems found**. H1 (publish validates), H2 (previews store no attempt) and L1 (bad row skipped) are covered by `test/integration/judge-path.test.mjs`; removing either fix fails it.
 - Earlier today (Apoorv): audit fixes H1, H2, L1, L2, M2, bridge 7.5, overrides, CI for both editions; details in [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md).
 
 ## 4. In progress
@@ -34,9 +36,9 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 - From before this session (unchanged): FD-059 live items (external MCP without Rovo, production promotion), FD-025/FD-033 two-user check, FD-006/FD-007 Marketplace submission and clean-site test.
  
 ## 5. Next steps, in order
-1. **Reviewer:** review today's commits on `main` after the fact, including Aayush's 12 (section 3). Check: `publishDrill` now returns `{ ok, errors? }` (additive), draft previews no longer write attempts, `@forge/bridge` 7.5 cast in `lib/api.ts`, npm `overrides` in both `package.json` files.
+1. **Done (Aayush, 15 Dec):** review of today's commits on `main`; nothing to fix (section 3).
 2. **Whoever deploys next (Pravardhan or Pratun), on `main`:** `npm ci && npm ci --prefix static/main-ui`, `npm run build:judge`, `npm run ui:build`, `forge lint` (must be 0 issues, includes the scope check), `npm run deploy:judge` to `development`. Then on a dev site: project page + issue panel load, Library loads, play `DRILL-101` to the debrief, save Settings, Jira theme applies, publish a broken draft and see the errors, 0 console errors, 0 `forge logs` errors. Also check one Live Mode comment says "Practise it" once and the tabs work with arrow keys. If all pass, mark V8 re-verified on bridge 7 (BLUEPRINT section 30). If the bridge 7 UI fails, revert only the two dependency changes (`static/main-ui/package*.json`, `lib/api.ts` cast, both `overrides` blocks) and keep the audit fixes.
-3. **Team, Wed 16 Dec review:** decide the Live Mode default threshold (benchmark: 60 reaches about 40% of repeats, 50 about 90%, no wrong comments in either; BLUEPRINT section 10 says 60). Decide on Admins only (branch 3, not on GitHub). If yes: apply `patches/admin-guard/0001-*.patch` from the delivery zip onto `main` on a new branch, open a PR, merge, deploy to `development`, test with one admin and one non-admin account (non-admin sees the banner, Publish/Save/demo buttons disabled, server refuses).
+3. **Team, Wed 16 Dec review:** decide the Live Mode default threshold (benchmark: 60 reaches about 40% of repeats, 50 about 90%, no wrong comments in either; BLUEPRINT section 10 says 60). Decide on Admins only: it's ready on branch `claude/firedrill-admin-guard` (Apoorv's patch, authored as Claude, plus a count update). If yes: open a PR from it into `main`, merge, deploy to `development`, test with one admin and one non-admin account (non-admin sees the banner, Publish/Save/demo buttons disabled, server refuses). It changes a contract (`SettingsMap.adminOnly`, `canManage`), hence the team decision.
 4. **Satwik (FD-025 / FD-033):** two-user check with [docs/qa/INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md) on Judge `development` (`v3.7.0` or newer). Record build, A/B results, keys and IDs in `docs/STATUS.md`.
 5. **Apoorv (FD-059):** external MCP (`match-past-incident` from Claude Code) on a site without a Rovo entitlement. Record in `docs/SETUP_NOTES.md` section 3 and BLUEPRINT section 30.
 6. **Production (after 2–5 pass and the team approves):** deploy Judge to `production`, `npm run deploy:marketplace`, then `npm run build:judge` to restore Judge locally. Pratun upgrades team sites and runs the FD-005 smoke test. Keep the Marketplace app off install links.
@@ -64,7 +66,7 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 - `npm audit` should stay at 0 on `main`; if a new advisory appears, prefer a newer `@forge/*` release over another override.
 
 ## 9. Usage at handoff
-Aayush / Claude Code: 5-hour 30%, weekly 4%.
+Aayush / Claude Code: 5-hour 43%, weekly 6%.
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
