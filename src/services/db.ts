@@ -260,12 +260,16 @@ export async function publishDrill(id: string): Promise<boolean> {
   return true;
 }
 
+// The sample drills use the lowest IDs (BLUEPRINT section 21). New drafts start above them, so loading
+// the sample drills later never takes the ID of a team's own drill.
+const LAST_RESERVED_DRILL_NUMBER = 103;
+
 export async function nextDrillId(): Promise<string> {
   await runMigrations();
   const res = await sql
     .prepare<{ drill_id: string }>('SELECT drill_id FROM drills')
     .execute();
-  let maxNum = 103;
+  let maxNum = LAST_RESERVED_DRILL_NUMBER;
   for (const row of res.rows) {
     const match = /^DRILL-(\d+)$/.exec(row.drill_id);
     if (match) {
