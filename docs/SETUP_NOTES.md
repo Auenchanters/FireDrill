@@ -63,3 +63,21 @@ in its `Services:` line. Publish the first drill. Change the service in Jira and
 again. Check the new service in Preview. Incident matches should retain the earlier service and drill ID
 until publication, then switch together. Clearing the wrong move or fix in Jira should block the next draft
 unless the linked postmortem still supplies it.
+
+## 8. Forge lint without a login (checked 15 Dec 2026, `@forge/lint` 6.4.2 = Forge CLI 16.1.0)
+
+`node scripts/forge-lint-local.mjs` runs Forge's 16 client-side linters, including the scope check, on every
+file in `src` against the generated `manifest.yml` (build the edition and the UI first; install
+`@forge/lint` globally). No Atlassian login is needed; the scope check needs internet access.
+
+- **Why a script:** `@forge/lint`'s `lint()` keeps only `.ts` files listed in tsconfig's `include`. Ours lists
+  folders (`src`, `test`), so it skips every TypeScript file and checks only the manifest. The script calls
+  the same linters on each file. `forge lint` uses the same function, so it may be skipping our code too.
+- **Judge edition:** 0 errors, 0 warnings. A handler pointing at a missing export and a misspelled scope are
+  both caught, so the run is live.
+- **Marketplace edition: 1 error.** `src/services/confluence.ts` calls `GET /wiki/rest/api/content/search`,
+  which needs `search:confluence`, a scope this edition leaves out on purpose. At runtime the call never
+  happens (`isJudgeEdition()` returns first), but the check reads the code, not the flag. It was in the code
+  when Marketplace `v2.0.0` deployed. If a future `forge lint` or `forge deploy` reads our files and blocks on
+  it, the team decides between a build step that swaps in a stub `confluence.ts` for the Marketplace edition
+  and asking Atlassian to accept the guarded call.
