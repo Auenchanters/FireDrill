@@ -24,7 +24,7 @@ export function formatMatchDetails(
   const lines: string[] = [
     `${header}: ${match.incidentId} (${match.score}%) — "${match.title}" on ${match.service}.`,
     `DO NOT: ${match.trap || 'No trap recorded.'}`,
-    `VERIFIED FIX: ${match.verifiedFix || 'No verified fix recorded.'}${match.runbookRef ? ` (${match.runbookRef})` : ''}`,
+    `VERIFIED FIX: ${match.verifiedFix || 'No verified fix recorded.'}${match.runbookRef ? ` (runbook ${match.runbookRef})` : ''}`,
   ];
 
   const tail: string[] = [];

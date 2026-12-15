@@ -18,7 +18,7 @@ const sampleMatch: MatchResult = {
   service: 'checkout-api',
   trap: 'restart the primary DB or Redis; last time it caused a cascade to orders-api and billing-worker.',
   verifiedFix: 'set RETRY_JITTER=true in checkout-api config',
-  runbookRef: 'RB-checkout, step 4',
+  runbookRef: 'RB-checkout step 4',
   drillId: 'DRILL-101',
 };
 
@@ -41,7 +41,7 @@ describe('formatters (FD-030)', () => {
     );
     expect(out).toContain('DO NOT: restart the primary DB');
     expect(out).toContain(
-      'VERIFIED FIX: set RETRY_JITTER=true in checkout-api config (RB-checkout, step 4)',
+      'VERIFIED FIX: set RETRY_JITTER=true in checkout-api config (runbook RB-checkout step 4)',
     );
     expect(out).toContain(
       'Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).',

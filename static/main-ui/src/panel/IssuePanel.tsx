@@ -125,7 +125,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
               </div>
               <div style={{ color: 'var(--fd-success-text)' }}>
                 <strong>VERIFIED FIX:</strong> {best.verifiedFix || 'No fix recorded.'}
-                {best.runbookRef ? ` (${best.runbookRef})` : ''}
+                {best.runbookRef ? ` (runbook ${best.runbookRef})` : ''}
               </div>
               {best.drillId && (
                 <div>
