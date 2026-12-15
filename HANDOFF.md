@@ -1,6 +1,7 @@
  # HANDOFF
  
 ## 1. Status
+- **15 Dec 2026 · Pravardhan (Antigravity) handoff update (on top of Apoorv's `5a10c6b`):** Installed Judge `development` `v3.7.0` on Rovo-free site **`pravardhan26.atlassian.net`** (`Atlassian apps` 6/6 with no Rovo/Rovo Dev, no `Ask Rovo` button, `Active Rovo users: 0`), loaded demo drills (`DRILL-101..103`), and verified **Atlassian Admin allowed enabling `Expose tools to MCP-compatible apps` without requiring a Rovo entitlement** (persisted as `Enabled`). Only the OAuth 2.1 external MCP tool call (`match-past-incident`, etc.) remains to finish the `V9` / `FD-059` without-Rovo check.
 - **15 Dec 2026, 6:46 PM IST · handed off by Apoorv (Claude Duet).** Today's work is **on `main`**, committed straight to `main` by Apoorv instead of through the 3 branches: `1a8b31c` "commit part A", `3bf9d7b` "commit was just too much", `05984b3` "Enhance CI workflow YML" (checked on GitHub at 6:46 PM IST).
 - **Code on `main` = branch 2 (`claude/firedrill-forge-bridge-7`) exactly:** audit fixes + `@forge/bridge` 7.5 + the npm overrides, and CI for both editions plus the UI build. Checked file by file against the tested branch.
 - **Not on GitHub:** no `claude/*` branches exist on the remote (only `main`). Branch 3 (`claude/firedrill-admin-guard`, optional Admins only setting) is not merged and not pushed; it lives in the delivery zip's bundle and `patches/admin-guard/`.
@@ -64,7 +65,7 @@ Optional, NOT on `main` (branch 3, in the delivery zip only):
  
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords in this file or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.7.0` on `one-atlas-lyot`, `firedrill-au`, `one-atlas-snol`; `production` `v3.0.0`. MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.0.0`, 0 installs.
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.7.0` on `one-atlas-lyot`, `firedrill-au`, `one-atlas-snol`, `pravardhan26` (Rovo-free; demo drills loaded; external MCP enabled in Admin); `production` `v3.0.0` on `chowdharyapoorv26txg`. MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.0.0`, 0 installs.
 - Fresh clone: `npm ci` and `npm ci --prefix static/main-ui`. If your clone is older than `1a8b31c`, run both again after `git pull` (the lockfiles changed). Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge and deploy scripts in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI smoke: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright with Chromium). Listing capture: `node docs/listing/capture.mjs --only app`.
