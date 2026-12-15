@@ -239,4 +239,4 @@ manifest.template.yml · editions.json   one template, two editions
 
 ## Team
 
-Built for [Codegeist 2026](https://codegeist2026.devpost.com/) (*Apps for Software Teams*) by team **Auenchanters**, a six-person team that builds in relay with AI coding agents. The live baton is [HANDOFF.md](HANDOFF.md) and the ticket board is [docs/STATUS.md](docs/STATUS.md).
+Built for [Codegeist 2026](https://codegeist2026.devpost.com/) (*Apps for Software Teams*) by a six-person team that builds in relay with AI coding agents. The live baton is [HANDOFF.md](HANDOFF.md) and the ticket board is [docs/STATUS.md](docs/STATUS.md).
