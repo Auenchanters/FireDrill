@@ -1,0 +1,1075 @@
+From 69679de151f9fc332055eaefa0a317de155a6fe7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 11:14:40 +0000
+Subject: [PATCH 1/2] FD-059: upgrade @forge/bridge to 7.5 in the UI
+
+Moves static/main-ui from @forge/bridge 5.17.0 to 7.5.0. Since bridge 6,
+invoke is typed as T | { body, metadata }; the wrapped shape only comes back
+when a metadata argument is passed, which FireDrill never does, so
+callResolver casts the result back to T. No runtime change.
+
+The upgrade does not clear the npm audit findings: 7.5.0 still pulls a
+vulnerable prosemirror-view through @atlaskit/adf-schema. Recorded in the
+audit doc (M3). Needs a live Forge check before merging.
+
+276/276 tests and typecheck on both editions, UI build and check-listing pass.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/AUDIT-2026-12-15.md         |  11 +-
+ static/main-ui/package-lock.json | 679 ++++++++++++++++++++++++-------
+ static/main-ui/package.json      |   2 +-
+ static/main-ui/src/lib/api.ts    |   4 +-
+ 4 files changed, 546 insertions(+), 150 deletions(-)
+
+diff --git a/docs/AUDIT-2026-12-15.md b/docs/AUDIT-2026-12-15.md
+index 1a9dbec..4b9b08b 100644
+--- a/docs/AUDIT-2026-12-15.md
++++ b/docs/AUDIT-2026-12-15.md
+@@ -13,7 +13,7 @@ Ranked most to least important.
+ | H2 | High | Draft previews are stored as practice and count once the drill is published | Fixed, test added |
+ | M1 | Medium | Any Jira user can change settings, publish drills and load or clear demo data | Optional fix on a separate branch, team decision |
+ | M2 | Medium | CI only checks the judge edition and never builds the UI | Fixed |
+-| M3 | Low (was Medium) | Known advisories in dependencies (5 high in the UI tree) | Not shipped to users; left for after the freeze |
++| M3 | Low (was Medium) | Known advisories in dependencies (5 high in the UI tree) | Not shipped to users; bridge 7 upgrade tried on its own branch, does not clear them |
+ | L1 | Low | One unreadable drill row breaks the whole Library | Fixed, test added |
+ | L2 | Low | Drill IDs past DRILL-9999 would never validate | Fixed, test added |
+ | T1 | Low | Settings, context, not-found paths and most validator shape rules had no tests | 33 tests added |
+@@ -57,7 +57,14 @@ From `npm audit` on 15 Dec (read-only):
+ Checked on 15 Dec:
+ - `npm audit fix` without `--force` fixes none of them; it only rewrites lockfile metadata, so that change was dropped.
+ - The built UI bundle contains no `prosemirror` or `linkify` code (the UI only uses `@forge/bridge` for `invoke`), so the UI findings do not reach users. The root findings are in build tooling.
+-- The real fix is `@forge/bridge` 5 → 7 (7.5.0 is current), a major upgrade. Not worth the risk before the 18 Dec freeze; revisit after.
++- The upgrade `@forge/bridge` 5 → 7 looked like the fix, so it was tried on branch `claude/firedrill-forge-bridge-7` (see below).
++
++Upgrade result, 15 Dec (branch `claude/firedrill-forge-bridge-7`, on top of the audit branch):
++- `@forge/bridge` 5.17.0 → 7.5.0 in `static/main-ui`. It does **not** clear the advisories: `npm audit` still reports 12 (7 moderate, 5 high), because 7.5.0 still depends on `@atlaskit/adf-schema` 56.x, which still pulls a vulnerable `prosemirror-view` through `@atlaskit/editor-prosemirror`. npm's only suggested fix is going back to 5.8.0. The root findings are unchanged (they come through `@forge/api`, not the bridge).
++- One code change: since bridge 6, `invoke` is typed as `T | { body: T; metadata }`. The wrapped shape is only returned when a metadata argument is passed, and FireDrill passes none, so `callResolver` in `lib/api.ts` casts the result back to `T`. No runtime change.
++- 276/276 tests and `typecheck` on both editions, UI `tsc` + `ui:build`, `check-listing.mjs` (13/13) all pass. The lazily loaded bridge chunk grows from 68.6 kB to 70.2 kB (22.1 kB gzip); still no `prosemirror` or `linkify` code in the bundle.
++- Needs a live Forge check before merging: deploy to a dev site, open the project page and issue panel, and confirm resolver calls, the Jira theme and Rovo still work inside the iframe; run `forge lint`.
++- Recommendation: merge only if the team wants to stay current. It is not a security fix today.
+ 
+ ## L1: one bad row breaks the Library
+ 
+diff --git a/static/main-ui/package-lock.json b/static/main-ui/package-lock.json
+index 08c4211..f6b6894 100644
+--- a/static/main-ui/package-lock.json
++++ b/static/main-ui/package-lock.json
+@@ -9,7 +9,7 @@
+       "version": "0.1.0",
+       "dependencies": {
+         "@atlaskit/tokens": "^7.0.0",
+-        "@forge/bridge": "^5.0.0",
++        "@forge/bridge": "^7.5.0",
+         "react": "^18.3.1",
+         "react-dom": "^18.3.1"
+       },
+@@ -22,42 +22,140 @@
+       }
+     },
+     "node_modules/@atlaskit/adf-schema": {
+-      "version": "48.0.0",
+-      "resolved": "https://registry.npmjs.org/@atlaskit/adf-schema/-/adf-schema-48.0.0.tgz",
+-      "integrity": "sha512-zzPhx1zsiAL2zSR9APrw6CMNxAGMerjjNgc0AeqQWZjSuh4U18THv77o4buS9QPdUn2S8BztBNiEbB7bP9wNRw==",
++      "version": "56.7.3",
++      "resolved": "https://registry.npmjs.org/@atlaskit/adf-schema/-/adf-schema-56.7.3.tgz",
++      "integrity": "sha512-2G82HHnQT/uSnk1cydfHrT/+S6ds+Oz7pkYKUBjdJjdhUFzNDeBR9MdpxusOQSDI0vrvtmkyR2IcY5xmv8p5dA==",
+       "license": "Apache-2.0",
+       "dependencies": {
+-        "@atlaskit/editor-prosemirror": "*",
+-        "@atlaskit/feature-gate-js-client": "^4.26.4",
++        "@atlaskit/adf-schema-generator": "^4.0.0",
++        "@atlaskit/editor-prosemirror": "^8.0.0",
++        "@atlaskit/platform-feature-flags": "^2.1.0",
++        "@atlaskit/tmp-editor-statsig": "^147.0.0",
+         "@babel/runtime": "^7.0.0",
+         "css-color-names": "0.0.4",
+-        "linkify-it": "^2.0.3",
++        "linkify-it": "^5.0.2",
+         "memoize-one": "^6.0.0"
+       }
+     },
++    "node_modules/@atlaskit/adf-schema-generator": {
++      "version": "4.0.4",
++      "resolved": "https://registry.npmjs.org/@atlaskit/adf-schema-generator/-/adf-schema-generator-4.0.4.tgz",
++      "integrity": "sha512-uFVUN81FHtcRl6zZUf7FhaFhSsAvPpeHo4nQlCXznJEqtTN/KAYJ+9nH1eMSUDoy///LyQBct1lrw/Iyvu/SnA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/editor-prosemirror": "^9.0.0",
++        "@babel/runtime": "^7.0.0",
++        "lodash": "^4.17.21"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema-generator/node_modules/@atlaskit/editor-prosemirror": {
++      "version": "9.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/editor-prosemirror/-/editor-prosemirror-9.1.0.tgz",
++      "integrity": "sha512-aYnFHrHtd4Ic57IptcN/q30UahHa8J6TnQfft3RqGpv/KxRa+EfUeXr6h+UXuyAofocpxmK9j8XosTqNsWI4Lg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0",
++        "prosemirror-commands": "1.7.1",
++        "prosemirror-dropcursor": "1.8.2",
++        "prosemirror-history": "1.5.0",
++        "prosemirror-keymap": "1.2.3",
++        "prosemirror-markdown": "1.13.4",
++        "prosemirror-model": "1.25.9",
++        "prosemirror-state": "1.4.4",
++        "prosemirror-transform": "1.12.0",
++        "prosemirror-utils": "1.2.2",
++        "prosemirror-view": "1.41.9"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema-generator/node_modules/prosemirror-markdown": {
++      "version": "1.13.4",
++      "resolved": "https://registry.npmjs.org/prosemirror-markdown/-/prosemirror-markdown-1.13.4.tgz",
++      "integrity": "sha512-D98dm4cQ3Hs6EmjK500TdAOew4Z03EV71ajEFiWra3Upr7diytJsjF4mPV2dW+eK5uNectiRj0xFxYI9NLXDbw==",
++      "license": "MIT",
++      "dependencies": {
++        "@types/markdown-it": "^14.0.0",
++        "markdown-it": "^14.0.0",
++        "prosemirror-model": "^1.25.0"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema-generator/node_modules/prosemirror-model": {
++      "version": "1.25.9",
++      "resolved": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.9.tgz",
++      "integrity": "sha512-pRTklkDDMMRopyoAcrr9wV/8g/RYgrLHBuJAb5hlEuYZRdm5yqmPjWId83fpBwPpSFqEdja0H7Dfd7z1X/npcA==",
++      "license": "MIT",
++      "dependencies": {
++        "orderedmap": "^2.0.0"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema-generator/node_modules/prosemirror-transform": {
++      "version": "1.12.0",
++      "resolved": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.12.0.tgz",
++      "integrity": "sha512-GxboyN4AMIsoHNtz5uf2r2Ru551i5hWeCMD6E2Ib4Eogqoub0NflniaBPVQ4MrGE5yZ8JV9tUHg9qcZTTrcN4w==",
++      "license": "MIT",
++      "dependencies": {
++        "prosemirror-model": "^1.21.0"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema-generator/node_modules/prosemirror-view": {
++      "version": "1.41.9",
++      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.41.9.tgz",
++      "integrity": "sha512-clTunTX+eaLbr87L1V1QPheRlEQJyTlL3gXe9x3jQIk3rL0RVWxviDGz8tFaydwIVm+hKhYCyr+R/zBtWr9s6A==",
++      "license": "MIT",
++      "dependencies": {
++        "prosemirror-model": "^1.25.8",
++        "prosemirror-state": "^1.0.0",
++        "prosemirror-transform": "^1.1.0"
++      }
++    },
+     "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/atlassian-context": {
+-      "version": "0.2.0",
+-      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-0.2.0.tgz",
+-      "integrity": "sha512-msLRSp0qck6eflkShplgyIoOogNKxKRc6QIWGQlSvKGxHQNEbLEkRGcDzdh8PuBxSs1gda7OqYrdtQYQiPbpTQ==",
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-2.1.0.tgz",
++      "integrity": "sha512-O/7UiDEPpAaYFSpyRT3pkqvzfR2TIq7B1ecyNHxsic8dZ2iH+KBP6CkiWw/QfJagI9NC8Aknfrg5otyFlPXZ5A==",
+       "license": "Apache-2.0",
+       "dependencies": {
+         "@babel/runtime": "^7.0.0"
+       },
+       "peerDependencies": {
+-        "react": "^18.2.0"
++        "react": "^18.2.0 || ^19.0.0"
+       }
+     },
+     "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/feature-gate-js-client": {
+-      "version": "4.26.5",
+-      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-4.26.5.tgz",
+-      "integrity": "sha512-ZCcw7GP6WapqfP18Hr4q5+AZuI1k6pJECL9tyIw64JwG0GntMa3tTj/T8c5aqBIOagRQTw24lkM+Nt+agrRcnA==",
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-8.1.0.tgz",
++      "integrity": "sha512-DC1naDlKksWZ7Bat+wlOf1x26uTmK9y7Brq85ts/EGXhmPweHOz4wHPQ36Lv2D7RzaHM0l6d4CGZ6h3yPIYDTg==",
+       "license": "Apache-2.0",
+       "dependencies": {
+-        "@atlaskit/atlassian-context": "^0.2.0",
++        "@atlaskit/atlassian-context": "^2.1.0",
++        "@atlaskit/flag-client": "^1.2.0",
+         "@babel/runtime": "^7.0.0",
+-        "@statsig/client-core": "^3.10.0",
+-        "@statsig/js-client": "^3.10.0",
+-        "eventemitter2": "^4.1.0"
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/platform-feature-flags": {
++      "version": "2.2.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/platform-feature-flags/-/platform-feature-flags-2.2.2.tgz",
++      "integrity": "sha512-2vVqXpUH2qW2bAAetiT7eOT5gu3cvyg0RNRknTSASlN7hGD3zJc5lcc28GC7f9ayy2DdteRoG7teiSKrinU1jw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/feature-gate-js-client": "^8.0.0",
++        "@babel/runtime": "^7.0.0"
++      }
++    },
++    "node_modules/@atlaskit/adf-schema/node_modules/@statsig/client-core": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/client-core/-/client-core-3.30.2.tgz",
++      "integrity": "sha512-F3u1+LDml6IFz/tMbSYI0pEOMR13OHM71lLJ3RuoWpK2KpCwfsHpt7kBmUKJxUXZ05CP/jWgmhG/ROj7eqDCPQ==",
++      "license": "ISC"
++    },
++    "node_modules/@atlaskit/adf-schema/node_modules/@statsig/js-client": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/js-client/-/js-client-3.30.2.tgz",
++      "integrity": "sha512-Cjs4uzyAxt1sw44oa6qSNWuZdO11jmgrpOVBC2NajtpA55GBmAfjZ3vQdXizUffUZMRmFiEpGwxi9zmjFEG7Sw==",
++      "license": "ISC",
++      "dependencies": {
++        "@statsig/client-core": "3.30.2"
+       }
+     },
+     "node_modules/@atlaskit/atlassian-context": {
+@@ -72,6 +170,18 @@
+         "react": "^18.2.0 || ^19.0.0"
+       }
+     },
++    "node_modules/@atlaskit/browser-apis": {
++      "version": "1.2.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/browser-apis/-/browser-apis-1.2.0.tgz",
++      "integrity": "sha512-SNwf6LGu1BjECz62iC/kIOwmtiJlz4cuf04OnVLlN8amEly+6NHIzZG+IU2Bbpa2vG7oVSj3nSy0gMm/7kqiuQ==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0"
++      }
++    },
+     "node_modules/@atlaskit/ds-lib": {
+       "version": "5.4.0",
+       "resolved": "https://registry.npmjs.org/@atlaskit/ds-lib/-/ds-lib-5.4.0.tgz",
+@@ -89,9 +199,9 @@
+       }
+     },
+     "node_modules/@atlaskit/editor-prosemirror": {
+-      "version": "9.1.0",
+-      "resolved": "https://registry.npmjs.org/@atlaskit/editor-prosemirror/-/editor-prosemirror-9.1.0.tgz",
+-      "integrity": "sha512-aYnFHrHtd4Ic57IptcN/q30UahHa8J6TnQfft3RqGpv/KxRa+EfUeXr6h+UXuyAofocpxmK9j8XosTqNsWI4Lg==",
++      "version": "8.0.3",
++      "resolved": "https://registry.npmjs.org/@atlaskit/editor-prosemirror/-/editor-prosemirror-8.0.3.tgz",
++      "integrity": "sha512-VU2N4/VhwhXj50wm6CtgVrHyOx6TPtNIHRSL9FpiEu/Rt4TVOgJjr1ul6SmTYclccmNWviFUsa2LR7evKaLZgw==",
+       "license": "Apache-2.0",
+       "dependencies": {
+         "@babel/runtime": "^7.0.0",
+@@ -99,12 +209,12 @@
+         "prosemirror-dropcursor": "1.8.2",
+         "prosemirror-history": "1.5.0",
+         "prosemirror-keymap": "1.2.3",
+-        "prosemirror-markdown": "1.13.4",
+-        "prosemirror-model": "1.25.9",
++        "prosemirror-markdown": "1.13.2",
++        "prosemirror-model": "1.25.4",
+         "prosemirror-state": "1.4.4",
+-        "prosemirror-transform": "1.12.0",
++        "prosemirror-transform": "1.10.5",
+         "prosemirror-utils": "1.2.2",
+-        "prosemirror-view": "1.41.9"
++        "prosemirror-view": "1.41.5"
+       }
+     },
+     "node_modules/@atlaskit/feature-gate-js-client": {
+@@ -120,6 +230,28 @@
+         "eventemitter3": "^4.0.0"
+       }
+     },
++    "node_modules/@atlaskit/flag-client": {
++      "version": "1.2.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/flag-client/-/flag-client-1.2.2.tgz",
++      "integrity": "sha512-PcxudIcmJV9qoPzaVo+ew8H673ZNoATs7hbGU6vGur3ZHMiuY0Dy6pDrwZZiJ59MZCKras2A7OuiwVs5XUHUeg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0",
++        "hash-wasm": "^4.11.0"
++      }
++    },
++    "node_modules/@atlaskit/interaction-context": {
++      "version": "4.3.1",
++      "resolved": "https://registry.npmjs.org/@atlaskit/interaction-context/-/interaction-context-4.3.1.tgz",
++      "integrity": "sha512-lIq+8FyEOZbBvOZpMRj2FOloAFK+kCQQKOBfgiAl2J/fqpCZthCAj9J+xswaAhXzI3rXP+2PRbdVgiXyZzDSVQ==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0"
++      }
++    },
+     "node_modules/@atlaskit/platform-feature-flags": {
+       "version": "1.1.3",
+       "resolved": "https://registry.npmjs.org/@atlaskit/platform-feature-flags/-/platform-feature-flags-1.1.3.tgz",
+@@ -130,6 +262,247 @@
+         "@babel/runtime": "^7.0.0"
+       }
+     },
++    "node_modules/@atlaskit/react-compiler-gating": {
++      "version": "0.2.7",
++      "resolved": "https://registry.npmjs.org/@atlaskit/react-compiler-gating/-/react-compiler-gating-0.2.7.tgz",
++      "integrity": "sha512-aOcVwX7le2FX92NmSfvvyMEierigp9O/rYNy/M+1ablnRRq1osP/drquGBPuDRHjnq0dddNWYVR4VxhF54Dtqg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/feature-gate-js-client": "^8.0.0",
++        "@babel/runtime": "^7.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/atlassian-context": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-2.1.0.tgz",
++      "integrity": "sha512-O/7UiDEPpAaYFSpyRT3pkqvzfR2TIq7B1ecyNHxsic8dZ2iH+KBP6CkiWw/QfJagI9NC8Aknfrg5otyFlPXZ5A==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-compiler-gating/node_modules/@atlaskit/feature-gate-js-client": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-8.1.0.tgz",
++      "integrity": "sha512-DC1naDlKksWZ7Bat+wlOf1x26uTmK9y7Brq85ts/EGXhmPweHOz4wHPQ36Lv2D7RzaHM0l6d4CGZ6h3yPIYDTg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^2.1.0",
++        "@atlaskit/flag-client": "^1.2.0",
++        "@babel/runtime": "^7.0.0",
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-compiler-gating/node_modules/@statsig/client-core": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/client-core/-/client-core-3.30.2.tgz",
++      "integrity": "sha512-F3u1+LDml6IFz/tMbSYI0pEOMR13OHM71lLJ3RuoWpK2KpCwfsHpt7kBmUKJxUXZ05CP/jWgmhG/ROj7eqDCPQ==",
++      "license": "ISC"
++    },
++    "node_modules/@atlaskit/react-compiler-gating/node_modules/@statsig/js-client": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/js-client/-/js-client-3.30.2.tgz",
++      "integrity": "sha512-Cjs4uzyAxt1sw44oa6qSNWuZdO11jmgrpOVBC2NajtpA55GBmAfjZ3vQdXizUffUZMRmFiEpGwxi9zmjFEG7Sw==",
++      "license": "ISC",
++      "dependencies": {
++        "@statsig/client-core": "3.30.2"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo": {
++      "version": "7.13.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/react-ufo/-/react-ufo-7.13.0.tgz",
++      "integrity": "sha512-8uVMq1RWtzxiwP8ocq7ARkdkjwDAiGXzARcckZ6p5rB/yKKy3lKq96VkFwrgbCapJ0u+Zt6Mr3GTyiE+9QFZAA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^1.2.0",
++        "@atlaskit/browser-apis": "^1.2.0",
++        "@atlaskit/feature-gate-js-client": "^6.0.0",
++        "@atlaskit/interaction-context": "^4.1.0",
++        "@atlaskit/platform-feature-flags": "^2.2.0",
++        "@atlaskit/react-compiler-gating": "^0.2.0",
++        "@babel/runtime": "^7.0.0",
++        "@opentelemetry/api": "^1.9.0",
++        "bind-event-listener": "^3.0.0",
++        "bowser-ultralight": "^1.0.6",
++        "scheduler": "0.23.2",
++        "uuid": "^11.1.1"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/atlassian-context": {
++      "version": "1.2.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-1.2.0.tgz",
++      "integrity": "sha512-xM3V7efLG7LTeG/acX8k7N7QJ4929TMXg3Pv5eBAhIrE2o5YrE7wBfnkCDgNTWRu1KY7IJOGbz4xmF+AZ0z7fw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/feature-gate-js-client": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-6.0.2.tgz",
++      "integrity": "sha512-x4TKOAhM9Ejb6e2CA3OrIMv+T6+FdPSgEPH+yzB+k/A5OOHBaoKLzcG9Fs1mBGp/fISiD966xmdPdYb1RcMPDw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^1.1.0",
++        "@babel/runtime": "^7.0.0",
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags": {
++      "version": "2.2.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/platform-feature-flags/-/platform-feature-flags-2.2.2.tgz",
++      "integrity": "sha512-2vVqXpUH2qW2bAAetiT7eOT5gu3cvyg0RNRknTSASlN7hGD3zJc5lcc28GC7f9ayy2DdteRoG7teiSKrinU1jw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/feature-gate-js-client": "^8.0.0",
++        "@babel/runtime": "^7.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/atlassian-context": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-2.1.0.tgz",
++      "integrity": "sha512-O/7UiDEPpAaYFSpyRT3pkqvzfR2TIq7B1ecyNHxsic8dZ2iH+KBP6CkiWw/QfJagI9NC8Aknfrg5otyFlPXZ5A==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-8.1.0.tgz",
++      "integrity": "sha512-DC1naDlKksWZ7Bat+wlOf1x26uTmK9y7Brq85ts/EGXhmPweHOz4wHPQ36Lv2D7RzaHM0l6d4CGZ6h3yPIYDTg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^2.1.0",
++        "@atlaskit/flag-client": "^1.2.0",
++        "@babel/runtime": "^7.0.0",
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@statsig/client-core": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/client-core/-/client-core-3.30.2.tgz",
++      "integrity": "sha512-F3u1+LDml6IFz/tMbSYI0pEOMR13OHM71lLJ3RuoWpK2KpCwfsHpt7kBmUKJxUXZ05CP/jWgmhG/ROj7eqDCPQ==",
++      "license": "ISC"
++    },
++    "node_modules/@atlaskit/react-ufo/node_modules/@statsig/js-client": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/js-client/-/js-client-3.30.2.tgz",
++      "integrity": "sha512-Cjs4uzyAxt1sw44oa6qSNWuZdO11jmgrpOVBC2NajtpA55GBmAfjZ3vQdXizUffUZMRmFiEpGwxi9zmjFEG7Sw==",
++      "license": "ISC",
++      "dependencies": {
++        "@statsig/client-core": "3.30.2"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig": {
++      "version": "147.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/tmp-editor-statsig/-/tmp-editor-statsig-147.1.0.tgz",
++      "integrity": "sha512-h0fMa/N3yQIEwXUWQN9ghsf516gKqqfvDJDSOLY/gI2cbgGq1KTWKp8A8bhrtZY45+kyhrJftsnExCz6oTL6BA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/feature-gate-js-client": "^6.0.0",
++        "@atlaskit/platform-feature-flags": "^2.1.0",
++        "@atlaskit/react-ufo": "^7.5.0",
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.2.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/atlassian-context": {
++      "version": "1.2.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-1.2.0.tgz",
++      "integrity": "sha512-xM3V7efLG7LTeG/acX8k7N7QJ4929TMXg3Pv5eBAhIrE2o5YrE7wBfnkCDgNTWRu1KY7IJOGbz4xmF+AZ0z7fw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.0.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/feature-gate-js-client": {
++      "version": "6.0.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-6.0.2.tgz",
++      "integrity": "sha512-x4TKOAhM9Ejb6e2CA3OrIMv+T6+FdPSgEPH+yzB+k/A5OOHBaoKLzcG9Fs1mBGp/fISiD966xmdPdYb1RcMPDw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^1.1.0",
++        "@babel/runtime": "^7.0.0",
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags": {
++      "version": "2.2.2",
++      "resolved": "https://registry.npmjs.org/@atlaskit/platform-feature-flags/-/platform-feature-flags-2.2.2.tgz",
++      "integrity": "sha512-2vVqXpUH2qW2bAAetiT7eOT5gu3cvyg0RNRknTSASlN7hGD3zJc5lcc28GC7f9ayy2DdteRoG7teiSKrinU1jw==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/feature-gate-js-client": "^8.0.0",
++        "@babel/runtime": "^7.0.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/atlassian-context": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-2.1.0.tgz",
++      "integrity": "sha512-O/7UiDEPpAaYFSpyRT3pkqvzfR2TIq7B1ecyNHxsic8dZ2iH+KBP6CkiWw/QfJagI9NC8Aknfrg5otyFlPXZ5A==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@babel/runtime": "^7.0.0"
++      },
++      "peerDependencies": {
++        "react": "^18.2.0 || ^19.0.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@atlaskit/platform-feature-flags/node_modules/@atlaskit/feature-gate-js-client": {
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/@atlaskit/feature-gate-js-client/-/feature-gate-js-client-8.1.0.tgz",
++      "integrity": "sha512-DC1naDlKksWZ7Bat+wlOf1x26uTmK9y7Brq85ts/EGXhmPweHOz4wHPQ36Lv2D7RzaHM0l6d4CGZ6h3yPIYDTg==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@atlaskit/atlassian-context": "^2.1.0",
++        "@atlaskit/flag-client": "^1.2.0",
++        "@babel/runtime": "^7.0.0",
++        "@statsig/client-core": "3.30.2",
++        "@statsig/js-client": "3.30.2",
++        "eventemitter3": "^4.0.0"
++      }
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@statsig/client-core": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/client-core/-/client-core-3.30.2.tgz",
++      "integrity": "sha512-F3u1+LDml6IFz/tMbSYI0pEOMR13OHM71lLJ3RuoWpK2KpCwfsHpt7kBmUKJxUXZ05CP/jWgmhG/ROj7eqDCPQ==",
++      "license": "ISC"
++    },
++    "node_modules/@atlaskit/tmp-editor-statsig/node_modules/@statsig/js-client": {
++      "version": "3.30.2",
++      "resolved": "https://registry.npmjs.org/@statsig/js-client/-/js-client-3.30.2.tgz",
++      "integrity": "sha512-Cjs4uzyAxt1sw44oa6qSNWuZdO11jmgrpOVBC2NajtpA55GBmAfjZ3vQdXizUffUZMRmFiEpGwxi9zmjFEG7Sw==",
++      "license": "ISC",
++      "dependencies": {
++        "@statsig/client-core": "3.30.2"
++      }
++    },
+     "node_modules/@atlaskit/tokens": {
+       "version": "7.1.1",
+       "resolved": "https://registry.npmjs.org/@atlaskit/tokens/-/tokens-7.1.1.tgz",
+@@ -872,20 +1245,28 @@
+       }
+     },
+     "node_modules/@forge/bridge": {
+-      "version": "5.17.0",
+-      "resolved": "https://registry.npmjs.org/@forge/bridge/-/bridge-5.17.0.tgz",
+-      "integrity": "sha512-f8uLJiHR2QY/kXrTvRDOrvJCh3RLlmDmyn/IXC5Xk7hIquH/F783ZyYwrsOyyxy/QkdQh3I8Hkgrmdul+AQZeA==",
++      "version": "7.5.0",
++      "resolved": "https://registry.npmjs.org/@forge/bridge/-/bridge-7.5.0.tgz",
++      "integrity": "sha512-fB81HJtQYgcwZvYssprcZDsbwZT+tdLYduSvaBlscVfA0ZoX2661GJnzLVgTnpL+kH8HKWCYyObIdpCtYWwDxA==",
+       "license": "SEE LICENSE IN LICENSE.txt",
+       "dependencies": {
+-        "@atlaskit/adf-schema": "^48.0.0",
++        "@atlaskit/adf-schema": "^56.7.0",
+         "@atlaskit/tokens": "^1.58.0",
+-        "@forge/egress": "^2.3.2",
+-        "@forge/i18n": "0.0.7",
+-        "@forge/manifest": "12.9.0",
+-        "@forge/resolver": "1.8.0",
++        "@forge/egress": "^3.0.2",
++        "@forge/i18n": "1.0.2",
++        "@forge/manifest": "13.10.0",
++        "@forge/resolver": "2.0.2",
+         "@types/history": "^4.7.11",
+         "@types/iframe-resizer": "^3.5.8",
+         "iframe-resizer": "^4.4.5"
++      },
++      "peerDependencies": {
++        "typescript": ">=5.0.0"
++      },
++      "peerDependenciesMeta": {
++        "typescript": {
++          "optional": true
++        }
+       }
+     },
+     "node_modules/@forge/bridge/node_modules/@atlaskit/ds-lib": {
+@@ -930,42 +1311,74 @@
+       }
+     },
+     "node_modules/@forge/egress": {
+-      "version": "2.3.2",
+-      "resolved": "https://registry.npmjs.org/@forge/egress/-/egress-2.3.2.tgz",
+-      "integrity": "sha512-p8ioX4qnAlRFln+hyH9kO0MmVCSOUg0bsIG9RAYK8KM2YaJb6EnKqbCvPMBTwegiua3vixBsnZmWDgPegSZh9Q==",
+-      "license": "SEE LICENSE IN LICENSE.txt"
++      "version": "3.0.2",
++      "resolved": "https://registry.npmjs.org/@forge/egress/-/egress-3.0.2.tgz",
++      "integrity": "sha512-g9ubkZLjOgh+IpTUJIT+8+SjeYvHtCUgdUyFSmpxqXBEHAtSbPX1bcLah+w/p03kDdJ1SjOZMgZrh47eY7K6sg==",
++      "license": "SEE LICENSE IN LICENSE.txt",
++      "peerDependencies": {
++        "typescript": ">=5.0.0"
++      },
++      "peerDependenciesMeta": {
++        "typescript": {
++          "optional": true
++        }
++      }
+     },
+     "node_modules/@forge/i18n": {
+-      "version": "0.0.7",
+-      "resolved": "https://registry.npmjs.org/@forge/i18n/-/i18n-0.0.7.tgz",
+-      "integrity": "sha512-EKrQApcuI4k4AkUSeERkZv1dQaGjWsmB8i7ciDPtpDARPRH1sOrU+FSEOoA7b9FQ15++7Q144m94w/aMLCg5Gg==",
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/@forge/i18n/-/i18n-1.0.2.tgz",
++      "integrity": "sha512-Bp7bnyH26yg4uJ84KhLwHXpi0Gc1BKx7AaJO67GvVahlHl8YCDH/ePb0KH77IOb9K/yOmsjaJJ2vK3wY/c/p3A==",
+       "license": "SEE LICENSE IN LICENSE.txt",
+       "dependencies": {
+-        "lodash": "^4.17.21"
++        "lodash": "^4.18.1"
++      },
++      "peerDependencies": {
++        "typescript": ">=5.0.0"
++      },
++      "peerDependenciesMeta": {
++        "typescript": {
++          "optional": true
++        }
+       }
+     },
+     "node_modules/@forge/manifest": {
+-      "version": "12.9.0",
+-      "resolved": "https://registry.npmjs.org/@forge/manifest/-/manifest-12.9.0.tgz",
+-      "integrity": "sha512-7JZiXpAHa5SNSM4DsmaO1PfgZtHngKKwh1++RoYCS1QDuck1sJ2KXh3dq7FV+ajOKVtI54uyukUb7oYMGp7rPw==",
++      "version": "13.10.0",
++      "resolved": "https://registry.npmjs.org/@forge/manifest/-/manifest-13.10.0.tgz",
++      "integrity": "sha512-zYl8BNJtGDw6UM52OD2d+cmQVyJc6nqJf8txTawW5OSpo/JadC150Wg4m1UKAmTDOWEe7bn9zBG4JOLaPANfug==",
+       "license": "SEE LICENSE IN LICENSE.txt",
+       "dependencies": {
+-        "@forge/i18n": "0.0.7",
++        "@forge/i18n": "1.0.2",
+         "@sentry/node": "7.106.0",
+         "ajv": "^8.18.0",
+         "ajv-formats": "2.1.1",
+-        "cheerio": "^1.1.0",
++        "cheerio": "^1.2.0",
+         "glob": "^13.0.0",
+-        "lodash": "^4.17.21",
++        "lodash": "^4.18.1",
+         "mime-types": "^2.1.35",
+         "yaml": "^2.3.4"
++      },
++      "peerDependencies": {
++        "typescript": ">=5.0.0"
++      },
++      "peerDependenciesMeta": {
++        "typescript": {
++          "optional": true
++        }
+       }
+     },
+     "node_modules/@forge/resolver": {
+-      "version": "1.8.0",
+-      "resolved": "https://registry.npmjs.org/@forge/resolver/-/resolver-1.8.0.tgz",
+-      "integrity": "sha512-n9u8zAijT+MQLogo72xplFLZzcM7BDhQ9tW7qYZFS58/ZHtju76rVupBzSReeCxvo5lL2JTXB9mnFh2N8p2xyw==",
+-      "license": "SEE LICENSE IN LICENSE.txt"
++      "version": "2.0.2",
++      "resolved": "https://registry.npmjs.org/@forge/resolver/-/resolver-2.0.2.tgz",
++      "integrity": "sha512-LIAW/lS/1prKWhO3KPj9uaOSIvXL8Sv0vFHuW6yEHKRcAVF8vt7qDDVmkQwAsnx74QtRywDzN7UZuzeNKqhq0g==",
++      "license": "SEE LICENSE IN LICENSE.txt",
++      "peerDependencies": {
++        "typescript": ">=5.0.0"
++      },
++      "peerDependenciesMeta": {
++        "typescript": {
++          "optional": true
++        }
++      }
+     },
+     "node_modules/@jridgewell/gen-mapping": {
+       "version": "0.3.13",
+@@ -1013,6 +1426,15 @@
+         "@jridgewell/sourcemap-codec": "^1.4.14"
+       }
+     },
++    "node_modules/@opentelemetry/api": {
++      "version": "1.10.0",
++      "resolved": "https://registry.npmjs.org/@opentelemetry/api/-/api-1.10.0.tgz",
++      "integrity": "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ==",
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=8.0.0"
++      }
++    },
+     "node_modules/@rolldown/pluginutils": {
+       "version": "1.0.0-beta.27",
+       "resolved": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.0.0-beta.27.tgz",
+@@ -1126,9 +1548,6 @@
+         "arm"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1143,9 +1562,6 @@
+         "arm"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1160,9 +1576,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1177,9 +1590,6 @@
+         "arm64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1194,9 +1604,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1211,9 +1618,6 @@
+         "loong64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1228,9 +1632,6 @@
+         "ppc64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1245,9 +1646,6 @@
+         "ppc64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1262,9 +1660,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1279,9 +1674,6 @@
+         "riscv64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1296,9 +1688,6 @@
+         "s390x"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1313,9 +1702,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "glibc"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1330,9 +1716,6 @@
+         "x64"
+       ],
+       "dev": true,
+-      "libc": [
+-        "musl"
+-      ],
+       "license": "MIT",
+       "optional": true,
+       "os": [
+@@ -1709,6 +2092,12 @@
+       "integrity": "sha512-JZOSA7Mo9sNGB8+UjSgzdLtokWAky1zbztM3WRLCbZ70/3cTANmQmOdR7y2g+J0e2WXywy1yS468tY+IruqEww==",
+       "license": "ISC"
+     },
++    "node_modules/bowser-ultralight": {
++      "version": "1.0.6",
++      "resolved": "https://registry.npmjs.org/bowser-ultralight/-/bowser-ultralight-1.0.6.tgz",
++      "integrity": "sha512-ASWi8n3c6JvsUhbjproHnT4Mdhs4Q9wOxq1oSjUkM2e5StEEUmy1ej4UNOLSyeU4ANQFTx+mY+bsv/aH+AIcpg==",
++      "license": "MIT"
++    },
+     "node_modules/brace-expansion": {
+       "version": "5.1.4",
+       "resolved": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.4.tgz",
+@@ -2025,12 +2414,6 @@
+         "node": ">=6"
+       }
+     },
+-    "node_modules/eventemitter2": {
+-      "version": "4.1.2",
+-      "resolved": "https://registry.npmjs.org/eventemitter2/-/eventemitter2-4.1.2.tgz",
+-      "integrity": "sha512-erx0niBaTi8B7ywjGAcg8ilGNRl/xs/o4MO2ZMpRlpZ62mYzjGTBlOpxxRIrPQqBs9mbXkEux6aR+Sc5vQ/wUw==",
+-      "license": "MIT"
+-    },
+     "node_modules/eventemitter3": {
+       "version": "4.0.7",
+       "resolved": "https://registry.npmjs.org/eventemitter3/-/eventemitter3-4.0.7.tgz",
+@@ -2120,6 +2503,12 @@
+         "url": "https://github.com/sponsors/isaacs"
+       }
+     },
++    "node_modules/hash-wasm": {
++      "version": "4.13.0",
++      "resolved": "https://registry.npmjs.org/hash-wasm/-/hash-wasm-4.13.0.tgz",
++      "integrity": "sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==",
++      "license": "MIT"
++    },
+     "node_modules/htmlparser2": {
+       "version": "10.1.0",
+       "resolved": "https://registry.npmjs.org/htmlparser2/-/htmlparser2-10.1.0.tgz",
+@@ -2215,12 +2604,22 @@
+       }
+     },
+     "node_modules/linkify-it": {
+-      "version": "2.2.0",
+-      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-2.2.0.tgz",
+-      "integrity": "sha512-GnAl/knGn+i1U/wjBz3akz2stz+HrHLsxMwHQGofCDfPvlf+gDKN58UtfmUquTY4/MXeE2x7k19KQmeoZi94Iw==",
++      "version": "5.0.4",
++      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-5.0.4.tgz",
++      "integrity": "sha512-LQa75vMl41qm+x6IfNJ36KR9eQwd+aKPJXe7CD1o2OWJvcWdSgN82g6uIO9JA4Z0z6jn5OLe70tcWUP/5OaLlg==",
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/puzrin"
++        },
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/markdown-it"
++        }
++      ],
+       "license": "MIT",
+       "dependencies": {
+-        "uc.micro": "^1.0.1"
++        "uc.micro": "^2.0.0"
+       }
+     },
+     "node_modules/lodash": {
+@@ -2252,9 +2651,9 @@
+       }
+     },
+     "node_modules/markdown-it": {
+-      "version": "14.3.3",
+-      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.3.3.tgz",
+-      "integrity": "sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg==",
++      "version": "14.3.4",
++      "resolved": "https://registry.npmjs.org/markdown-it/-/markdown-it-14.3.4.tgz",
++      "integrity": "sha512-vUEFS8bf/dNIJm63whqq0fMbyOBtNkzyaph7AGs3TD5Mv7NHxWNw6FnG7lpHozWUVlG4gHKnZSI9ldUPDaDPHw==",
+       "funding": [
+         {
+           "type": "github",
+@@ -2269,7 +2668,7 @@
+       "dependencies": {
+         "argparse": "^2.0.1",
+         "entities": "^4.5.0",
+-        "linkify-it": "^5.0.2",
++        "linkify-it": "^5.0.4",
+         "mdurl": "^2.0.0",
+         "punycode.js": "^2.3.1",
+         "uc.micro": "^2.1.0"
+@@ -2278,31 +2677,6 @@
+         "markdown-it": "bin/markdown-it.mjs"
+       }
+     },
+-    "node_modules/markdown-it/node_modules/linkify-it": {
+-      "version": "5.0.2",
+-      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-5.0.2.tgz",
+-      "integrity": "sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==",
+-      "funding": [
+-        {
+-          "type": "github",
+-          "url": "https://github.com/sponsors/puzrin"
+-        },
+-        {
+-          "type": "github",
+-          "url": "https://github.com/sponsors/markdown-it"
+-        }
+-      ],
+-      "license": "MIT",
+-      "dependencies": {
+-        "uc.micro": "^2.0.0"
+-      }
+-    },
+-    "node_modules/markdown-it/node_modules/uc.micro": {
+-      "version": "2.1.0",
+-      "resolved": "https://registry.npmjs.org/uc.micro/-/uc.micro-2.1.0.tgz",
+-      "integrity": "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==",
+-      "license": "MIT"
+-    },
+     "node_modules/mdurl": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/mdurl/-/mdurl-2.1.0.tgz",
+@@ -2580,9 +2954,9 @@
+       }
+     },
+     "node_modules/prosemirror-markdown": {
+-      "version": "1.13.4",
+-      "resolved": "https://registry.npmjs.org/prosemirror-markdown/-/prosemirror-markdown-1.13.4.tgz",
+-      "integrity": "sha512-D98dm4cQ3Hs6EmjK500TdAOew4Z03EV71ajEFiWra3Upr7diytJsjF4mPV2dW+eK5uNectiRj0xFxYI9NLXDbw==",
++      "version": "1.13.2",
++      "resolved": "https://registry.npmjs.org/prosemirror-markdown/-/prosemirror-markdown-1.13.2.tgz",
++      "integrity": "sha512-FPD9rHPdA9fqzNmIIDhhnYQ6WgNoSWX9StUZ8LEKapaXU9i6XgykaHKhp6XMyXlOWetmaFgGDS/nu/w9/vUc5g==",
+       "license": "MIT",
+       "dependencies": {
+         "@types/markdown-it": "^14.0.0",
+@@ -2591,9 +2965,9 @@
+       }
+     },
+     "node_modules/prosemirror-model": {
+-      "version": "1.25.9",
+-      "resolved": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.9.tgz",
+-      "integrity": "sha512-pRTklkDDMMRopyoAcrr9wV/8g/RYgrLHBuJAb5hlEuYZRdm5yqmPjWId83fpBwPpSFqEdja0H7Dfd7z1X/npcA==",
++      "version": "1.25.4",
++      "resolved": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.4.tgz",
++      "integrity": "sha512-PIM7E43PBxKce8OQeezAs9j4TP+5yDpZVbuurd1h5phUxEKIu+G2a+EUZzIC5nS1mJktDJWzbqS23n1tsAf5QA==",
+       "license": "MIT",
+       "dependencies": {
+         "orderedmap": "^2.0.0"
+@@ -2611,9 +2985,9 @@
+       }
+     },
+     "node_modules/prosemirror-transform": {
+-      "version": "1.12.0",
+-      "resolved": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.12.0.tgz",
+-      "integrity": "sha512-GxboyN4AMIsoHNtz5uf2r2Ru551i5hWeCMD6E2Ib4Eogqoub0NflniaBPVQ4MrGE5yZ8JV9tUHg9qcZTTrcN4w==",
++      "version": "1.10.5",
++      "resolved": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.10.5.tgz",
++      "integrity": "sha512-RPDQCxIDhIBb1o36xxwsaeAvivO8VLJcgBtzmOwQ64bMtsVFh5SSuJ6dWSxO1UsHTiTXPCgQm3PDJt7p6IOLbw==",
+       "license": "MIT",
+       "dependencies": {
+         "prosemirror-model": "^1.21.0"
+@@ -2630,12 +3004,12 @@
+       }
+     },
+     "node_modules/prosemirror-view": {
+-      "version": "1.41.9",
+-      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.41.9.tgz",
+-      "integrity": "sha512-clTunTX+eaLbr87L1V1QPheRlEQJyTlL3gXe9x3jQIk3rL0RVWxviDGz8tFaydwIVm+hKhYCyr+R/zBtWr9s6A==",
++      "version": "1.41.5",
++      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.41.5.tgz",
++      "integrity": "sha512-UDQbIPnDrjE8tqUBbPmCOZgtd75htE6W3r0JCmY9bL6W1iemDM37MZEKC49d+tdQ0v/CKx4gjxLoLsfkD2NiZA==",
+       "license": "MIT",
+       "dependencies": {
+-        "prosemirror-model": "^1.25.8",
++        "prosemirror-model": "^1.20.0",
+         "prosemirror-state": "^1.0.0",
+         "prosemirror-transform": "^1.1.0"
+       }
+@@ -2834,7 +3208,7 @@
+       "version": "5.9.3",
+       "resolved": "https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz",
+       "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+-      "dev": true,
++      "devOptional": true,
+       "license": "Apache-2.0",
+       "bin": {
+         "tsc": "bin/tsc",
+@@ -2845,9 +3219,9 @@
+       }
+     },
+     "node_modules/uc.micro": {
+-      "version": "1.0.6",
+-      "resolved": "https://registry.npmjs.org/uc.micro/-/uc.micro-1.0.6.tgz",
+-      "integrity": "sha512-8Y75pvTYkLJW2hWQHXxoqRgV7qb9B+9vFEtidML+7koHUFapnVJAZ6cKs+Qjz5Aw3aZWHMC6u0wJE3At+nSGwA==",
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/uc.micro/-/uc.micro-2.1.0.tgz",
++      "integrity": "sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==",
+       "license": "MIT"
+     },
+     "node_modules/undici": {
+@@ -2890,6 +3264,19 @@
+         "browserslist": ">= 4.21.0"
+       }
+     },
++    "node_modules/uuid": {
++      "version": "11.1.1",
++      "resolved": "https://registry.npmjs.org/uuid/-/uuid-11.1.1.tgz",
++      "integrity": "sha512-vIYxrBCC/N/K+Js3qSN88go7kIfNPssr/hHCesKCQNAjmgvYS2oqr69kIufEG+O4+PfezOH4EbIeHCfFov8ZgQ==",
++      "funding": [
++        "https://github.com/sponsors/broofa",
++        "https://github.com/sponsors/ctavan"
++      ],
++      "license": "MIT",
++      "bin": {
++        "uuid": "dist/esm/bin/uuid"
++      }
++    },
+     "node_modules/vite": {
+       "version": "6.4.6",
+       "resolved": "https://registry.npmjs.org/vite/-/vite-6.4.6.tgz",
+diff --git a/static/main-ui/package.json b/static/main-ui/package.json
+index bbfe24c..17f5d0c 100644
+--- a/static/main-ui/package.json
++++ b/static/main-ui/package.json
+@@ -11,7 +11,7 @@
+   },
+   "dependencies": {
+     "@atlaskit/tokens": "^7.0.0",
+-    "@forge/bridge": "^5.0.0",
++    "@forge/bridge": "^7.5.0",
+     "react": "^18.3.1",
+     "react-dom": "^18.3.1"
+   },
+diff --git a/static/main-ui/src/lib/api.ts b/static/main-ui/src/lib/api.ts
+index b73d074..926b0c4 100644
+--- a/static/main-ui/src/lib/api.ts
++++ b/static/main-ui/src/lib/api.ts
+@@ -42,7 +42,9 @@ async function callResolver<T>(
+     return localInvoke<T>(functionKey, payload);
+   }
+   const { invoke } = await bridge();
+-  return invoke<T>(functionKey, payload);
++  // @forge/bridge 6+ types the result as `T | { body: T; metadata }`. The wrapped shape only comes
++  // back when a metadata argument is passed, and FireDrill never passes one, so the body is `T`.
++  return (await invoke<T>(functionKey, payload)) as T;
+ }
+ 
+ export async function enableJiraTheme(): Promise<void> {
+-- 
+2.43.0
+

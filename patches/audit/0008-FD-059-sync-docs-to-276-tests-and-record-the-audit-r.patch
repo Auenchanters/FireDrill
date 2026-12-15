@@ -1,0 +1,183 @@
+From 39a5e342b8e9cd91656d82451546c3fa37df4d33 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 08:51:13 +0000
+Subject: [PATCH 8/9] FD-059: sync docs to 276 tests and record the audit
+ results
+
+README and Devpost test counts, audit report with the test, build and
+dependency results, and a short HANDOFF note for the team.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ HANDOFF.md               |  2 ++
+ README.md                |  8 ++++----
+ docs/AUDIT-2026-12-15.md | 33 ++++++++++++++++++++++++++-------
+ docs/DEVPOST.md          |  4 ++--
+ 4 files changed, 34 insertions(+), 13 deletions(-)
+
+diff --git a/HANDOFF.md b/HANDOFF.md
+index 242c0fe..dd3fa36 100644
+--- a/HANDOFF.md
++++ b/HANDOFF.md
+@@ -1,6 +1,7 @@
+ # HANDOFF
+ 
+ ## 1. Status
++- **15 Dec 2026, ~2:30 PM IST · Apoorv (Claude Code) · audit branch `claude/firedrill-audit-2026-12-15`, not merged.** Audit of `167b86f` in [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md). Server now validates on publish, draft previews are no longer saved as practice, unreadable drill rows are skipped, drill IDs stay valid past `DRILL-9999`, CI covers both editions + UI build. **276/276** tests on both editions, `typecheck`, `ui:build`, `check-listing.mjs` (13/13) green. Not deployed; `forge lint` not run (manifest unchanged). Optional **Admins only** setting is on a separate branch `claude/firedrill-admin-guard` (needs team agreement: adds a setting and `canManage`).
+ - **15 Dec 2026, ~00:15 IST · Pravardhan (Antigravity)** · **Judge `development` `v3.7.0` deployed (`64d5e41`) + `PLAT-33512` Confluence no-AI re-verified live (`DRILL-110`, `promo-service`).**
+ - Both editions (`marketplace` and `judge`) pass **240/240** tests in 24 files, `typecheck`, `ui:build`, `check-listing.mjs` (13/13 blocks, 0 over limit; all 12 listing PNGs verified), and authenticated `forge lint` (0 issues on both Judge `development` and Marketplace `production`; Marketplace has 0 installations). Judge restored in local workspace.
+ - **Deployed & up-to-date:** Judge `f3be7939-…` **`development` `v3.7.0`** (`Runs on Atlassian` eligible; minor version bump). All 3 dev sites (`one-atlas-lyot.atlassian.net`, `firedrill-au.atlassian.net`, `one-atlas-snol.atlassian.net`) are `Version 3 · Up-to-date`. **Production** remains on Judge `v3.0.0` / Marketplace `v2.0.0` until remaining dev checks pass and production is approved.
+@@ -25,6 +26,7 @@ Finish the remaining live checks on Judge `development` **`v3.7.0`** (two-user `
+ - **FD-006 / FD-007**: Marketplace production redeploy (`FD-059` no-AI build) + Partner Portal submission (Pravardhan), and clean-site walkthrough on promoted Judge production (Sat 19 Dec).
+ 
+ ## 5. Next steps, in order
++0. **Team (before 16 Dec review):** review and merge the audit PR (`claude/firedrill-audit-2026-12-15`), then decide on the optional Admins only branch. `publishDrill` now returns `{ ok, errors? }` (additive).
+ 1. **Satwik (`FD-025` / `FD-033`):** Run [INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md) on upgraded Judge `development` **`v3.7.0`** with two Jira accounts and separate project permissions. Record build (`v3.7.0`), A/B observations, keys, and returned IDs in `docs/STATUS.md`.
+ 2. **Apoorv (MCP entitlement):** Check external MCP (`match-past-incident` from Claude Code) on a site without a Rovo entitlement after admin enables external MCP. Record in `SETUP_NOTES` section 3 and `BLUEPRINT` section 30.
+ 3. **Production release (after steps 1–2 pass & team approves):** Deploy Judge (`v3.7.0`+) explicitly to `production`, run `npm run deploy:marketplace` for Marketplace `production`, restore Judge with `npm run build:judge`. Pratun upgrades team sites and runs `FD-005` smoke tests. Keep Marketplace app off install links.
+diff --git a/README.md b/README.md
+index f03b2e8..b752746 100644
+--- a/README.md
++++ b/README.md
+@@ -12,7 +12,7 @@
+ [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
+ <br>
+ [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
+-[![tests](https://img.shields.io/badge/tests-240_passing-3FB950)](test/)
++[![tests](https://img.shields.io/badge/tests-276_passing-3FB950)](test/)
+ [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
+ [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
+ 
+@@ -71,7 +71,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
+ | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
+ | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
+ | **UI smoke test** | 27/27 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish, Clear demo, issue panel | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
+-| **Unit and integration tests** | **240 passing** across 24 files | [Test suite](test/) |
++| **Unit and integration tests** | **276 passing** across 24 files | [Test suite](test/) |
+ | **Fresh-site install** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
+ 
+ ## Screenshots
+@@ -174,7 +174,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
+ cd FireDrill
+ npm ci && npm ci --prefix static/main-ui
+ 
+-npm test                              # 240 tests, no network (Forge APIs mocked)
++npm test                              # 276 tests, no network (Forge APIs mocked)
+ npm run typecheck                     # strict TypeScript, no output files
+ npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
+ ```
+@@ -192,7 +192,7 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
+ 
+ ## Testing and quality
+ 
+-- **240 tests across 24 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
++- **276 tests across 24 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+ - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
+ - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
+ - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
+diff --git a/docs/AUDIT-2026-12-15.md b/docs/AUDIT-2026-12-15.md
+index ef37bb1..1a9dbec 100644
+--- a/docs/AUDIT-2026-12-15.md
++++ b/docs/AUDIT-2026-12-15.md
+@@ -3,7 +3,7 @@
+ Pulled `main` at `167b86f` on 15 Dec 2026, 06:53 UTC (12:23 PM IST). See `PULLED_AT.md`.
+ Branch: `claude/firedrill-audit-2026-12-15`.
+ 
+-**Status of verification:** the fixes below were written and reviewed by reading the code. `npm test`, `npm run typecheck` and the UI build have **not** been run on this branch yet. Please run them before merging (see "How to check" at the end).
++**Verification (15 Dec, 2:15 to 2:30 PM IST):** on both editions, `npm run typecheck` is clean and `npm test` passes **276/276** (240 before, plus 36 new). `npm run ui:build` (with the UI's own `tsc`) and `scripts/check-listing.mjs` (13/13) pass. The three regression tests for H1, H2 and L1 were checked to fail on the old code. `main` was re-pulled at 2:14 PM IST and was still `167b86f`. Not deployed and `forge lint` not run, because the manifest is unchanged.
+ 
+ Ranked most to least important.
+ 
+@@ -11,11 +11,12 @@ Ranked most to least important.
+ |---|----------|---------|-------|
+ | H1 | High | Server publishes any drill without validating it | Fixed, test added |
+ | H2 | High | Draft previews are stored as practice and count once the drill is published | Fixed, test added |
+-| M1 | Medium | Any Jira user can change settings, publish drills and load or clear demo data | Open, team decision |
++| M1 | Medium | Any Jira user can change settings, publish drills and load or clear demo data | Optional fix on a separate branch, team decision |
+ | M2 | Medium | CI only checks the judge edition and never builds the UI | Fixed |
+-| M3 | Medium | Known advisories in dependencies (5 high in the UI tree) | Open, needs a run |
++| M3 | Low (was Medium) | Known advisories in dependencies (5 high in the UI tree) | Not shipped to users; left for after the freeze |
+ | L1 | Low | One unreadable drill row breaks the whole Library | Fixed, test added |
+-| L2 | Low | Drill IDs past DRILL-9999 would never validate | Open |
++| L2 | Low | Drill IDs past DRILL-9999 would never validate | Fixed, test added |
++| T1 | Low | Settings, context, not-found paths and most validator shape rules had no tests | 33 tests added |
+ | L3 | Low | Live Mode and drafts visibility (already in SECURITY.md) | Documented |
+ 
+ ## H1: server publishes any drill without validating it
+@@ -32,7 +33,14 @@ Fix: attempts are stored only when the drill is `published` (resolver and local
+ 
+ ## M1: no admin role (team decision)
+ 
+-`saveSettings`, `publishDrill`, `loadDemoDrills` and `clearDemo` are open to every user who can open the project page. SECURITY.md already says this. An optional guard would check Jira `ADMINISTER_PROJECTS` (or `ADMINISTER`) via `/rest/api/3/mypermissions` as the user before those four calls. Not done here because AGENTS.md asks for team agreement on architecture changes, the needed scope is unconfirmed, and the feature freeze is 18 Dec.
++`saveSettings`, `publishDrill`, `loadDemoDrills` and `clearDemo` are open to every user who can open the project page. SECURITY.md already says this. An optional guard would check Jira `ADMINISTER_PROJECTS` (or `ADMINISTER`) via `/rest/api/3/mypermissions` as the user before those four calls. Not on this branch, because AGENTS.md asks for team agreement before changing a contract.
++
++It is built and tested on a separate branch, `claude/firedrill-admin-guard` (one commit on top of this one; `0001-admin-guard.patch` in the delivery folder):
++- an **Admins only** switch in Settings, **off by default**, so nothing changes for judges or current sites;
++- when on, only users with Jira's global Administer Jira permission can publish, change settings or load/clear demo data; drafting, playing and dismissing the welcome banner stay open; turning the switch on or off also takes an admin;
++- the check calls `GET /rest/api/3/mypermissions?permissions=ADMINISTER` as the user, which needs `read:jira-work` (already in the manifest, per Atlassian's REST docs), and treats any failure as "not an admin";
++- adds `SettingsMap.adminOnly` and `canManage` on `getSettings` / `getContextInfo`; 4 integration tests; 280/280 on both editions.
++It still needs one live check on a dev site with an admin and a non-admin account.
+ 
+ ## M2: CI coverage
+ 
+@@ -46,7 +54,10 @@ From `npm audit` on 15 Dec (read-only):
+ - `static/main-ui`: 12 findings, 5 high, all transitive through `@forge/bridge` 5.17.0 → `@atlaskit/adf-schema` (`prosemirror-view` below 1.42.3, XSS; `linkify-it`, ReDoS).
+ - root: 9 moderate, through `@forge/api` 8.6.0 → `@forge/manifest` (`cheerio`/`css-what`, `glob`/`minimatch`). These are build-time only.
+ 
+-Next step: run `npm audit fix` (without `--force`) in both places, then check whether `prosemirror` ends up in the shipped UI bundle at all. If it does not, the UI findings do not reach users.
++Checked on 15 Dec:
++- `npm audit fix` without `--force` fixes none of them; it only rewrites lockfile metadata, so that change was dropped.
++- The built UI bundle contains no `prosemirror` or `linkify` code (the UI only uses `@forge/bridge` for `invoke`), so the UI findings do not reach users. The root findings are in build tooling.
++- The real fix is `@forge/bridge` 5 → 7 (7.5.0 is current), a major upgrade. Not worth the risk before the 18 Dec freeze; revisit after.
+ 
+ ## L1: one bad row breaks the Library
+ 
+@@ -54,7 +65,11 @@ Next step: run `npm audit fix` (without `--force`) in both places, then check wh
+ 
+ ## L2: drill ID ceiling
+ 
+-`DRILL_ID_RE` allows 3 or 4 digits, so `DRILL-10000` would fail validation forever. Very unlikely for this app; noted only.
++`DRILL_ID_RE` allowed 3 or 4 digits, but `nextDrillId` keeps counting, so from `DRILL-10000` on every new draft would have failed validation. It now allows up to 10 digits, which the `VARCHAR(16)` column holds.
++
++## T1: test gaps
++
++A coverage run showed `src/resolvers/index.ts` at 76% of statements and `src/shared/validate.ts` at 75%. Added integration tests for `saveSettings` limits (clamping, blank and wrong-type values), `getContextInfo`, missing drills and unfinished attempts, and the demo incident fallback, plus one test per validator shape message, since the validator now gates publishing.
+ 
+ ## L3: already documented
+ 
+@@ -66,6 +81,10 @@ Live Mode can name a matching incident hidden by issue-level security, and draft
+ - `privacy.reportPersonalData` batching: the Forge API handles more than 90 accounts itself.
+ - The support email in `docs/privacy.html` and `docs/LISTING.md` is intentional.
+ 
++## Contract note
++
++`publishDrill` now returns `{ ok: boolean; errors?: string[] }` instead of `{ ok: boolean }`. This is additive, and the Library and local preview are updated.
++
+ ## How to check
+ 
+ ```
+diff --git a/docs/DEVPOST.md b/docs/DEVPOST.md
+index f8aa0d0..e871d3c 100644
+--- a/docs/DEVPOST.md
++++ b/docs/DEVPOST.md
+@@ -14,7 +14,7 @@ Anything still unchecked means deleting or changing the text it names.
+ - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
+ - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
+ - [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
+-- [ ] Confirm the test count against CI on the submitted revision (240 locally on 14 Dec).
++- [ ] Confirm the test count against CI on the submitted revision (276 locally on 15 Dec).
+ - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
+ - [ ] Fill every remaining `TODO`.
+ 
+@@ -76,7 +76,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
+ - **Forge SQL:** drills, attempts and incident records
+ 
+ There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
+-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 240 automated tests,
++draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 276 automated tests,
+ including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
+ 
+ ## Challenges we ran into
+-- 
+2.43.0
+

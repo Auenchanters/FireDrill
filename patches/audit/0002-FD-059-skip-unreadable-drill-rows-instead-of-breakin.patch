@@ -1,0 +1,50 @@
+From 09fb282f569aca3972ea0aa033dcf30825bf66dc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 06:58:37 +0000
+Subject: [PATCH 2/9] FD-059: skip unreadable drill rows instead of breaking
+ the Library
+
+listDrills and getDrill parsed every row with JSON.parse, so one corrupt
+row stopped the whole Library. Rows that do not parse are now logged and
+skipped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/services/db.ts | 14 ++++++++++++--
+ 1 file changed, 12 insertions(+), 2 deletions(-)
+
+diff --git a/src/services/db.ts b/src/services/db.ts
+index 055b904..723af7d 100644
+--- a/src/services/db.ts
++++ b/src/services/db.ts
+@@ -172,7 +172,17 @@ export async function getDrill(id: string): Promise<DrillScenario | null> {
+     .bindParams(id)
+     .execute();
+   if (res.rows.length === 0) return null;
+-  return JSON.parse(res.rows[0].json) as DrillScenario;
++  return parseDrillRow(res.rows[0]);
++}
++
++// One unreadable row must not take down the Library, Readiness and MCP answers with it.
++function parseDrillRow(row: DrillRow): DrillScenario | null {
++  const drill = safeJsonParse<DrillScenario | null>(row.json, null);
++  if (!drill || typeof drill !== 'object') {
++    console.warn(`Skipping drill ${row.drill_id}: its stored JSON cannot be read.`);
++    return null;
++  }
++  return drill;
+ }
+ 
+ export async function listDrills(filter?: {
+@@ -198,7 +208,7 @@ export async function listDrills(filter?: {
+   );
+   if (params.length > 0) stmt.bindParams(...params);
+   const res = await stmt.execute();
+-  return res.rows.map((r) => JSON.parse(r.json) as DrillScenario);
++  return res.rows.flatMap((r) => parseDrillRow(r) ?? []);
+ }
+ 
+ const INSERT_DRILL = `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
+-- 
+2.43.0
+

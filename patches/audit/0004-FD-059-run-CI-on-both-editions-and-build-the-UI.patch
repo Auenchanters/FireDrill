@@ -1,0 +1,59 @@
+From 334324e4a81e9cbc6341ade2b3882bd5eda05b34 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 06:58:37 +0000
+Subject: [PATCH 4/9] FD-059: run CI on both editions and build the UI
+
+Tests and typecheck now run for judge and marketplace, and a ui job builds
+the Custom UI and runs the listing check.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .github/workflows/ci.yml | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 7a6851e..92e814a 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -7,7 +7,13 @@ on:
+ 
+ jobs:
+   test:
++    name: test (${{ matrix.edition }})
+     runs-on: ubuntu-latest
++    strategy:
++      fail-fast: false
++      matrix:
++        # Both editions ship from this repo; Marketplace drops the Confluence code paths.
++        edition: [judge, marketplace]
+     steps:
+       - uses: actions/checkout@v5
+       - uses: actions/setup-node@v5
+@@ -15,5 +21,24 @@ jobs:
+           node-version: 22
+           cache: npm
+       - run: npm ci
++      - run: npm run build:${{ matrix.edition }}
+       - run: npm run typecheck
+       - run: npm test
++
++  ui:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v5
++      - uses: actions/setup-node@v5
++        with:
++          node-version: 22
++          cache: npm
++          cache-dependency-path: |
++            package-lock.json
++            static/main-ui/package-lock.json
++      - run: npm ci
++      - run: npm ci --prefix static/main-ui
++      # The UI imports src/shared through the @shared alias, so it needs the generated edition file too.
++      - run: npm run build:judge
++      - run: npm run ui:build
++      - run: node scripts/check-listing.mjs
+-- 
+2.43.0
+

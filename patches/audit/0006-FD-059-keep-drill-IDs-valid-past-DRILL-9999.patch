@@ -1,0 +1,40 @@
+From d7e37de89f478241106a2a8be6b47e213cd7293f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 08:47:57 +0000
+Subject: [PATCH 6/9] FD-059: keep drill IDs valid past DRILL-9999
+
+nextDrillId keeps counting, but the validator only accepted 3 or 4 digits,
+so every new draft would have failed from DRILL-10000 on. It now accepts
+up to 10 digits, which the drill_id column can hold.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/shared/validate.ts | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/shared/validate.ts b/src/shared/validate.ts
+index 18d4bde..01dfc33 100644
+--- a/src/shared/validate.ts
++++ b/src/shared/validate.ts
+@@ -14,7 +14,8 @@ const VALID_CHOICE_TYPES = new Set<ChoiceType>([
+ ]);
+ const VALID_STATUSES = new Set(['draft', 'published']);
+ const VALID_CREATED_BY = new Set(['demo', 'template', 'human', 'rovo']);
+-const DRILL_ID_RE = /^DRILL-\d{3,4}$/;
++// nextDrillId keeps counting past DRILL-9999; the database column holds up to 10 digits.
++const DRILL_ID_RE = /^DRILL-\d{3,10}$/;
+ 
+ function isRecord(value: unknown): value is Record<string, unknown> {
+   return typeof value === 'object' && value !== null && !Array.isArray(value);
+@@ -387,7 +388,7 @@ export function validateScenario(input: unknown): ValidationResult {
+ 
+   if (!DRILL_ID_RE.test(scenario.drillId)) {
+     errors.push(
+-      `drillId '${scenario.drillId}' must match DRILL-### or DRILL-####.`,
++      `drillId '${scenario.drillId}' must be DRILL- followed by 3 to 10 digits.`,
+     );
+   }
+ 
+-- 
+2.43.0
+

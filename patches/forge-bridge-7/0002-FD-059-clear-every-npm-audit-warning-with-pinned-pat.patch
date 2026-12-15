@@ -1,0 +1,827 @@
+From 1ef6bb578ed89e7c208049a8b19d3896b0135b78 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 11:22:23 +0000
+Subject: [PATCH 2/2] FD-059: clear every npm audit warning with pinned patched
+ versions
+
+Adds npm overrides for the flagged transitive packages. Root: css-what
+^8.1.0, glob ^15.0.5, minimatch ^11.0.13. UI: the same plus
+prosemirror-view ^1.44.4 and linkify-it ^6.1.2. Both pin encoding-sniffer
+^1.0.2, which drops the deprecated whatwg-encoding. npm audit now reports
+0 vulnerabilities in both trees and npm ci prints no warnings.
+
+In the root these packages are only used by @forge/manifest's validators;
+cheerio and glob were checked to still work on Node 22. In the UI none of
+them reach the bundle, which builds byte-for-byte the same.
+
+Also turns off Node's experimental warning for node:sqlite in test workers,
+so test runs print no warnings.
+
+276/276 tests and typecheck on both editions, UI build and check-listing
+pass. Forge's client-side linters are clean on both editions; the scope
+linter needs a login. Recorded in the audit doc (M3).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ docs/AUDIT-2026-12-15.md         |  13 ++-
+ package-lock.json                | 151 ++++++++++++-------------
+ package.json                     |   6 +
+ static/main-ui/package-lock.json | 184 ++++++++++++++-----------------
+ static/main-ui/package.json      |   8 ++
+ vitest.config.mts                |   2 +
+ 6 files changed, 184 insertions(+), 180 deletions(-)
+
+diff --git a/docs/AUDIT-2026-12-15.md b/docs/AUDIT-2026-12-15.md
+index 4b9b08b..819dca5 100644
+--- a/docs/AUDIT-2026-12-15.md
++++ b/docs/AUDIT-2026-12-15.md
+@@ -13,7 +13,7 @@ Ranked most to least important.
+ | H2 | High | Draft previews are stored as practice and count once the drill is published | Fixed, test added |
+ | M1 | Medium | Any Jira user can change settings, publish drills and load or clear demo data | Optional fix on a separate branch, team decision |
+ | M2 | Medium | CI only checks the judge edition and never builds the UI | Fixed |
+-| M3 | Low (was Medium) | Known advisories in dependencies (5 high in the UI tree) | Not shipped to users; bridge 7 upgrade tried on its own branch, does not clear them |
++| M3 | Low (was Medium) | Known advisories in dependencies (5 high in the UI tree) | Cleared on branch `claude/firedrill-forge-bridge-7`: npm `overrides` pin patched versions, `npm audit` reports 0 in both trees |
+ | L1 | Low | One unreadable drill row breaks the whole Library | Fixed, test added |
+ | L2 | Low | Drill IDs past DRILL-9999 would never validate | Fixed, test added |
+ | T1 | Low | Settings, context, not-found paths and most validator shape rules had no tests | 33 tests added |
+@@ -64,7 +64,16 @@ Upgrade result, 15 Dec (branch `claude/firedrill-forge-bridge-7`, on top of the
+ - One code change: since bridge 6, `invoke` is typed as `T | { body: T; metadata }`. The wrapped shape is only returned when a metadata argument is passed, and FireDrill passes none, so `callResolver` in `lib/api.ts` casts the result back to `T`. No runtime change.
+ - 276/276 tests and `typecheck` on both editions, UI `tsc` + `ui:build`, `check-listing.mjs` (13/13) all pass. The lazily loaded bridge chunk grows from 68.6 kB to 70.2 kB (22.1 kB gzip); still no `prosemirror` or `linkify` code in the bundle.
+ - Needs a live Forge check before merging: deploy to a dev site, open the project page and issue panel, and confirm resolver calls, the Jira theme and Rovo still work inside the iframe; run `forge lint`.
+-- Recommendation: merge only if the team wants to stay current. It is not a security fix today.
++- On its own the upgrade is not a security fix; the overrides below are what clear the warnings.
++
++Warnings cleared, 15 Dec (second commit on the same branch):
++- npm `overrides` pin patched versions of the flagged transitive packages. Root: `css-what` ^8.1.0, `glob` ^15.0.5, `minimatch` ^11.0.13. UI: the same three plus `prosemirror-view` ^1.44.4 and `linkify-it` ^6.1.2. Both trees also pin `encoding-sniffer` ^1.0.2, which drops the deprecated `whatwg-encoding`, so `npm ci` prints no warnings either.
++- `npm audit` now reports **0 vulnerabilities** in both the root and `static/main-ui`.
++- Why this is safe: in the root these packages are only used by `@forge/manifest`'s validators (`cheerio` for HTML resources, `glob` for package checks); `@forge/api` only imports its types at runtime. A check that `cheerio` and `cheerio/slim` still load, decode buffers and run selectors, and that `glob` still matches files, passes on Node 22. In the UI, none of them reach the built bundle: the built files are byte-for-byte the same as before the overrides.
++- Some overrides cross a major version that the parent package does not declare (`css-what` 8 under `css-select` 5, `linkify-it` 6 under `markdown-it` 14). If a future `@forge/*` release raises these itself, drop the matching override.
++- Tests no longer print Node's experimental warning for `node:sqlite` (used by the Forge SQL mock); `vitest.config.mts` turns that one warning class off for test workers only.
++- Forge lint: `forge lint` (CLI 16.1.0) needs an Atlassian login, so the CLI's own `@forge/lint` client-side linters were run directly on both editions: 15 of 16 ran with **0 errors and 0 warnings** (handler exports, full manifest schema, permissions, CSP/egress, storage, invoke endpoints, frame, LLM, timeouts, Teamwork Graph, deprecated APIs). The scope linter (`PermissionLinter`) could not run because it downloads the scope list from developer.atlassian.com, which this environment can't reach. A deliberately broken handler was caught, so the run is live.
++- Still needs Apoorv's login: `forge lint` (full, includes the scope linter), `forge deploy -e development`, and a click-through on the dev site.
+ 
+ ## L1: one bad row breaks the Library
+ 
+diff --git a/package-lock.json b/package-lock.json
+index 1232c85..140c263 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -20,6 +20,23 @@
+         "node": ">=22"
+       }
+     },
++    "node_modules/@exodus/bytes": {
++      "version": "1.16.0",
++      "resolved": "https://registry.npmjs.org/@exodus/bytes/-/bytes-1.16.0.tgz",
++      "integrity": "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==",
++      "license": "MIT",
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
++      },
++      "peerDependencies": {
++        "@noble/hashes": "^1.8.0 || ^2.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@noble/hashes": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/@forge/api": {
+       "version": "8.6.0",
+       "resolved": "https://registry.npmjs.org/@forge/api/-/api-8.6.0.tgz",
+@@ -160,6 +177,12 @@
+         }
+       }
+     },
++    "node_modules/@isaacs/nonrecursive-glob-match": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz",
++      "integrity": "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==",
++      "license": "BlueOak-1.0.0"
++    },
+     "node_modules/@jridgewell/resolve-uri": {
+       "version": "3.1.3",
+       "resolved": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz",
+@@ -590,6 +613,7 @@
+       "cpu": [
+         "ppc64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -606,6 +630,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -622,6 +647,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -638,6 +664,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -654,6 +681,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -670,6 +698,7 @@
+       "cpu": [
+         "arm"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -686,6 +715,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -702,6 +732,7 @@
+       "cpu": [
+         "loong64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -718,6 +749,7 @@
+       "cpu": [
+         "mips64el"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -734,6 +766,7 @@
+       "cpu": [
+         "ppc64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -750,6 +783,7 @@
+       "cpu": [
+         "riscv64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -766,6 +800,7 @@
+       "cpu": [
+         "s390x"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -782,6 +817,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -798,6 +834,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -814,6 +851,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -830,6 +868,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -846,6 +885,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -862,6 +902,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -878,6 +919,7 @@
+       "cpu": [
+         "arm64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -894,6 +936,7 @@
+       "cpu": [
+         "x64"
+       ],
++      "dev": true,
+       "license": "Apache-2.0",
+       "optional": true,
+       "os": [
+@@ -1080,14 +1123,15 @@
+       }
+     },
+     "node_modules/css-what": {
+-      "version": "6.2.2",
+-      "resolved": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz",
+-      "integrity": "sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==",
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/css-what/-/css-what-8.1.0.tgz",
++      "integrity": "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==",
+       "license": "BSD-2-Clause",
+       "engines": {
+-        "node": ">= 6"
++        "node": ">=20.19.0"
+       },
+       "funding": {
++        "type": "github",
+         "url": "https://github.com/sponsors/fb55"
+       }
+     },
+@@ -1158,15 +1202,18 @@
+       }
+     },
+     "node_modules/encoding-sniffer": {
+-      "version": "0.2.1",
+-      "resolved": "https://registry.npmjs.org/encoding-sniffer/-/encoding-sniffer-0.2.1.tgz",
+-      "integrity": "sha512-5gvq20T6vfpekVtqrYQsSCFZ1wEg5+wW0/QaZMWkFr6BqD3NfKs0rLCx4rrVlSWJeZb5NBJgVLswK/w2MWU+Gw==",
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/encoding-sniffer/-/encoding-sniffer-1.0.2.tgz",
++      "integrity": "sha512-dlQ0jlnDJ2ElE1Ky4crYX0pPEPxQY9F2j+ZMIXlBedLJToEfDed9pvPqXg4fZnuu4qVBbcIrZVeg3S4aibTYGw==",
+       "license": "MIT",
+       "dependencies": {
+-        "iconv-lite": "^0.6.3",
+-        "whatwg-encoding": "^3.1.1"
++        "@exodus/bytes": "^1.15.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
+       },
+       "funding": {
++        "type": "github",
+         "url": "https://github.com/fb55/encoding-sniffer?sponsor=1"
+       }
+     },
+@@ -1266,18 +1313,16 @@
+       }
+     },
+     "node_modules/glob": {
+-      "version": "13.0.7",
+-      "resolved": "https://registry.npmjs.org/glob/-/glob-13.0.7.tgz",
+-      "integrity": "sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==",
+-      "deprecated": "Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me",
++      "version": "15.0.5",
++      "resolved": "https://registry.npmjs.org/glob/-/glob-15.0.5.tgz",
++      "integrity": "sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==",
+       "license": "BlueOak-1.0.0",
+       "dependencies": {
+-        "minimatch": "^10.2.2",
+-        "minipass": "^7.1.3",
+-        "path-scurry": "^2.0.2"
++        "minimatch": "^11.0.13",
++        "path-scurry": "^4.1.2"
+       },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+@@ -1320,18 +1365,6 @@
+         "url": "https://github.com/fb55/entities?sponsor=1"
+       }
+     },
+-    "node_modules/iconv-lite": {
+-      "version": "0.6.3",
+-      "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
+-      "integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "safer-buffer": ">= 2.1.2 < 3.0.0"
+-      },
+-      "engines": {
+-        "node": ">=0.10.0"
+-      }
+-    },
+     "node_modules/json-schema-traverse": {
+       "version": "1.0.0",
+       "resolved": "https://registry.npmjs.org/json-schema-traverse/-/json-schema-traverse-1.0.0.tgz",
+@@ -1617,15 +1650,6 @@
+       "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q==",
+       "license": "MIT"
+     },
+-    "node_modules/lru-cache": {
+-      "version": "11.6.0",
+-      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-11.6.0.tgz",
+-      "integrity": "sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": "20 || >=22"
+-      }
+-    },
+     "node_modules/magic-string": {
+       "version": "1.4.5",
+       "resolved": "https://registry.npmjs.org/magic-string/-/magic-string-1.4.5.tgz",
+@@ -1658,29 +1682,21 @@
+       }
+     },
+     "node_modules/minimatch": {
+-      "version": "10.2.6",
+-      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
+-      "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==",
++      "version": "11.0.13",
++      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.13.tgz",
++      "integrity": "sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==",
+       "license": "BlueOak-1.0.0",
+       "dependencies": {
+-        "brace-expansion": "^5.0.8"
++        "@isaacs/nonrecursive-glob-match": "^1.1.0",
++        "brace-expansion": "^5.0.12"
+       },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+       }
+     },
+-    "node_modules/minipass": {
+-      "version": "7.1.3",
+-      "resolved": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz",
+-      "integrity": "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=16 || 14 >=14.17"
+-      }
+-    },
+     "node_modules/nanoid": {
+       "version": "3.3.20",
+       "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+@@ -1796,16 +1812,12 @@
+       }
+     },
+     "node_modules/path-scurry": {
+-      "version": "2.0.2",
+-      "resolved": "https://registry.npmjs.org/path-scurry/-/path-scurry-2.0.2.tgz",
+-      "integrity": "sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==",
++      "version": "4.1.2",
++      "resolved": "https://registry.npmjs.org/path-scurry/-/path-scurry-4.1.2.tgz",
++      "integrity": "sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==",
+       "license": "BlueOak-1.0.0",
+-      "dependencies": {
+-        "lru-cache": "^11.0.0",
+-        "minipass": "^7.1.2"
+-      },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+@@ -1907,12 +1919,6 @@
+         "@rolldown/binding-win32-x64-msvc": "1.4.0"
+       }
+     },
+-    "node_modules/safer-buffer": {
+-      "version": "2.1.2",
+-      "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+-      "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+-      "license": "MIT"
+-    },
+     "node_modules/source-map-js": {
+       "version": "1.3.0",
+       "resolved": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz",
+@@ -2181,19 +2187,6 @@
+         }
+       }
+     },
+-    "node_modules/whatwg-encoding": {
+-      "version": "3.1.1",
+-      "resolved": "https://registry.npmjs.org/whatwg-encoding/-/whatwg-encoding-3.1.1.tgz",
+-      "integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
+-      "deprecated": "Use @exodus/bytes instead for a more spec-conformant and faster implementation",
+-      "license": "MIT",
+-      "dependencies": {
+-        "iconv-lite": "0.6.3"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/whatwg-mimetype": {
+       "version": "4.0.0",
+       "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-4.0.0.tgz",
+diff --git a/package.json b/package.json
+index 454c403..dca0886 100644
+--- a/package.json
++++ b/package.json
+@@ -42,5 +42,11 @@
+     "@forge/api": "^8.6.0",
+     "@forge/resolver": "^2.0.2",
+     "@forge/sql": "^4.0.12"
++  },
++  "overrides": {
++    "css-what": "^8.1.0",
++    "glob": "^15.0.5",
++    "minimatch": "^11.0.13",
++    "encoding-sniffer": "^1.0.2"
+   }
+ }
+diff --git a/static/main-ui/package-lock.json b/static/main-ui/package-lock.json
+index f6b6894..094ad33 100644
+--- a/static/main-ui/package-lock.json
++++ b/static/main-ui/package-lock.json
+@@ -96,17 +96,6 @@
+         "prosemirror-model": "^1.21.0"
+       }
+     },
+-    "node_modules/@atlaskit/adf-schema-generator/node_modules/prosemirror-view": {
+-      "version": "1.41.9",
+-      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.41.9.tgz",
+-      "integrity": "sha512-clTunTX+eaLbr87L1V1QPheRlEQJyTlL3gXe9x3jQIk3rL0RVWxviDGz8tFaydwIVm+hKhYCyr+R/zBtWr9s6A==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "prosemirror-model": "^1.25.8",
+-        "prosemirror-state": "^1.0.0",
+-        "prosemirror-transform": "^1.1.0"
+-      }
+-    },
+     "node_modules/@atlaskit/adf-schema/node_modules/@atlaskit/atlassian-context": {
+       "version": "2.1.0",
+       "resolved": "https://registry.npmjs.org/@atlaskit/atlassian-context/-/atlassian-context-2.1.0.tgz",
+@@ -1244,6 +1233,23 @@
+         "node": ">=18"
+       }
+     },
++    "node_modules/@exodus/bytes": {
++      "version": "1.16.0",
++      "resolved": "https://registry.npmjs.org/@exodus/bytes/-/bytes-1.16.0.tgz",
++      "integrity": "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA==",
++      "license": "MIT",
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=24.0.0"
++      },
++      "peerDependencies": {
++        "@noble/hashes": "^1.8.0 || ^2.0.0"
++      },
++      "peerDependenciesMeta": {
++        "@noble/hashes": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/@forge/bridge": {
+       "version": "7.5.0",
+       "resolved": "https://registry.npmjs.org/@forge/bridge/-/bridge-7.5.0.tgz",
+@@ -1380,6 +1386,12 @@
+         }
+       }
+     },
++    "node_modules/@isaacs/nonrecursive-glob-match": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz",
++      "integrity": "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==",
++      "license": "BlueOak-1.0.0"
++    },
+     "node_modules/@jridgewell/gen-mapping": {
+       "version": "0.3.13",
+       "resolved": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz",
+@@ -2240,14 +2252,15 @@
+       }
+     },
+     "node_modules/css-what": {
+-      "version": "6.2.2",
+-      "resolved": "https://registry.npmjs.org/css-what/-/css-what-6.2.2.tgz",
+-      "integrity": "sha512-u/O3vwbptzhMs3L1fQE82ZSLHQQfto5gyZzwteVIEyeaY5Fc7R4dapF/BvRoSYFeqfBk4m0V1Vafq5Pjv25wvA==",
++      "version": "8.1.0",
++      "resolved": "https://registry.npmjs.org/css-what/-/css-what-8.1.0.tgz",
++      "integrity": "sha512-P7VMq265N8+Qgb8o6dPpyGgq4oPa8kLaLKOadQva5Tk+JwPALXRh9TIqN3U4moxXJIUFrMFbgqg9D54FuWpGgQ==",
+       "license": "BSD-2-Clause",
+       "engines": {
+-        "node": ">= 6"
++        "node": ">=20.19.0"
+       },
+       "funding": {
++        "type": "github",
+         "url": "https://github.com/sponsors/fb55"
+       }
+     },
+@@ -2338,15 +2351,18 @@
+       "license": "ISC"
+     },
+     "node_modules/encoding-sniffer": {
+-      "version": "0.2.1",
+-      "resolved": "https://registry.npmjs.org/encoding-sniffer/-/encoding-sniffer-0.2.1.tgz",
+-      "integrity": "sha512-5gvq20T6vfpekVtqrYQsSCFZ1wEg5+wW0/QaZMWkFr6BqD3NfKs0rLCx4rrVlSWJeZb5NBJgVLswK/w2MWU+Gw==",
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/encoding-sniffer/-/encoding-sniffer-1.0.2.tgz",
++      "integrity": "sha512-dlQ0jlnDJ2ElE1Ky4crYX0pPEPxQY9F2j+ZMIXlBedLJToEfDed9pvPqXg4fZnuu4qVBbcIrZVeg3S4aibTYGw==",
+       "license": "MIT",
+       "dependencies": {
+-        "iconv-lite": "^0.6.3",
+-        "whatwg-encoding": "^3.1.1"
++        "@exodus/bytes": "^1.15.0"
++      },
++      "engines": {
++        "node": ">=20.19.0"
+       },
+       "funding": {
++        "type": "github",
+         "url": "https://github.com/fb55/encoding-sniffer?sponsor=1"
+       }
+     },
+@@ -2486,18 +2502,16 @@
+       }
+     },
+     "node_modules/glob": {
+-      "version": "13.0.7",
+-      "resolved": "https://registry.npmjs.org/glob/-/glob-13.0.7.tgz",
+-      "integrity": "sha512-wfsFgXQ8A3SEI9XGf7Nl3Y9l7ffSrGh7SUCT7vU/2CzYPep9kjxAn1S40F9OPKxAMGCVl7HtNlJhrCJUeUq83g==",
+-      "deprecated": "Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me",
++      "version": "15.0.5",
++      "resolved": "https://registry.npmjs.org/glob/-/glob-15.0.5.tgz",
++      "integrity": "sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==",
+       "license": "BlueOak-1.0.0",
+       "dependencies": {
+-        "minimatch": "^10.2.2",
+-        "minipass": "^7.1.3",
+-        "path-scurry": "^2.0.2"
++        "minimatch": "^11.0.13",
++        "path-scurry": "^4.1.2"
+       },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+@@ -2540,18 +2554,6 @@
+         "url": "https://github.com/fb55/entities?sponsor=1"
+       }
+     },
+-    "node_modules/iconv-lite": {
+-      "version": "0.6.3",
+-      "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
+-      "integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
+-      "license": "MIT",
+-      "dependencies": {
+-        "safer-buffer": ">= 2.1.2 < 3.0.0"
+-      },
+-      "engines": {
+-        "node": ">=0.10.0"
+-      }
+-    },
+     "node_modules/iframe-resizer": {
+       "version": "4.4.5",
+       "resolved": "https://registry.npmjs.org/iframe-resizer/-/iframe-resizer-4.4.5.tgz",
+@@ -2604,9 +2606,9 @@
+       }
+     },
+     "node_modules/linkify-it": {
+-      "version": "5.0.4",
+-      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-5.0.4.tgz",
+-      "integrity": "sha512-LQa75vMl41qm+x6IfNJ36KR9eQwd+aKPJXe7CD1o2OWJvcWdSgN82g6uIO9JA4Z0z6jn5OLe70tcWUP/5OaLlg==",
++      "version": "6.1.2",
++      "resolved": "https://registry.npmjs.org/linkify-it/-/linkify-it-6.1.2.tgz",
++      "integrity": "sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==",
+       "funding": [
+         {
+           "type": "github",
+@@ -2619,9 +2621,15 @@
+       ],
+       "license": "MIT",
+       "dependencies": {
+-        "uc.micro": "^2.0.0"
++        "uc.micro": "^3.0.0"
+       }
+     },
++    "node_modules/linkify-it/node_modules/uc.micro": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/uc.micro/-/uc.micro-3.0.0.tgz",
++      "integrity": "sha512-U3PppEkleoTnIfi8BozMx3yju3qc/L6SwqWo2Sw+54PX+PX0q9I+r1Um5HCmqD7n9VDX5/v3vQH/AjA6deDdtw==",
++      "license": "MIT"
++    },
+     "node_modules/lodash": {
+       "version": "4.18.1",
+       "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz",
+@@ -2711,29 +2719,21 @@
+       }
+     },
+     "node_modules/minimatch": {
+-      "version": "10.2.6",
+-      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
+-      "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==",
++      "version": "11.0.13",
++      "resolved": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.13.tgz",
++      "integrity": "sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==",
+       "license": "BlueOak-1.0.0",
+       "dependencies": {
+-        "brace-expansion": "^5.0.8"
++        "@isaacs/nonrecursive-glob-match": "^1.1.0",
++        "brace-expansion": "^5.0.12"
+       },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+       }
+     },
+-    "node_modules/minipass": {
+-      "version": "7.1.3",
+-      "resolved": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz",
+-      "integrity": "sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": ">=16 || 14 >=14.17"
+-      }
+-    },
+     "node_modules/ms": {
+       "version": "2.1.3",
+       "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+@@ -2837,30 +2837,17 @@
+       }
+     },
+     "node_modules/path-scurry": {
+-      "version": "2.0.2",
+-      "resolved": "https://registry.npmjs.org/path-scurry/-/path-scurry-2.0.2.tgz",
+-      "integrity": "sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==",
++      "version": "4.1.2",
++      "resolved": "https://registry.npmjs.org/path-scurry/-/path-scurry-4.1.2.tgz",
++      "integrity": "sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==",
+       "license": "BlueOak-1.0.0",
+-      "dependencies": {
+-        "lru-cache": "^11.0.0",
+-        "minipass": "^7.1.2"
+-      },
+       "engines": {
+-        "node": "18 || 20 || >=22"
++        "node": "20 || >=22"
+       },
+       "funding": {
+         "url": "https://github.com/sponsors/isaacs"
+       }
+     },
+-    "node_modules/path-scurry/node_modules/lru-cache": {
+-      "version": "11.6.0",
+-      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-11.6.0.tgz",
+-      "integrity": "sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==",
+-      "license": "BlueOak-1.0.0",
+-      "engines": {
+-        "node": "20 || >=22"
+-      }
+-    },
+     "node_modules/picocolors": {
+       "version": "1.1.1",
+       "resolved": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+@@ -3004,14 +2991,32 @@
+       }
+     },
+     "node_modules/prosemirror-view": {
+-      "version": "1.41.5",
+-      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.41.5.tgz",
+-      "integrity": "sha512-UDQbIPnDrjE8tqUBbPmCOZgtd75htE6W3r0JCmY9bL6W1iemDM37MZEKC49d+tdQ0v/CKx4gjxLoLsfkD2NiZA==",
++      "version": "1.44.4",
++      "resolved": "https://registry.npmjs.org/prosemirror-view/-/prosemirror-view-1.44.4.tgz",
++      "integrity": "sha512-en23VTenVnc5O2Mes9akMWcwuzVBSP32RLqRVH9n/aHqiVuz1dkQdDBPuE+S20HLVe7C2n66rrCgFBoHzJ7fOg==",
+       "license": "MIT",
+       "dependencies": {
+-        "prosemirror-model": "^1.20.0",
++        "prosemirror-model": "^1.25.12",
+         "prosemirror-state": "^1.0.0",
+-        "prosemirror-transform": "^1.1.0"
++        "prosemirror-transform": "^1.13.0"
++      }
++    },
++    "node_modules/prosemirror-view/node_modules/prosemirror-model": {
++      "version": "1.25.13",
++      "resolved": "https://registry.npmjs.org/prosemirror-model/-/prosemirror-model-1.25.13.tgz",
++      "integrity": "sha512-MlDMWGjYXaYOeCiO17jcybntCOzPnN+97U0809ke2QsgPtxW3n5/sD6ZKyJONUgMw1iP93ohZTjeKjnRJ7L6kQ==",
++      "license": "MIT",
++      "dependencies": {
++        "orderedmap": "^2.0.0"
++      }
++    },
++    "node_modules/prosemirror-view/node_modules/prosemirror-transform": {
++      "version": "1.13.0",
++      "resolved": "https://registry.npmjs.org/prosemirror-transform/-/prosemirror-transform-1.13.0.tgz",
++      "integrity": "sha512-vWI7Z5+bhUhc7Ntx4zLAUKKUMTMBEFtDXLU33fiWqOcyq3TMZhB0TRtQwWVVJPf45rGAB6DRxc26EJa+PaGdAA==",
++      "license": "MIT",
++      "dependencies": {
++        "prosemirror-model": "^1.21.0"
+       }
+     },
+     "node_modules/punycode.js": {
+@@ -3140,12 +3145,6 @@
+       "integrity": "sha512-UT5EDe2cu2E/6O4igUr5PSFs23nvvukicWHx6GnOPlHAiiYbzNuCRQCuiUdHJQcqKalLKlrYJnjY0ySGsXNQXQ==",
+       "license": "MIT"
+     },
+-    "node_modules/safer-buffer": {
+-      "version": "2.1.2",
+-      "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
+-      "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
+-      "license": "MIT"
+-    },
+     "node_modules/scheduler": {
+       "version": "0.23.2",
+       "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz",
+@@ -3358,19 +3357,6 @@
+       "integrity": "sha512-dpojBhNsCNN7T82Tm7k26A6G9ML3NkhDsnw9n/eoxSRlVBB4CEtIQ/KTCLI2Fwf3ataSXRhYFkQi3SlnFwPvPQ==",
+       "license": "MIT"
+     },
+-    "node_modules/whatwg-encoding": {
+-      "version": "3.1.1",
+-      "resolved": "https://registry.npmjs.org/whatwg-encoding/-/whatwg-encoding-3.1.1.tgz",
+-      "integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
+-      "deprecated": "Use @exodus/bytes instead for a more spec-conformant and faster implementation",
+-      "license": "MIT",
+-      "dependencies": {
+-        "iconv-lite": "0.6.3"
+-      },
+-      "engines": {
+-        "node": ">=18"
+-      }
+-    },
+     "node_modules/whatwg-mimetype": {
+       "version": "4.0.0",
+       "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-4.0.0.tgz",
+diff --git a/static/main-ui/package.json b/static/main-ui/package.json
+index 17f5d0c..9616719 100644
+--- a/static/main-ui/package.json
++++ b/static/main-ui/package.json
+@@ -21,5 +21,13 @@
+     "@vitejs/plugin-react": "^4.3.4",
+     "typescript": "^5.8.2",
+     "vite": "^6.2.0"
++  },
++  "overrides": {
++    "css-what": "^8.1.0",
++    "glob": "^15.0.5",
++    "minimatch": "^11.0.13",
++    "prosemirror-view": "^1.44.4",
++    "linkify-it": "^6.1.2",
++    "encoding-sniffer": "^1.0.2"
+   }
+ }
+diff --git a/vitest.config.mts b/vitest.config.mts
+index eca63a8..f5aedeb 100644
+--- a/vitest.config.mts
++++ b/vitest.config.mts
+@@ -3,5 +3,7 @@ import { defineConfig } from 'vitest/config';
+ export default defineConfig({
+   test: {
+     include: ['test/**/*.test.{ts,mjs}'],
++    // The Forge SQL mock uses node:sqlite, which Node 22 flags as experimental on every run.
++    execArgv: ['--disable-warning=ExperimentalWarning'],
+   },
+ });
+-- 
+2.43.0
+

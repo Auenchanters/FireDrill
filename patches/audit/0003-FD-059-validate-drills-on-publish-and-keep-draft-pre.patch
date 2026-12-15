@@ -1,0 +1,182 @@
+From cd2455bd66ebdac4016dc345f321e2b98af429ea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 15 Dec 2026 06:58:37 +0000
+Subject: [PATCH 3/9] FD-059: validate drills on publish and keep draft
+ previews out of readiness
+
+publishDrill now validates on the server and returns the errors, so an
+invalid draft can no longer be published by calling the resolver directly.
+finishAttempt only stores attempts on published drills, so a reviewer's
+preview of a draft no longer marks the service as drilled once published.
+Integration tests cover both, plus the unreadable-row case.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/resolvers/index.ts                      | 17 ++++++--
+ static/main-ui/src/lib/api.ts               |  4 +-
+ static/main-ui/src/lib/localPreview.ts      |  8 +++-
+ static/main-ui/src/library/DrillLibrary.tsx |  8 +++-
+ test/integration/judge-path.test.mjs        | 45 +++++++++++++++++++++
+ 5 files changed, 73 insertions(+), 9 deletions(-)
+
+diff --git a/src/resolvers/index.ts b/src/resolvers/index.ts
+index cb0e93d..4ce67ae 100644
+--- a/src/resolvers/index.ts
++++ b/src/resolvers/index.ts
+@@ -4,6 +4,7 @@ import { applyChoice, startState } from '../shared/engine';
+ import { matchIncidents } from '../shared/matcher';
+ import { readiness } from '../shared/readiness';
+ import { scoreAttempt } from '../shared/score';
++import { validateScenario } from '../shared/validate';
+ import type {
+   Debrief,
+   DrillAttempt,
+@@ -134,7 +135,9 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief>
+     mistakesMade,
+     completedAt: new Date().toISOString(),
+   };
+-  await insertAttempt(attempt);
++  // A draft preview is a review, not practice: once the draft is published under the same ID,
++  // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
++  if (drill.status === 'published') await insertAttempt(attempt);
+ 
+   let skippedKnowledge: string | null = null;
+   if (!replayed.consultedBeforeTrapOrFix) {
+@@ -170,9 +173,15 @@ resolver.define('draftDrillFromIncident', async ({ payload }) => {
+   return draftDrillFromIncident(issueKey ?? '');
+ });
+ 
+-resolver.define('publishDrill', async ({ payload }) => {
+-  const { drillId } = (payload ?? {}) as { drillId: string };
+-  const ok = await publishDrill(drillId);
++resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
++  const { drillId } = (payload ?? {}) as { drillId?: string };
++  const drill = drillId ? await getDrill(drillId) : null;
++  if (!drill) return { ok: false };
++  // The Library disables Publish for an invalid draft, but any caller can reach this resolver.
++  // A published drill feeds Live Mode comments and MCP answers, so check it here too.
++  const validation = validateScenario(drill);
++  if (!validation.ok) return { ok: false, errors: validation.errors };
++  const ok = await publishDrill(drill.drillId);
+   return { ok };
+ });
+ 
+diff --git a/static/main-ui/src/lib/api.ts b/static/main-ui/src/lib/api.ts
+index b3ac0db..b73d074 100644
+--- a/static/main-ui/src/lib/api.ts
++++ b/static/main-ui/src/lib/api.ts
+@@ -98,8 +98,8 @@ export function draftDrillFromIncident(payload: {
+ 
+ export function publishDrill(payload: {
+   drillId: string;
+-}): Promise<{ ok: boolean }> {
+-  return callResolver<{ ok: boolean }>('publishDrill', payload);
++}): Promise<{ ok: boolean; errors?: string[] }> {
++  return callResolver<{ ok: boolean; errors?: string[] }>('publishDrill', payload);
+ }
+ 
+ export function getReadiness(
+diff --git a/static/main-ui/src/lib/localPreview.ts b/static/main-ui/src/lib/localPreview.ts
+index 51fef84..e383a5e 100644
+--- a/static/main-ui/src/lib/localPreview.ts
++++ b/static/main-ui/src/lib/localPreview.ts
+@@ -172,7 +172,8 @@ export async function localInvoke<T>(
+         mistakesMade,
+         completedAt: new Date().toISOString(),
+       };
+-      store.attempts.push(attempt);
++      // Same rule as the resolver: a draft preview is not stored as practice.
++      if (drill.status === 'published') store.attempts.push(attempt);
+ 
+       let skippedKnowledge: string | null = null;
+       if (!replayed.consultedBeforeTrapOrFix) {
+@@ -199,7 +200,10 @@ export async function localInvoke<T>(
+ 
+     case 'publishDrill': {
+       const drillId = String(payload?.drillId ?? '');
+-      if (!store.drills.some((d) => d.drillId === drillId)) return { ok: false } as T;
++      const target = store.drills.find((d) => d.drillId === drillId);
++      if (!target) return { ok: false } as T;
++      const check = validateScenario(target);
++      if (!check.ok) return { ok: false, errors: check.errors } as T;
+       store.drills = store.drills.map((d) =>
+         d.drillId === drillId ? { ...d, status: 'published' } : d,
+       );
+diff --git a/static/main-ui/src/library/DrillLibrary.tsx b/static/main-ui/src/library/DrillLibrary.tsx
+index ef2ff0d..0056285 100644
+--- a/static/main-ui/src/library/DrillLibrary.tsx
++++ b/static/main-ui/src/library/DrillLibrary.tsx
+@@ -67,7 +67,13 @@ export function DrillLibrary({
+     setInfoMsg(null);
+     try {
+       const result = await publishDrill({ drillId });
+-      if (!result.ok) setError(`Could not publish ${drillId}. The drill is no longer available.`);
++      if (!result.ok) {
++        setError(
++          result.errors?.length
++            ? `Could not publish ${drillId}: ${result.errors.join(' ')}`
++            : `Could not publish ${drillId}. The drill is no longer available.`,
++        );
++      }
+       await onRefresh();
+     } catch (err) {
+       setError(err instanceof Error ? err.message : 'Could not publish drill.');
+diff --git a/test/integration/judge-path.test.mjs b/test/integration/judge-path.test.mjs
+index 00d0f77..2e965cf 100644
+--- a/test/integration/judge-path.test.mjs
++++ b/test/integration/judge-path.test.mjs
+@@ -205,6 +205,51 @@ describe('judge walkthrough, end to end', () => {
+     ]);
+   });
+ 
++  it('does not count a draft preview as practice once the draft is published (audit 15 Dec)', async () => {
++    const source = createBug(43, summary, { done: true, body: description });
++    const { drillId } = await call('draftDrillFromIncident', { issueKey: source });
++
++    // A reviewer previews the draft with a perfect run, then publishes it.
++    expect((await play(drillId, ['c1a', 'c2b', 'c3a'])).attempt.score).toBe(100);
++    expect(await listAttempts()).toEqual([]);
++    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
++
++    const [before] = await call('getReadiness');
++    expect(before.responders).toEqual([expect.objectContaining({ ...judge, drilled: false })]);
++    expect(before.lastDrillAt).toBeNull();
++
++    // A play after publication is practice and counts.
++    await play(drillId, ['c1a', 'c2b', 'c3a']);
++    const [after] = await call('getReadiness');
++    expect(after.responders).toEqual([expect.objectContaining({ ...judge, drilled: true })]);
++  });
++
++  it('refuses to publish a draft that fails validation, whoever calls the resolver (audit 15 Dec)', async () => {
++    const source = createBug(44, checkout, { done: true });
++    const broken = {
++      ...checkoutDrill, drillId: 'DRILL-130', sourceIncidentId: source, createdBy: 'human', status: 'draft',
++      targetMttrMinutes: 90,
++    };
++    expect(await insertDrill(broken)).toBe(true);
++
++    const result = await call('publishDrill', { drillId: 'DRILL-130' });
++    expect(result).toMatchObject({ ok: false, errors: [expect.stringContaining('targetMttrMinutes')] });
++    expect(await call('getDrill', { drillId: 'DRILL-130' })).toMatchObject({ status: 'draft' });
++    expect(await call('publishDrill', { drillId: 'DRILL-999' })).toEqual({ ok: false });
++    expect(await call('publishDrill', {})).toEqual({ ok: false });
++  });
++
++  it('keeps the Library working when one stored drill cannot be read (audit 15 Dec)', async () => {
++    await call('loadDemoDrills');
++    world.db.prepare(
++      "INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
++    ).run('DRILL-131', 'Broken', 'checkout-api', 'INC-1', 'published', 'human', '{not json', '2026-12-15T00:00:00Z');
++
++    expect((await call('listDrills')).map((d) => d.drillId)).toEqual(['DRILL-101', 'DRILL-102', 'DRILL-103']);
++    await expect(call('getDrill', { drillId: 'DRILL-131' })).rejects.toThrow("Drill 'DRILL-131' not found.");
++    expect((await call('getReadiness')).length).toBeGreaterThan(0);
++  });
++
+   it.each([
+     ['Resolved by: Casey', 'Verified fix:'],
+     ['Verified fix: Restart search-api.', 'distinct action'],
+-- 
+2.43.0
+
