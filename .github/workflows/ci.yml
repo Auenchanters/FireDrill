@@ -7,7 +7,13 @@ on:
 
 jobs:
   test:
+    name: test (${{ matrix.edition }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both editions ship from this repo; Marketplace drops the Confluence code paths.
+        edition: [judge, marketplace]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -15,5 +21,24 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run build:${{ matrix.edition }}
       - run: npm run typecheck
       - run: npm test
+
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            static/main-ui/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix static/main-ui
+      # The UI imports src/shared through the @shared alias, so it needs the generated edition file too.
+      - run: npm run build:judge
+      - run: npm run ui:build
+      - run: node scripts/check-listing.mjs
