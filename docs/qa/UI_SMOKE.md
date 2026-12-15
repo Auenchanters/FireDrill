@@ -9,6 +9,17 @@ npm --prefix static/main-ui run dev                                  # terminal 
 node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-smoke  # terminal 2
 ```
 
+## 15 Dec 2026 · Aayush / Claude Code · after the audit merge
+
+**28/28 checks passed** on `main` with `@forge/bridge` 7.5, Playwright 1.65 (Chromium 1255). The 28th check is new:
+the tabs move with the arrow keys and the panel is labelled by its tab. The issue panel hint now names the label
+and issue type set in Settings.
+
+**Accessibility:** `node scripts/a11y-scan.mjs` runs axe-core (WCAG rules) on the first run, War Room, debrief,
+Library, Readiness, Settings and the issue panel, in light and dark mode. 14/14 screens have no violations after
+three fixes: the tab panel sits inside `<main>`, the Readiness action column has a hidden header, and the War Room
+log timestamps rose from 4.1:1 to 5.2:1 contrast. The issue panel has a hidden `FireDrill` heading.
+
 ## 14 Dec 2026 · Satwik / Codex · FD-005 and FD-059
 
 **27/27 checks passed** against the locally built UI in headless Chromium. The test uses the in-memory
