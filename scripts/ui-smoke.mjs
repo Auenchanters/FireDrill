@@ -84,6 +84,15 @@ try {
   }));
   await shot('01-first-run');
   check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('demo'));
+  // Keyboard users move between tabs with the arrow keys, and the panel names its tab.
+  await page.getByRole('tab', { name: 'War Room' }).focus();
+  await page.keyboard.press('ArrowRight');
+  const libraryFocused = await page.getByRole('tab', { name: 'Drill Library' }).evaluate((el) => el === document.activeElement);
+  await page.keyboard.press('ArrowLeft');
+  check('tabs work with the arrow keys and label their panel',
+    libraryFocused &&
+    await page.getByRole('tab', { name: 'War Room', selected: true }).count() === 1 &&
+    await page.getByRole('tabpanel', { name: 'War Room' }).count() === 1);
   await page.getByRole('button', { name: /Load Demo Drills|Try the demo|Try demo/i }).first().click();
   // Loading the demo opens the first demo drill straight away.
   await page.locator('.wr-choice-btn').first().waitFor();

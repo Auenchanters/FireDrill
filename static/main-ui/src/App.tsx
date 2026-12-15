@@ -192,14 +192,26 @@ export function App() {
               ['readiness', 'Readiness'],
               ['settings', 'Settings'],
             ] as [TabKey, string][]
-          ).map(([key, label]) => (
+          ).map(([key, label], index, tabs) => (
             <button
               key={key}
+              id={`fd-tab-${key}`}
               type="button"
               role="tab"
               aria-selected={tab === key}
+              aria-controls="fd-tabpanel"
+              tabIndex={tab === key ? 0 : -1}
               className={`fd-tab${tab === key ? ' active' : ''}`}
               onClick={() => setTab(key)}
+              onKeyDown={(e) => {
+                const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : index + step;
+                if (target === index || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                const [next] = tabs[(target + tabs.length) % tabs.length];
+                setTab(next);
+                document.getElementById(`fd-tab-${next}`)?.focus();
+              }}
             >
               {label}
             </button>
@@ -233,61 +245,63 @@ export function App() {
       )}
 
       <main>
-        {tab === 'warroom' && (
-          <WarRoom
-            drills={drills}
-            selectedDrill={selectedDrill}
-            loading={drillsLoading}
-            error={bannerError}
-            demoBusy={demoBusy}
-            onSelectDrill={(d) => setSelectedDrill(d)}
-            onLoadDemo={() => handleLoadDemo(true)}
-            onRetry={refreshData}
-            onAttemptFinished={() => {
-              void getReadiness().then(setReadinessRows).catch(() => undefined);
-            }}
-          />
-        )}
+        <div id="fd-tabpanel" role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
+          {tab === 'warroom' && (
+            <WarRoom
+              drills={drills}
+              selectedDrill={selectedDrill}
+              loading={drillsLoading}
+              error={bannerError}
+              demoBusy={demoBusy}
+              onSelectDrill={(d) => setSelectedDrill(d)}
+              onLoadDemo={() => handleLoadDemo(true)}
+              onRetry={refreshData}
+              onAttemptFinished={() => {
+                void getReadiness().then(setReadinessRows).catch(() => undefined);
+              }}
+            />
+          )}
 
-        {tab === 'library' && (
-          <DrillLibrary
-            key={settings?.demoMode ? 'demo' : 'site'}
-            drills={drills}
-            loading={drillsLoading}
-            error={bannerError}
-            demoMode={Boolean(settings?.demoMode)}
-            demoBusy={demoBusy}
-            onPlayDrill={(d) => {
-              setSelectedDrill(d);
-              setTab('warroom');
-            }}
-            onRefresh={refreshData}
-            onLoadDemo={() => handleLoadDemo(false)}
-            onClearDemo={handleClearDemo}
-          />
-        )}
+          {tab === 'library' && (
+            <DrillLibrary
+              key={settings?.demoMode ? 'demo' : 'site'}
+              drills={drills}
+              loading={drillsLoading}
+              error={bannerError}
+              demoMode={Boolean(settings?.demoMode)}
+              demoBusy={demoBusy}
+              onPlayDrill={(d) => {
+                setSelectedDrill(d);
+                setTab('warroom');
+              }}
+              onRefresh={refreshData}
+              onLoadDemo={() => handleLoadDemo(false)}
+              onClearDemo={handleClearDemo}
+            />
+          )}
 
-        {tab === 'readiness' && (
-          <ReadinessTab
-            rows={readinessRows}
-            loading={readinessLoading}
-            error={readinessError}
-            onRetry={refreshData}
-          />
-        )}
+          {tab === 'readiness' && (
+            <ReadinessTab
+              rows={readinessRows}
+              loading={readinessLoading}
+              error={readinessError}
+              onRetry={refreshData}
+            />
+          )}
 
-        {tab === 'settings' && (
-          <SettingsTab
-            settings={settings}
-            loading={settingsLoading}
-            error={bannerError}
-            demoBusy={demoBusy}
-            onRetry={refreshData}
-            onSaved={refreshData}
-            onLoadDemo={() => handleLoadDemo(false)}
-            onClearDemo={handleClearDemo}
-          />
-        )}
+          {tab === 'settings' && (
+            <SettingsTab
+              settings={settings}
+              loading={settingsLoading}
+              error={bannerError}
+              demoBusy={demoBusy}
+              onRetry={refreshData}
+              onSaved={refreshData}
+              onLoadDemo={() => handleLoadDemo(false)}
+              onClearDemo={handleClearDemo}
+            />
+          )}
+        </div>
       </main>
     </div>
   );
