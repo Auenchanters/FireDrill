@@ -16,7 +16,7 @@ export function formatActionOutput(text: string, data: unknown): string {
 export function formatMatchDetails(
   match: MatchResult,
   resolvedByNames: string[] = [],
-  opts?: { strongThreshold?: number },
+  opts?: { strongThreshold?: number; omitDrill?: boolean },
 ): string {
   const strongThreshold = opts?.strongThreshold ?? STRONG_MATCH_SCORE;
   const header =
@@ -28,7 +28,7 @@ export function formatMatchDetails(
   ];
 
   const tail: string[] = [];
-  if (match.drillId) {
+  if (match.drillId && !opts?.omitDrill) {
     tail.push(`Practise it: ${match.drillId}.`);
   }
   if (resolvedByNames.length > 0) {
@@ -59,7 +59,8 @@ export function formatLiveModeCommentText(
   match: MatchResult,
   resolvedByNames: string[] = [],
 ): string {
-  const body = formatMatchDetails(match, resolvedByNames);
+  // The footer names the drill, so the body leaves it out (BLUEPRINT section 15, step 7).
+  const body = formatMatchDetails(match, resolvedByNames, { omitDrill: true });
   const footer = match.drillId
     ? `— FireDrill (automatic, posted once). Practise it: ${match.drillId}.`
     : '— FireDrill (automatic, posted once). No drill yet: open the FireDrill panel → Turn into drill.';

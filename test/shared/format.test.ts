@@ -68,6 +68,10 @@ describe('formatters (FD-030)', () => {
     expect(withDrill).toContain(
       '— FireDrill (automatic, posted once). Practise it: DRILL-101.',
     );
+    // Said once, in the footer; the people who fixed it stay in the body.
+    expect(withDrill.match(/Practise it/g)).toHaveLength(1);
+    expect(withDrill).toContain('People who fixed it before: Priya Nair (demo).');
+    expect(withDrill.endsWith('Practise it: DRILL-101.')).toBe(true);
 
     const withoutDrill = formatLiveModeCommentText({
       ...sampleMatch,
