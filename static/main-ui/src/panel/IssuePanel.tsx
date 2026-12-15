@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
 import type { MatchResult, ServiceReadiness } from '@shared/types';
-import { draftDrillFromIncident, getIssueMatch, getReadiness } from '../lib/api';
+import { draftDrillFromIncident, getIssueMatch, getReadiness, getSettings } from '../lib/api';
 
 interface IssuePanelProps {
   issueKey: string;
@@ -15,6 +15,8 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [draftBusy, setDraftBusy] = useState(false);
+  // How this site marks incidents, so the hint names the right label (Settings can change it).
+  const [marker, setMarker] = useState({ label: 'incident', issueType: '' });
 
   async function load() {
     setLoading(true);
@@ -24,6 +26,15 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
       setIsIncident(res.isIncident);
       const usable = usableMatches(res.matches);
       setMatches(usable);
+      if (!res.isIncident) {
+        const settings = await getSettings().catch(() => null);
+        if (settings) {
+          setMarker({
+            label: settings.incidentLabel || 'incident',
+            issueType: settings.issueTypeExists ? settings.incidentIssueType : '',
+          });
+        }
+      }
       if (res.isIncident && usable[0]?.service) {
         const svcRows = await getReadiness({ service: usable[0].service });
         setReadiness(svcRows[0] ?? null);
@@ -88,7 +99,8 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     return (
       <div className="fd-app" style={{ padding: 12 }}>
         <div className="fd-card">
-          FireDrill shows matches on incidents. Add the label <code>incident</code> to use it here.
+          FireDrill shows matches on incidents. Add the label <code>{marker.label}</code>
+          {marker.issueType ? <> or use the {marker.issueType} issue type</> : null} to use it here.
         </div>
       </div>
     );
