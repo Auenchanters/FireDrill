@@ -71,6 +71,9 @@ Aayush / Claude Code: 5-hour 43%, weekly 6%.
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
 <!-- HANDOFF-BOT:START -->
+- `8e7c3d7` · 15 Dec, 08:49 pm IST · Aayush Singh · handoff: audit commits reviewed, sample data out of the Jira bundle, Admins only ready on a branch · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
+- `88b1369` · 15 Dec, 08:48 pm IST · Aayush Singh · FD-005: smoke test waits for the Library to settle after Clear demo · 1 file(s): `scripts/ui-smoke.mjs`
+- `98bd30b` · 15 Dec, 08:48 pm IST · Aayush Singh · FD-050: the app Jira serves no longer ships the sample data · 1 file(s): `static/main-ui`
 - `c911182` · 15 Dec, 07:17 pm IST · Aayush Singh · handoff: 12 commits after the blueprint comparison, 280 tests, a11y and smoke clean, not deployed · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `114cffb` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-005: record 280 tests, the benchmark, 28/28 smoke and 14/14 accessibility · 3 file(s): `README.md`, `docs/DEVPOST.md`, `docs/qa`
 - `96f1889` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-059: bring the blueprint in line with the code · 1 file(s): `docs/BLUEPRINT.md`
