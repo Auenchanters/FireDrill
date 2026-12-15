@@ -499,7 +499,7 @@ export function servicesAfter(s: DrillScenario, state: PlayState): Record<string
 **applyChoice(choiceId):**
 1. Throw `Error('drill already resolved')` if resolved; throw if `choiceId` isn't in the current node.
 2. `clock += timeCostMinutes`; push to `path` and `log`.
-3. If `consultsKnowledge` and no trap or fix chosen yet → `consultedBeforeTrapOrFix = true`.
+3. If the choice is a `diagnostic` with `consultsKnowledge` and no trap or fix was chosen before it → `consultedBeforeTrapOrFix = true`.
 4. `cascade_trap` → add to `trapsHit`; every service in `affectedServices` → `down`.
 5. `root_fix` → `resolved = true`, `currentNodeId = null`, **all services → `healthy`**.
 6. Otherwise `currentNodeId = nextNodeId` (may stay on the same node: loops allowed).
@@ -543,7 +543,7 @@ File `src/shared/validate.ts` (P2). `validateScenario(input: unknown): Validatio
 
 Rules (each one = one unit test pass + one fail):
 1. Shape: all required fields of `DrillScenario` have the correct types. The draft service sets the source, status, authorship and allocated ID before validation.
-2. `drillId` matches `/^DRILL-\d{3,4}$/`.
+2. `drillId` matches `/^DRILL-\d{3,10}$/` (up to 10 digits fits the `VARCHAR(16)` column; audit 15 Dec).
 3. 2–6 nodes; `startNodeId` exists.
 4. Every node has 2–4 choices; choice `id`s unique across the drill.
 5. Every `nextNodeId` is either an existing node id or `null`; `null` only on `root_fix`; `root_fix` must have `null`.
@@ -712,9 +712,10 @@ Owner P4 (`src/actions/*`). Each handler:
 ```
 Best match: INC-204 (91%) — "Checkout latency +400%: Redis retry storm" on checkout-api.
 DO NOT: restart the primary DB or Redis; last time it caused a cascade to orders-api and billing-worker.
-VERIFIED FIX: set RETRY_JITTER=true in checkout-api config (runbook RB-checkout, step 4).
+VERIFIED FIX: set RETRY_JITTER=true in checkout-api config (runbook RB-checkout step 4)
 Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).
 ```
+Live Mode leaves `Practise it` out of this body because its footer names the drill (section 15), so the comment says it once.
 No match ≥ 30: `No past incident matches "<symptom>". FireDrill has <N> incidents in memory.`
 
 ---
@@ -730,9 +731,9 @@ All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through ty
 | `getDrill` | `{ drillId }` | `DrillScenario` | P5 |
 | `startAttempt` | `{ drillId }` | `PlayState` | P5 |
 | `choose` | `{ drillId, state, choiceId }` | `PlayState` (server runs `applyChoice`) | P5 |
-| `finishAttempt` | `{ drillId, state }` | `Debrief` (saves the attempt) | P5 |
+| `finishAttempt` | `{ drillId, state }` | `Debrief` (saves the attempt only for a published drill; previews are not practice) | P5 |
 | `draftDrillFromIncident` | `{ issueKey }` | `{ ok: true, drillId, title, serviceName }` or `{ ok: false, errors[] }` | FD-059 |
-| `publishDrill` | `{ drillId }` | `{ ok }` | P6 |
+| `publishDrill` | `{ drillId }` | `{ ok, errors? }` (validates on the server first) | P6 |
 | `getReadiness` | `{ service? }` | `ServiceReadiness[]` (all services if none given) | P6 |
 | `getIssueMatch` | `{ issueKey }` | `{ matches: MatchResult[], isIncident }` | P6 |
 | `loadDemoDrills` | – | `{ drills, incidents }` counts | P6 (calls P2's seeder) |
@@ -787,7 +788,7 @@ Owner P3 (`src/services/graph.ts`, `jira.ts`, `confluence.ts`).
 
 ## 17. UI spec
 
-`static/main-ui`: React 18 + Vite + TypeScript + Atlaskit (`@atlaskit/*` components, `@atlaskit/tokens`). One bundle; `App.tsx` picks the view from `getContextInfo().moduleKey`.
+`static/main-ui`: React 18 + Vite + TypeScript, styled with Atlassian design tokens (`--ds-*` CSS variables from `view.theme.enable()`, with local fallbacks). No Atlaskit component packages, to keep the bundle small. One bundle; `App.tsx` picks the view from `getContextInfo().moduleKey`.
 
 ### First run (P6): onboarding
 Shown once (until `onboarded = true`) over the project page: three short cards, then two buttons.
@@ -823,11 +824,11 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 - Short "Privacy" text: data stays in Forge SQL; no external servers; drafts need a human to publish; no people rankings.
 
 ### Issue panel (`firedrill-issue-panel`, P6)
-- If the issue is an incident (`isIncident`: type or label): best match card (incident, %, trap, fix, drill link) + "Turn into drill" button (calls `draftDrillFromIncident`; FD-059) + responders for its component.
-- Otherwise: one line "FireDrill shows matches on incidents. Add the label `incident` to use it here."
+- If the issue is an incident (`isIncident`: type or label): best match card (incident, %, trap, fix, drill ID) + "Turn into drill" button (calls `draftDrillFromIncident`; FD-059) + responders for the matched incident's service.
+- Otherwise: one line "FireDrill shows matches on incidents. Add the label `<incidentLabel>` [or use the <incidentIssueType> issue type] to use it here." (from Settings).
 
 ### Rules
-- Atlaskit everywhere except the War Room interior.
+- Jira's look (design tokens) everywhere except the War Room interior.
 - Light + dark mode via tokens.
 - Loading = skeletons; errors = section message with a retry.
 - 1280 px wide must look right; no horizontal scroll.
@@ -891,7 +892,7 @@ A local build, a git push and a Forge deployment are separate steps.
    on the map. The starting alert omits labelled answers.
 5. Recheck source access before saving. Allocate the next drill ID, set `createdBy: 'template'` and `status: 'draft'`,
    validate and insert. Retry a taken ID without replacing another draft. Return errors to the Library or issue panel.
-6. Preview records an attempt. A person checks the source, warnings and fix before publishing.
+6. Preview plays the draft with a full debrief but saves no attempt. A person checks the source, warnings and fix before publishing.
    Team members can read the draft and source key in the shared Library. Only published drills appear in the
    War Room picker or contribute to readiness and incident guidance. Current Jira text remains available independently.
    Older drills retain their original authorship.
@@ -1321,14 +1322,14 @@ and [HANDOFF.md](../HANDOFF.md) for release checks.
 
 | # | Check | Owner | Result |
 |---|---|---|---|
-| V1 | `forge lint` passes on the generated judge manifest | P1 | Verified (Forge CLI 16.1.0): `No issues found.` on both judge and marketplace manifests after adding `engine: mysql`, shortening two function keys to ≤23 chars (`find-responders-fn`, `service-readiness-fn`), and documenting `find-service-responders` in `SKILL.md`. `forge deploy` succeeded (`v2.0.0`, Runs on Atlassian eligible) |
+| V1 | `forge lint` passes on the generated judge manifest | P1 | Verified (Forge CLI 16.1.0): `No issues found.` on both judge and marketplace manifests after adding `engine: mysql`, shortening two function keys to ≤23 chars (`find-responders-fn`, `service-readiness-fn`), and (before FD-059 removed the skill) documenting `find-service-responders` in `SKILL.md`. `forge deploy` succeeded (`v2.0.0`, Runs on Atlassian eligible) |
 | V2 | Exact `sql:` manifest block from `forge module add`; `@forge/sql` query + migration API | P2 | Verified: `sql:` block requires `engine: mysql` (`- key: firedrill-db` + `engine: mysql`). `@forge/sql` API: `sql.prepare<T>(q).bindParams(...).execute()` (`{ rows }`), `migrationRunner.enqueue(name, ddl).run()` (idempotent) |
-| V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | Verified (Forge CLI 16.1.0): `key`/`source.dir`/`dependencies.tools` passes `forge lint` cleanly; `SKILL.md` body must reference every tool declared in `dependencies.tools` to avoid lint warnings |
+| V3 | `rovo:skill` accepts our block (key/source/dependencies only) | P4 | **Historical (removed 14 Dec, FD-059).** Verified (Forge CLI 16.1.0): `key`/`source.dir`/`dependencies.tools` passes `forge lint` cleanly; `SKILL.md` body must reference every tool declared in `dependencies.tools` to avoid lint warnings |
 | V4 | `app.rovo` with `tag: fdrill` passes lint | P1 | Verified (Forge CLI 16.1.0): passes `forge lint` and `forge deploy` cleanly. [Forge MCP reference](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/) checked 14 Dec. Keep `app.rovo` for deployments from 5 Jan 2027. |
-| V5 | Action payload shape (inputs as top-level properties?) | P4 | Verified live on `one-atlas-snol.atlassian.net`: Rovo called `get-incident-details` and `save-drill-scenario` with top-level inputs (`issueKey`, `scenarioJson`) cleanly |
-| V6 | Max length of a string action input (`scenarioJson`) | P4 | Verified live on `one-atlas-snol.atlassian.net`: full 3-step `DrillScenario` JSON (~3.5 KB) passed through `save-drill-scenario` (`DRILL-104`) on first try with zero truncation or retries |
+| V5 | Action payload shape (inputs as top-level properties?) | P4 | **Historical (removed 14 Dec, FD-059).** Verified live on `one-atlas-snol.atlassian.net`: Rovo called `get-incident-details` and `save-drill-scenario` with top-level inputs (`issueKey`, `scenarioJson`) cleanly |
+| V6 | Max length of a string action input (`scenarioJson`) | P4 | **Historical (removed 14 Dec, FD-059).** Verified live on `one-atlas-snol.atlassian.net`: full 3-step `DrillScenario` JSON (~3.5 KB) passed through `save-drill-scenario` (`DRILL-104`) on first try with zero truncation or retries |
 | V7 | Working Teamwork Graph query as user (responders for an issue/project); exact scopes needed | P3 | **Verified live** (FD-004, 13 Dec 2026, Pravardhan). Root `jiraWorkItem(id)` was undefined on `/graphql/twg`; switched `src/services/graph.ts` to batch `objects(ids: [ID!]!) { id data { ... on JiraWorkItem { issueId assignee { ... on AtlassianUser { accountId name } } } } }` with scopes `read:graph:issue:jira` + `read:graph:user:atlassian`. Verified live on `one-atlas-lyot.atlassian.net` (`development v3.5.0`, `PLAT-33510` / `search-api`): 5/5 invocations logged `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }`. Full details in [Graph notes](GRAPH_NOTES.md). |
-| V8 | `rovo.open` parameters to open our agent with a prompt | P6 | Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
+| V8 | `rovo.open` parameters to open our agent with a prompt | P6 | **Historical (removed 14 Dec, FD-059).** Verified via `@forge/bridge` v5 types: `rovo.open({ type: 'forge', agentKey: 'firedrill-coach-agent', agentName: 'FireDrill Incident Coach', prompt })` + `rovo.isEnabled()` |
 | V9 | External MCP enabled on team site; Claude Code lists 4 FireDrill tools | P4 | **Verified live** (FD-035, 12 Dec 2026). Claude Code 2.1.346 authenticated to the Judge endpoint and listed exactly the four read-only tools. All 8 scripted calls passed. Five searches returned INC-204 at 86% with DRILL-101. The runbook returned RB-checkout step 4. Responders and readiness both returned 2 of 5 drilled. [Redacted terminal report](evidence/fd-004-mcp.png) · [Rehearsal](MCP.md#rehearse-firedrill-in-claude-code-fd-035). **FD-059 pending** — recheck after upgrade on a site without a Rovo entitlement. |
 | V10 | Trigger event payload for `avi:jira:created:issue` | P4 | Verified live on `one-atlas-snol.atlassian.net`: creating Story `PLAT-33510` with label `incident` fired `firedrill-live-mode` (`event.issue.key`) and posted exactly 1 matching comment (`INC-204`, 89%, `DRILL-101`) |
 | V11 | Installing as admin on a fresh site works with all scopes | P1 | **Re-verified live** (13 Dec 2026, Pravardhan): `forge install --demo-site -p Jira -e development` and `-p Confluence` installed Judge `v3.0.0` cleanly on fresh site `one-atlas-lyot.atlassian.net` with all 10 updated scopes (Jira + SQL + `report:personal-data` + 2 Graph scopes `read:graph:issue:jira`/`read:graph:user:atlassian` + 3 Confluence scopes); all 4 tabs loaded cleanly alongside existing installations. |
