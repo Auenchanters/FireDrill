@@ -70,3 +70,8 @@ Optional, NOT on `main` (branch 3, in the delivery zip only):
 - Local UI smoke: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright with Chromium). Listing capture: `node docs/listing/capture.mjs --only app`.
 - `npm audit` should stay at 0 on `main`; if a new advisory appears, prefer a newer `@forge/*` release over another override.
 
+## 10. Commit log (auto-updated on every push to main; newest first)
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
+<!-- HANDOFF-BOT:START -->
+- `3e09fab` · 15 Dec, 07:33 pm IST · Apoorv  Chowdhary · Rename update-handoff.js to update-handoff.mjs · 1 file(s): `scripts/update-handoff.mjs`
+<!-- HANDOFF-BOT:END -->
