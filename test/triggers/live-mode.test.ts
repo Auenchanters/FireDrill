@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import incidentsJson from '../../src/demo/incidents.json';
+import { matchIncidents } from '../../src/shared/matcher';
 import type { IncidentMemory } from '../../src/shared/types';
 
 const getAllSettingsMock = vi.fn();
@@ -132,5 +133,30 @@ describe('live-mode trigger (FD-036)', () => {
     await liveModeHandler({ issue: { key: 'SHOP-101' } });
     expect(postJiraCommentMock).not.toHaveBeenCalled();
     expect(claimLiveCommentMock).not.toHaveBeenCalled();
+  });
+
+  it('uses the Settings threshold: a 30-59 match is silent at 60 and posts once at 40', async () => {
+    const fields = {
+      labels: ['incident'],
+      summary: 'Checkout latency spike',
+      description: 'lots of Redis timeouts',
+      components: [{ name: 'checkout-api' }],
+    };
+    // The same text and service hint Live Mode uses, so the case really sits between the two thresholds.
+    const [top] = matchIncidents(`${fields.summary}\n${fields.description}`, demoIncidents, { service: 'checkout-api' });
+    expect(top.incidentId).toBe('INC-204');
+    expect(top.score).toBeGreaterThanOrEqual(40);
+    expect(top.score).toBeLessThan(60);
+    getJiraIssueMock.mockResolvedValue({ key: 'SHOP-103', fields });
+
+    await liveModeHandler({ issue: { key: 'SHOP-103' } });
+    expect(postJiraCommentMock).not.toHaveBeenCalled();
+
+    getAllSettingsMock.mockResolvedValue({
+      demoMode: true, matchThreshold: 40, incidentIssueType: 'Incident', incidentLabel: 'incident', onboarded: true,
+    });
+    await liveModeHandler({ issue: { key: 'SHOP-103' } });
+    expect(postJiraCommentMock).toHaveBeenCalledTimes(1);
+    expect(postJiraCommentMock.mock.calls[0][1]).toContain('INC-204');
   });
 });
