@@ -4,7 +4,6 @@ import type {
   PlayState,
   ServiceReadiness,
 } from '@shared/types';
-import { localInvoke } from './localPreview';
 import type {
   ContextInfo,
   DraftOutcome,
@@ -39,6 +38,8 @@ async function callResolver<T>(
   payload?: Record<string, unknown>,
 ): Promise<T> {
   if (!isRunningInForge()) {
+    // The local preview and its sample data load only outside Jira, so the app Jira serves never ships them.
+    const { localInvoke } = await import('./localPreview');
     return localInvoke<T>(functionKey, payload);
   }
   const { invoke } = await bridge();
