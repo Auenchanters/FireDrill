@@ -172,7 +172,8 @@ export async function localInvoke<T>(
         mistakesMade,
         completedAt: new Date().toISOString(),
       };
-      store.attempts.push(attempt);
+      // Same rule as the resolver: a draft preview is not stored as practice.
+      if (drill.status === 'published') store.attempts.push(attempt);
 
       let skippedKnowledge: string | null = null;
       if (!replayed.consultedBeforeTrapOrFix) {
@@ -199,7 +200,10 @@ export async function localInvoke<T>(
 
     case 'publishDrill': {
       const drillId = String(payload?.drillId ?? '');
-      if (!store.drills.some((d) => d.drillId === drillId)) return { ok: false } as T;
+      const target = store.drills.find((d) => d.drillId === drillId);
+      if (!target) return { ok: false } as T;
+      const check = validateScenario(target);
+      if (!check.ok) return { ok: false, errors: check.errors } as T;
       store.drills = store.drills.map((d) =>
         d.drillId === drillId ? { ...d, status: 'published' } : d,
       );

@@ -32,6 +32,14 @@ describe('validateScenario (FD-014)', () => {
   });
 
   // Rule 2: drillId format
+  it('rule 2 pass: keeps accepting IDs after DRILL-9999 (audit 15 Dec)', () => {
+    const d = cloneDrill();
+    d.drillId = 'DRILL-10000';
+    expect(validateScenario(d).ok).toBe(true);
+    d.drillId = 'DRILL-12345678901';
+    expect(validateScenario(d).errors.some((e) => e.includes('3 to 10 digits'))).toBe(true);
+  });
+
   it('rule 2 pass: accepts 3 or 4 digit DRILL-### id', () => {
     const d = cloneDrill();
     d.drillId = 'DRILL-1042';
@@ -319,5 +327,59 @@ describe('validateScenario (FD-014)', () => {
     expect(res.errors.some((e) => e.includes('exceeds 90 characters'))).toBe(true);
     expect(res.errors.some((e) => e.includes('exceeds 240 characters'))).toBe(true);
     expect(res.errors.some((e) => e.includes('exceeds 280 characters'))).toBe(true);
+  });
+});
+
+// The server now validates on publish (audit 15 Dec), so every shape rule is a gate.
+// Each row breaks one field of DRILL-101 and names the message the Library shows.
+describe('validateScenario shape messages (audit 15 Dec)', () => {
+  type Mutate = (d: Record<string, any>) => void;
+  const choice = (d: Record<string, any>) => d.nodes.n1.choices[0];
+  const cases: Array<[string, Mutate, string]> = [
+    ['blank title', (d) => { d.title = '  '; }, "Field 'title' is required"],
+    ['target time as text', (d) => { d.targetMttrMinutes = '30'; }, "'targetMttrMinutes' must be a finite number"],
+    ['infinite target time', (d) => { d.targetMttrMinutes = Infinity; }, "'targetMttrMinutes' must be a finite number"],
+    ['services not a list', (d) => { d.services = {}; }, "Field 'services' must be an array"],
+    ['service without dependsOn', (d) => { d.services[0] = { name: 'x' }; }, 'Service at index 0'],
+    ['degraded not a list', (d) => { d.initialDegraded = 'checkout-api'; }, "'initialDegraded' must be an array"],
+    ['alert missing', (d) => { d.alert = 'down'; }, "Field 'alert' must be an object"],
+    ['unknown severity', (d) => { d.alert.severity = 'P1'; }, "'alert.severity' must be"],
+    ['alert without time', (d) => { d.alert.time = ''; }, "'alert.time' must be a non-empty string"],
+    ['alert without text', (d) => { delete d.alert.text; }, "'alert.text' must be a non-empty string"],
+    ['runbook not text', (d) => { d.runbookRef = 42; }, "'runbookRef' must be a string"],
+    ['unknown status', (d) => { d.status = 'live'; }, "'status' must be 'draft' or 'published'"],
+    ['unknown author', (d) => { d.createdBy = 'bot'; }, "'createdBy' must be"],
+    ['nodes not an object', (d) => { d.nodes = []; }, "Field 'nodes' must be an object"],
+    ['node not an object', (d) => { d.nodes.n9 = 'x'; }, "Node 'n9' must be an object"],
+    ['node without id', (d) => { d.nodes.n1.nodeId = ''; }, "Node 'n1' must have a non-empty string 'nodeId'"],
+    ['node without prompt', (d) => { delete d.nodes.n1.prompt; }, "Node 'n1' must have a non-empty string 'prompt'"],
+    ['node without choices', (d) => { d.nodes.n1.choices = null; }, "Node 'n1' must have a 'choices' array"],
+    ['choice not an object', (d) => { d.nodes.n1.choices[0] = 7; }, 'Node n1 choice at index 0 must be an object'],
+    ['choice without id', (d) => { choice(d).id = ''; }, "choice at index 0 must have a non-empty 'id'"],
+    ['choice without label', (d) => { choice(d).label = ''; }, "'label' must be a non-empty string"],
+    ['unknown outcome', (d) => { choice(d).outcomeType = 'guess'; }, "'outcomeType' must be"],
+    ['time cost as text', (d) => { choice(d).timeCostMinutes = '2'; }, "'timeCostMinutes' must be a finite number"],
+    ['clue not text', (d) => { choice(d).clueOrBlastMessage = null; }, "'clueOrBlastMessage' must be a string"],
+    ['affected not a list', (d) => { choice(d).affectedServices = 'x'; }, "'affectedServices' must be a string array"],
+    ['knowledge flag as text', (d) => { choice(d).consultsKnowledge = 'yes'; }, "'consultsKnowledge' must be a boolean"],
+    ['next node as number', (d) => { choice(d).nextNodeId = 2; }, "'nextNodeId' must be a string or null"],
+  ];
+
+  it.each(cases)('rejects %s', (_name, mutate, message) => {
+    const d = cloneDrill() as unknown as Record<string, any>;
+    mutate(d);
+    const res = validateScenario(d);
+    expect(res.ok).toBe(false);
+    expect(res.errors.some((e) => e.includes(message))).toBe(true);
+  });
+
+  it('accepts a runbook link and every known status and author', () => {
+    for (const status of ['draft', 'published'] as const) {
+      for (const createdBy of ['demo', 'template', 'human', 'rovo'] as const) {
+        const d = cloneDrill();
+        Object.assign(d, { status, createdBy, runbookRef: 'https://example.com/runbook' });
+        expect(validateScenario(d)).toEqual({ ok: true, errors: [] });
+      }
+    }
   });
 });

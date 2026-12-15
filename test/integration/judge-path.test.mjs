@@ -205,6 +205,51 @@ describe('judge walkthrough, end to end', () => {
     ]);
   });
 
+  it('does not count a draft preview as practice once the draft is published (audit 15 Dec)', async () => {
+    const source = createBug(43, summary, { done: true, body: description });
+    const { drillId } = await call('draftDrillFromIncident', { issueKey: source });
+
+    // A reviewer previews the draft with a perfect run, then publishes it.
+    expect((await play(drillId, ['c1a', 'c2b', 'c3a'])).attempt.score).toBe(100);
+    expect(await listAttempts()).toEqual([]);
+    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
+
+    const [before] = await call('getReadiness');
+    expect(before.responders).toEqual([expect.objectContaining({ ...judge, drilled: false })]);
+    expect(before.lastDrillAt).toBeNull();
+
+    // A play after publication is practice and counts.
+    await play(drillId, ['c1a', 'c2b', 'c3a']);
+    const [after] = await call('getReadiness');
+    expect(after.responders).toEqual([expect.objectContaining({ ...judge, drilled: true })]);
+  });
+
+  it('refuses to publish a draft that fails validation, whoever calls the resolver (audit 15 Dec)', async () => {
+    const source = createBug(44, checkout, { done: true });
+    const broken = {
+      ...checkoutDrill, drillId: 'DRILL-130', sourceIncidentId: source, createdBy: 'human', status: 'draft',
+      targetMttrMinutes: 90,
+    };
+    expect(await insertDrill(broken)).toBe(true);
+
+    const result = await call('publishDrill', { drillId: 'DRILL-130' });
+    expect(result).toMatchObject({ ok: false, errors: [expect.stringContaining('targetMttrMinutes')] });
+    expect(await call('getDrill', { drillId: 'DRILL-130' })).toMatchObject({ status: 'draft' });
+    expect(await call('publishDrill', { drillId: 'DRILL-999' })).toEqual({ ok: false });
+    expect(await call('publishDrill', {})).toEqual({ ok: false });
+  });
+
+  it('keeps the Library working when one stored drill cannot be read (audit 15 Dec)', async () => {
+    await call('loadDemoDrills');
+    world.db.prepare(
+      "INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run('DRILL-131', 'Broken', 'checkout-api', 'INC-1', 'published', 'human', '{not json', '2026-12-15T00:00:00Z');
+
+    expect((await call('listDrills')).map((d) => d.drillId)).toEqual(['DRILL-101', 'DRILL-102', 'DRILL-103']);
+    await expect(call('getDrill', { drillId: 'DRILL-131' })).rejects.toThrow("Drill 'DRILL-131' not found.");
+    expect((await call('getReadiness')).length).toBeGreaterThan(0);
+  });
+
   it.each([
     ['Resolved by: Casey', 'Verified fix:'],
     ['Verified fix: Restart search-api.', 'distinct action'],
@@ -567,6 +612,80 @@ describe('judge walkthrough, end to end', () => {
     world.db.exec('DROP TABLE drills; DROP TABLE live_comments');
     await expect(insertDrill(checkoutDrill)).rejects.toThrow('no such table');
     await expect(claimLiveComment('OPS-1', 'INC-204')).rejects.toThrow('no such table');
+  });
+
+  it('saves settings within their limits and ignores values it cannot use', async () => {
+    expect(await call('getSettings')).toMatchObject({
+      demoMode: false, matchThreshold: 60, incidentIssueType: 'Incident', incidentLabel: 'incident',
+      onboarded: false, issueTypeExists: false, availableIssueTypes: ['Bug', 'Task'], appId: 'app/test',
+    });
+
+    expect(await call('saveSettings', {
+      matchThreshold: 12, incidentIssueType: '  bug ', incidentLabel: ' sev ', onboarded: true,
+    })).toEqual({ ok: true });
+    expect(await call('getSettings')).toMatchObject({
+      matchThreshold: 40, incidentIssueType: 'bug', incidentLabel: 'sev', onboarded: true,
+      issueTypeExists: true,
+    });
+
+    await call('saveSettings', { matchThreshold: 500 });
+    expect((await call('getSettings')).matchThreshold).toBe(90);
+    await call('saveSettings', { matchThreshold: 66.6 });
+    expect((await call('getSettings')).matchThreshold).toBe(67);
+
+    // Blank text, a threshold that is not a number and values of the wrong type change nothing.
+    await call('saveSettings', {
+      matchThreshold: Number.NaN, incidentIssueType: '   ', incidentLabel: '', demoMode: 'yes', onboarded: 1,
+    });
+    expect(await call('getSettings')).toMatchObject({
+      matchThreshold: 67, incidentIssueType: 'bug', incidentLabel: 'sev', demoMode: false, onboarded: true,
+    });
+  });
+
+  it('tells the UI where it is running and whether demo mode is on', async () => {
+    const context = (extension) => resolver(
+      { call: { functionKey: 'getContextInfo', payload: {} },
+        context: { cloudId: 'cloud-1', moduleKey: 'firedrill-panel', extension } },
+      { principal: { accountId: judge.accountId } });
+    expect(await context({ issue: { key: 'OPS-7' }, project: { key: 'OPS' } })).toEqual({
+      moduleKey: 'firedrill-panel', issueKey: 'OPS-7', projectKey: 'OPS', appId: 'app/test',
+      isJudgeEdition: isJudgeEdition(), demoMode: false,
+    });
+    await call('saveSettings', { demoMode: true });
+    const bare = await context(undefined);
+    expect(bare).toMatchObject({ moduleKey: 'firedrill-panel', demoMode: true });
+    expect(bare.issueKey ?? null).toBeNull();
+    expect(bare.projectKey ?? null).toBeNull();
+  });
+
+  it('refuses to play a drill that does not exist or an attempt that has not finished', async () => {
+    for (const functionKey of ['getDrill', 'startAttempt', 'choose', 'finishAttempt']) {
+      await expect(call(functionKey, { drillId: 'DRILL-404', state: { path: [] }, choiceId: 'c1a' }))
+        .rejects.toThrow("Drill 'DRILL-404' not found.");
+    }
+    await call('loadDemoDrills');
+    const seeded = (await listAttempts()).length;
+    let state = await call('startAttempt', { drillId: 'DRILL-101' });
+    state = await call('choose', { drillId: 'DRILL-101', state, choiceId: 'c1a' });
+    await expect(call('finishAttempt', { drillId: 'DRILL-101', state }))
+      .rejects.toThrow('Drill attempt is not yet resolved.');
+    expect(await listAttempts()).toHaveLength(seeded);
+  });
+
+  it('lists demo incidents only while demo mode is on and Jira has none', async () => {
+    expect(await call('listIncidentIssues')).toEqual([]);
+    await call('loadDemoDrills'); // Saves the demo incidents and turns demo mode on.
+    const demo = await call('listIncidentIssues');
+    expect(demo.length).toBeGreaterThan(0);
+    expect(demo.every((i) => i.resolved === true && typeof i.key === 'string' && i.summary)).toBe(true);
+
+    await call('saveSettings', { demoMode: false });
+    expect(await call('listIncidentIssues')).toEqual([]);
+
+    // Real Jira incidents always win over the demo list.
+    await call('saveSettings', { demoMode: true });
+    const source = createBug(70, summary, { done: true, body: description });
+    expect(await call('listIncidentIssues')).toEqual([{ key: source, summary, resolved: true }]);
   });
 
   describe('weekly personal data report', () => {

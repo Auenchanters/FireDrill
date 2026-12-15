@@ -42,7 +42,9 @@ async function callResolver<T>(
     return localInvoke<T>(functionKey, payload);
   }
   const { invoke } = await bridge();
-  return invoke<T>(functionKey, payload);
+  // @forge/bridge 6+ types the result as `T | { body: T; metadata }`. The wrapped shape only comes
+  // back when a metadata argument is passed, and FireDrill never passes one, so the body is `T`.
+  return (await invoke<T>(functionKey, payload)) as T;
 }
 
 export async function enableJiraTheme(): Promise<void> {
@@ -98,8 +100,8 @@ export function draftDrillFromIncident(payload: {
 
 export function publishDrill(payload: {
   drillId: string;
-}): Promise<{ ok: boolean }> {
-  return callResolver<{ ok: boolean }>('publishDrill', payload);
+}): Promise<{ ok: boolean; errors?: string[] }> {
+  return callResolver<{ ok: boolean; errors?: string[] }>('publishDrill', payload);
 }
 
 export function getReadiness(

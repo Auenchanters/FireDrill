@@ -67,7 +67,13 @@ export function DrillLibrary({
     setInfoMsg(null);
     try {
       const result = await publishDrill({ drillId });
-      if (!result.ok) setError(`Could not publish ${drillId}. The drill is no longer available.`);
+      if (!result.ok) {
+        setError(
+          result.errors?.length
+            ? `Could not publish ${drillId}: ${result.errors.join(' ')}`
+            : `Could not publish ${drillId}. The drill is no longer available.`,
+        );
+      }
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish drill.');

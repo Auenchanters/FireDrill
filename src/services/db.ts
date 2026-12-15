@@ -172,7 +172,17 @@ export async function getDrill(id: string): Promise<DrillScenario | null> {
     .bindParams(id)
     .execute();
   if (res.rows.length === 0) return null;
-  return JSON.parse(res.rows[0].json) as DrillScenario;
+  return parseDrillRow(res.rows[0]);
+}
+
+// One unreadable row must not take down the Library, Readiness and MCP answers with it.
+function parseDrillRow(row: DrillRow): DrillScenario | null {
+  const drill = safeJsonParse<DrillScenario | null>(row.json, null);
+  if (!drill || typeof drill !== 'object') {
+    console.warn(`Skipping drill ${row.drill_id}: its stored JSON cannot be read.`);
+    return null;
+  }
+  return drill;
 }
 
 export async function listDrills(filter?: {
@@ -198,7 +208,7 @@ export async function listDrills(filter?: {
   );
   if (params.length > 0) stmt.bindParams(...params);
   const res = await stmt.execute();
-  return res.rows.map((r) => JSON.parse(r.json) as DrillScenario);
+  return res.rows.flatMap((r) => parseDrillRow(r) ?? []);
 }
 
 const INSERT_DRILL = `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)

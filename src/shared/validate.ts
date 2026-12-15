@@ -14,7 +14,8 @@ const VALID_CHOICE_TYPES = new Set<ChoiceType>([
 ]);
 const VALID_STATUSES = new Set(['draft', 'published']);
 const VALID_CREATED_BY = new Set(['demo', 'template', 'human', 'rovo']);
-const DRILL_ID_RE = /^DRILL-\d{3,4}$/;
+// nextDrillId keeps counting past DRILL-9999; the database column holds up to 10 digits.
+const DRILL_ID_RE = /^DRILL-\d{3,10}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -387,7 +388,7 @@ export function validateScenario(input: unknown): ValidationResult {
 
   if (!DRILL_ID_RE.test(scenario.drillId)) {
     errors.push(
-      `drillId '${scenario.drillId}' must match DRILL-### or DRILL-####.`,
+      `drillId '${scenario.drillId}' must be DRILL- followed by 3 to 10 digits.`,
     );
   }
 

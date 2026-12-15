@@ -4,6 +4,7 @@ import { applyChoice, startState } from '../shared/engine';
 import { matchIncidents } from '../shared/matcher';
 import { readiness } from '../shared/readiness';
 import { scoreAttempt } from '../shared/score';
+import { validateScenario } from '../shared/validate';
 import type {
   Debrief,
   DrillAttempt,
@@ -134,7 +135,9 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
     mistakesMade,
     completedAt: new Date().toISOString(),
   };
-  await insertAttempt(attempt);
+  // A draft preview is a review, not practice: once the draft is published under the same ID,
+  // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
+  if (drill.status === 'published') await insertAttempt(attempt);
 
   let skippedKnowledge: string | null = null;
   if (!replayed.consultedBeforeTrapOrFix) {
@@ -170,9 +173,15 @@ resolver.define('draftDrillFromIncident', async ({ payload }) => {
   return draftDrillFromIncident(issueKey ?? '');
 });
 
-resolver.define('publishDrill', async ({ payload }) => {
-  const { drillId } = (payload ?? {}) as { drillId: string };
-  const ok = await publishDrill(drillId);
+resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
+  const { drillId } = (payload ?? {}) as { drillId?: string };
+  const drill = drillId ? await getDrill(drillId) : null;
+  if (!drill) return { ok: false };
+  // The Library disables Publish for an invalid draft, but any caller can reach this resolver.
+  // A published drill feeds Live Mode comments and MCP answers, so check it here too.
+  const validation = validateScenario(drill);
+  if (!validation.ok) return { ok: false, errors: validation.errors };
+  const ok = await publishDrill(drill.drillId);
   return { ok };
 });
 
