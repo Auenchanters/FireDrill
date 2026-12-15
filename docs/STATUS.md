@@ -37,7 +37,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | done (2ea5dbd) | Section 10 |
+| FD-020 | `normalise` + `matchIncidents` + must-pass tests | 13 Dec | done (2ea5dbd) | Section 10 · `f3431ca` (Aayush, 15 Dec): benchmark, 19/19 top-1, 0 false matches, [results](qa/MATCHER_BENCHMARK.md) |
 | FD-021 | `readiness()` + tests | 14 Dec | done (5ad831c) | Section 11. Never sort by score |
 | FD-022 | `jira.ts`: issue, JQL, comment, ADF→text, `isIncident` | 15 Dec | done (62ab4e5) | Verified live on `one-atlas-snol.atlassian.net` (`issuetype` detection, `isIncident` label fallback on `PLAT-33510`, ADF comment posted) |
 | FD-023 | `graph.ts`: responders for a service (as user) | 15 Dec | done (5a89163) | Follow-up `8165dbe` uses Jira when Graph rows have missing or conflicting identifiers or competing assignees. 23 responder tests passed. Live check pending for this revision. Switched `src/services/graph.ts` to batch `objects(ids: [ID!]!) { id data { ... on JiraWorkItem { issueId assignee { ... on AtlassianUser { accountId name } } } } }` and verified V7 live on `one-atlas-lyot.atlassian.net` (`v3.5.0`, 13 Dec: `issues: 1, responders: 1, errors: 0` × 5; [GRAPH_NOTES.md](GRAPH_NOTES.md)). |
@@ -72,7 +72,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Task | Due | Status | Notes |
 |---|---|---|---|---|
-| FD-050 | `static/main-ui` (React + Vite + Atlaskit), `App.tsx` routing, tabs, `api.ts` | 13 Dec | done (ecd7769) | `npm run ui:build` passes; V8 verified in `@forge/bridge` v5. Branch `claude/firedrill-forge-bridge-7` moves to v7.5: re-verify V8 after its dev deploy |
+| FD-050 | `static/main-ui` (React + Vite, design tokens), `App.tsx` routing, tabs, `api.ts` | 13 Dec | done (ecd7769) | `npm run ui:build` passes; V8 verified in `@forge/bridge` v5. Branch `claude/firedrill-forge-bridge-7` moves to v7.5: re-verify V8 after its dev deploy · `1438ddc`, `ceb2a49` (Aayush, 15 Dec): keyboard tabs, axe 14/14 screens clean |
 | FD-051 | Drill Library | 16 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`DRILL-101..103` Published + Rovo draft `DRILL-104` with validation ticks, Preview, Publish) |
 | FD-052 | Readiness tab | 17 Dec | done (ecd7769) | Verified live on `one-atlas-snol.atlassian.net` (`checkout-api` 2/5, `auth-service` 0/3, `webhook-worker` 2/2, blame-free) |
 | FD-053 | Issue panel | 17 Dec | done (062f26f) | Verified live on `PLAT-33510` (`INC-204` 89%) and `one-atlas-lyot.atlassian.net` `PLAT-33511` (`PLAT-33510` 80%, `Who knows search-api 1/1`, `v3.5.0` dev / `v3.0.0` prod, 13 Dec). |
