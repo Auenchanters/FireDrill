@@ -101,6 +101,11 @@ describe('validateScenario (FD-014)', () => {
     const res = validateScenario(d);
     expect(res.ok).toBe(false);
     expect(res.errors.some((e) => e.includes('between 2 and 6 nodes'))).toBe(true);
+
+    // Upper bound: 7 nodes.
+    const big = cloneDrill();
+    for (let i = 4; i <= 7; i++) big.nodes[`n${i}`] = { ...big.nodes.n3 };
+    expect(validateScenario(big).errors.some((e) => e.includes('between 2 and 6 nodes (found 7)'))).toBe(true);
     expect(res.errors.some((e) => e.includes("startNodeId 'n99'"))).toBe(true);
   });
 
@@ -116,6 +121,13 @@ describe('validateScenario (FD-014)', () => {
     const res = validateScenario(d);
     expect(res.ok).toBe(false);
     expect(res.errors.some((e) => e.includes('between 2 and 4 choices'))).toBe(true);
+
+    // Upper bound: 5 choices on one node.
+    const wide = cloneDrill();
+    const extra = { ...wide.nodes.n1.choices[0], id: 'c1z' };
+    wide.nodes.n1.choices = [...wide.nodes.n1.choices, extra].slice(0, 5);
+    while (wide.nodes.n1.choices.length < 5) wide.nodes.n1.choices.push({ ...extra, id: `c1z${wide.nodes.n1.choices.length}` });
+    expect(validateScenario(wide).errors.some((e) => e.includes('between 2 and 4 choices (found 5)'))).toBe(true);
     expect(res.errors.some((e) => e.includes('duplicate choice id'))).toBe(true);
   });
 
