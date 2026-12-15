@@ -28,7 +28,7 @@ const service = 'search-api';
 const user = { allowGraph: true, cloudId: 'site-1' };
 const settings = {
   demoMode: false, incidentIssueType: 'Incident', incidentLabel: 'incident',
-  matchThreshold: 60, onboarded: true,
+  matchThreshold: 60, onboarded: true, adminOnly: false,
 };
 const fallback = { accountId: 'a', displayName: 'Alex', isDemo: false };
 

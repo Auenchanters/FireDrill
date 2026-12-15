@@ -13,6 +13,8 @@ export interface SettingsMap {
   incidentIssueType: string;
   incidentLabel: string;
   onboarded: boolean;
+  // Optional: only Jira admins may publish, change settings or load/clear demo data.
+  adminOnly: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsMap = {
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   incidentIssueType: 'Incident',
   incidentLabel: 'incident',
   onboarded: false,
+  adminOnly: false,
 };
 
 // Each installation has its own database, so each one needs its own migration run.
@@ -527,6 +530,7 @@ export async function getAllSettings(): Promise<SettingsMap> {
       map.get('incidentIssueType') || DEFAULT_SETTINGS.incidentIssueType,
     incidentLabel: map.get('incidentLabel') || DEFAULT_SETTINGS.incidentLabel,
     onboarded: map.get('onboarded') === 'true',
+    adminOnly: map.get('adminOnly') === 'true',
   };
 }
 

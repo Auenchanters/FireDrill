@@ -18,6 +18,10 @@ export interface FireDrillSettings {
   issueTypeExists: boolean;
   availableIssueTypes?: string[];
   appId?: string;
+  /** Only Jira admins may publish, change settings or load/clear demo data. */
+  adminOnly?: boolean;
+  /** Whether the signed-in user may do those things right now. */
+  canManage?: boolean;
 }
 
 export interface IncidentIssueOption {

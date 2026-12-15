@@ -18,8 +18,9 @@ acknowledge reports within 72 hours.
   can open FireDrill on the site. **Live Mode** runs as the app and only names incidents from the new issue's own
   project, but it can still name one hidden by issue-level security. Review both before using FireDrill on a site
   with restricted projects.
-- Any user who can open FireDrill can publish drafts, change its settings and load or clear demo data. There is no
-  separate admin role yet.
+- By default, any user who can open FireDrill can publish drafts, change its settings and load or clear demo data.
+  A Jira admin can turn on **Admins only** in Settings so that only Jira admins (global "Administer Jira"
+  permission, checked as the signed-in user) can do those four things. Drafting and playing stay open to everyone.
 - The MCP server exposes **only read-only** tools. Drafting a drill is available only from the Jira screens
   (**Turn into drill**), as the signed-in user; drafts are built with fixed rules (no AI), validated, and saved as
   drafts until a person publishes them.

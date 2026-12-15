@@ -30,6 +30,8 @@ export function SettingsTab({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<'ok' | 'err'>('ok');
   const [copied, setCopied] = useState(false);
+  const [accessBusy, setAccessBusy] = useState(false);
+  const [accessMsg, setAccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (!settings) return;
@@ -87,6 +89,22 @@ export function SettingsTab({
     }
   }
 
+  // Older servers do not send canManage; treat that as "allowed", as before.
+  const canManage = settings.canManage !== false;
+
+  async function handleAdminOnly(next: boolean) {
+    setAccessBusy(true);
+    setAccessMsg(null);
+    try {
+      await saveSettings({ adminOnly: next });
+      await onSaved();
+    } catch (err) {
+      setAccessMsg(err instanceof Error ? err.message : 'Could not change who can manage FireDrill.');
+    } finally {
+      setAccessBusy(false);
+    }
+  }
+
   async function copyMcpUrl() {
     try {
       await navigator.clipboard.writeText(mcpUrl);
@@ -99,6 +117,15 @@ export function SettingsTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {!canManage && (
+        <div className="fd-section-msg" role="status">
+          <span>
+            &quot;Admins only&quot; is on, so only Jira admins can change these settings, publish drills
+            or load and clear demo data. You can still draft and play drills.
+          </span>
+        </div>
+      )}
+
       <form className="fd-card" onSubmit={(e) => void handleSave(e)}>
         <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>
           Incident detection &amp; Live Mode
@@ -170,7 +197,7 @@ export function SettingsTab({
         </div>
 
         <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button type="submit" className="fd-btn fd-btn-primary" disabled={saving}>
+          <button type="submit" className="fd-btn fd-btn-primary" disabled={saving || !canManage}>
             {saving ? 'Saving…' : 'Save settings'}
           </button>
           {statusMsg && (
@@ -194,7 +221,7 @@ export function SettingsTab({
           <button
             type="button"
             className="fd-btn fd-btn-primary"
-            disabled={demoBusy}
+            disabled={demoBusy || !canManage}
             onClick={() => void onLoadDemo()}
           >
             {demoBusy ? 'Working…' : 'Load Demo Drills'}
@@ -202,12 +229,34 @@ export function SettingsTab({
           <button
             type="button"
             className="fd-btn fd-btn-danger"
-            disabled={demoBusy}
+            disabled={demoBusy || !canManage}
             onClick={() => void onClearDemo()}
           >
             {demoBusy ? 'Working…' : 'Clear demo data'}
           </button>
         </div>
+      </div>
+
+      <div className="fd-card">
+        <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>Who can manage FireDrill</h3>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 13 }}>
+          <input
+            type="checkbox"
+            checked={Boolean(settings.adminOnly)}
+            disabled={accessBusy}
+            onChange={(e) => void handleAdminOnly(e.target.checked)}
+          />
+          <span>
+            <strong>Admins only.</strong> Only Jira admins can publish drills, change these settings and load
+            or clear demo data. Everyone can still draft and play drills. Turning this on or off also takes a
+            Jira admin.
+          </span>
+        </label>
+        {accessMsg && (
+          <p className="fd-status-err" role="alert" style={{ margin: '10px 0 0' }}>
+            {accessMsg}
+          </p>
+        )}
       </div>
 
       <div className="fd-card">

@@ -20,6 +20,7 @@ import {
   listDrills,
   publishDrill,
   setSetting,
+  type SettingsMap,
 } from '../services/db';
 import { clearDemo, getAllDemoServices, loadDemo } from '../services/demo';
 import { draftDrillFromIncident } from '../services/drafting';
@@ -33,6 +34,7 @@ import {
   getJiraIssue,
   getSiteIssueTypes,
   isIncident,
+  isJiraAdmin,
   listRecentIncidentIssues,
 } from '../services/jira';
 
@@ -44,6 +46,20 @@ function extractAppId(): string | undefined {
     return ctx?.appAri ? String(ctx.appAri) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+// With "Admins only" on, publishing, settings and demo data are limited to Jira admins.
+// Off by default, so every user who can open FireDrill can manage it (SECURITY.md).
+async function canManage(settings: SettingsMap): Promise<boolean> {
+  return !settings.adminOnly || (await isJiraAdmin());
+}
+
+async function assertCanManage(action: string): Promise<void> {
+  if (!(await canManage(await getAllSettings()))) {
+    throw new Error(
+      `Only Jira admins can ${action} while "Admins only" is on in FireDrill settings.`,
+    );
   }
 }
 
@@ -60,6 +76,7 @@ resolver.define('getContextInfo', async ({ context }) => {
     appId: extractAppId(),
     isJudgeEdition: isJudgeEdition(),
     demoMode: settings.demoMode,
+    canManage: await canManage(settings),
   };
 });
 
@@ -174,6 +191,7 @@ resolver.define('draftDrillFromIncident', async ({ payload }) => {
 });
 
 resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
+  await assertCanManage('publish drills');
   const { drillId } = (payload ?? {}) as { drillId?: string };
   const drill = drillId ? await getDrill(drillId) : null;
   if (!drill) return { ok: false };
@@ -247,10 +265,12 @@ resolver.define('getIssueMatch', async ({ payload }) => {
 });
 
 resolver.define('loadDemoDrills', async () => {
+  await assertCanManage('load demo data');
   return loadDemo();
 });
 
 resolver.define('clearDemo', async () => {
+  await assertCanManage('clear demo data');
   return clearDemo();
 });
 
@@ -268,6 +288,7 @@ resolver.define('getSettings', async () => {
     issueTypeExists,
     availableIssueTypes: issueTypes,
     appId: extractAppId(),
+    canManage: await canManage(settings),
   };
 });
 
@@ -278,7 +299,18 @@ resolver.define('saveSettings', async ({ payload }) => {
     incidentIssueType?: string;
     incidentLabel?: string;
     onboarded?: boolean;
+    adminOnly?: boolean;
   };
+  // Dismissing the onboarding banner is the one change every user may still make.
+  const onlyOnboarding = Object.keys(p).every((k) => k === 'onboarded');
+  if (!onlyOnboarding) await assertCanManage('change settings');
+  if (typeof p.adminOnly === 'boolean') {
+    // Turning the switch on or off always takes a Jira admin, so nobody locks the site out by accident.
+    if (!(await isJiraAdmin())) {
+      throw new Error('Only Jira admins can turn "Admins only" on or off.');
+    }
+    await setSetting('adminOnly', String(p.adminOnly));
+  }
   if (typeof p.demoMode === 'boolean') {
     await setSetting('demoMode', String(p.demoMode));
   }

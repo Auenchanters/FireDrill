@@ -393,3 +393,23 @@ export async function postJiraComment(
     return false;
   }
 }
+
+// Jira's global "Administer Jira" permission for the signed-in user. Used by the optional
+// "Admins only" setting. Fails closed: any error or unexpected answer means "not an admin".
+// GET /rest/api/3/mypermissions needs read:jira-work, which the manifest already has.
+export async function isJiraAdmin(): Promise<boolean> {
+  try {
+    const res = await api.asUser().requestJira(
+      route`/rest/api/3/mypermissions?permissions=ADMINISTER`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) return false;
+    const body = (await res.json()) as {
+      permissions?: Record<string, { havePermission?: unknown }>;
+    };
+    return body.permissions?.ADMINISTER?.havePermission === true;
+  } catch (err) {
+    console.warn('isJiraAdmin failed:', err);
+    return false;
+  }
+}

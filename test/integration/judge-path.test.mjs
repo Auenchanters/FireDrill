@@ -64,6 +64,10 @@ vi.mock('@forge/api', () => {
       return accountId === null || !readers || readers.has(accountId);
     }
     if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }, { name: 'Task' }]);
+    if (path === '/rest/api/3/mypermissions?permissions=ADMINISTER') {
+      if (world.permissionStatus) return { ok: false, status: world.permissionStatus };
+      return ok({ permissions: { ADMINISTER: { havePermission: world.admins.has(accountId) } } });
+    }
     if (path === '/rest/api/3/search/jql') {
       const { jql } = JSON.parse(init.body);
       const component = /component = "([^"]+)"/.exec(jql)?.[1];
@@ -146,6 +150,7 @@ describe('judge walkthrough, end to end', () => {
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
       links: new Map(), confluence: vi.fn(async () => ({ ok: false, status: 403 })),
       afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
+      admins: new Set(), permissionStatus: 0,
     });
   });
 
@@ -649,7 +654,7 @@ describe('judge walkthrough, end to end', () => {
       { principal: { accountId: judge.accountId } });
     expect(await context({ issue: { key: 'OPS-7' }, project: { key: 'OPS' } })).toEqual({
       moduleKey: 'firedrill-panel', issueKey: 'OPS-7', projectKey: 'OPS', appId: 'app/test',
-      isJudgeEdition: isJudgeEdition(), demoMode: false,
+      isJudgeEdition: isJudgeEdition(), demoMode: false, canManage: true,
     });
     await call('saveSettings', { demoMode: true });
     const bare = await context(undefined);
@@ -686,6 +691,63 @@ describe('judge walkthrough, end to end', () => {
     await call('saveSettings', { demoMode: true });
     const source = createBug(70, summary, { done: true, body: description });
     expect(await call('listIncidentIssues')).toEqual([{ key: source, summary, resolved: true }]);
+  });
+
+  describe('"Admins only" setting (audit 15 Dec, optional)', () => {
+    const admin = 'admin-1';
+    const member = 'member-2';
+    const denied = /Only Jira admins can/;
+
+    it('is off by default, so every user can manage FireDrill as before', async () => {
+      expect(await call('getSettings', {}, member)).toMatchObject({ adminOnly: false, canManage: true });
+      await call('loadDemoDrills', {}, member);
+      await call('saveSettings', { matchThreshold: 70 }, member);
+      await call('clearDemo', {}, member);
+    });
+
+    it('takes a Jira admin to turn it on or off', async () => {
+      world.admins.add(admin);
+      await expect(call('saveSettings', { adminOnly: true }, member)).rejects.toThrow(denied);
+      expect((await call('getSettings', {}, admin)).adminOnly).toBe(false);
+      await call('saveSettings', { adminOnly: true }, admin);
+      expect(await call('getSettings', {}, admin)).toMatchObject({ adminOnly: true, canManage: true });
+      await expect(call('saveSettings', { adminOnly: false }, member)).rejects.toThrow(denied);
+      await call('saveSettings', { adminOnly: false }, admin);
+      expect((await call('getSettings', {}, member)).canManage).toBe(true);
+    });
+
+    it('lets only admins publish, change settings and load or clear demo data while on', async () => {
+      world.admins.add(admin);
+      await call('saveSettings', { adminOnly: true }, admin);
+      const source = createBug(80, summary, { done: true, body: description });
+      // Drafting, playing and dismissing the welcome banner stay open to everyone.
+      const { drillId } = await call('draftDrillFromIncident', { issueKey: source }, member);
+      expect(await call('getSettings', {}, member)).toMatchObject({ adminOnly: true, canManage: false });
+      await call('saveSettings', { onboarded: true }, member);
+
+      await expect(call('publishDrill', { drillId }, member)).rejects.toThrow(denied);
+      await expect(call('saveSettings', { matchThreshold: 80 }, member)).rejects.toThrow(denied);
+      await expect(call('loadDemoDrills', {}, member)).rejects.toThrow(denied);
+      await expect(call('clearDemo', {}, member)).rejects.toThrow(denied);
+      expect(await call('getDrill', { drillId }, member)).toMatchObject({ status: 'draft' });
+      expect((await call('getSettings', {}, member)).matchThreshold).toBe(60);
+
+      expect(await call('publishDrill', { drillId }, admin)).toEqual({ ok: true });
+      await call('saveSettings', { matchThreshold: 80 }, admin);
+      expect((await call('getSettings', {}, member)).matchThreshold).toBe(80);
+      const debrief = await play(drillId, ['c1a', 'c2b', 'c3a'], member);
+      expect(debrief.attempt.score).toBe(100);
+    });
+
+    it('treats a failed permission check as "not an admin"', async () => {
+      world.admins.add(admin);
+      await call('saveSettings', { adminOnly: true }, admin);
+      world.permissionStatus = 503;
+      expect((await call('getSettings', {}, admin)).canManage).toBe(false);
+      await expect(call('loadDemoDrills', {}, admin)).rejects.toThrow(denied);
+      world.permissionStatus = 0;
+      await call('loadDemoDrills', {}, admin);
+    });
   });
 
   describe('weekly personal data report', () => {

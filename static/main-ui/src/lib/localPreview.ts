@@ -69,6 +69,8 @@ const store = {
     issueTypeExists: true,
     availableIssueTypes: ['Incident', 'Bug', 'Task', 'Story'],
     appId: 'local-preview',
+    adminOnly: false,
+    canManage: true, // The person running the local preview is treated as a Jira admin.
   } as FireDrillSettings,
 };
 

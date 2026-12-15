@@ -27,7 +27,7 @@ vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
 
 const settings = {
   demoMode: true, matchThreshold: 60, incidentIssueType: 'Incident',
-  incidentLabel: 'incident', onboarded: true,
+  incidentLabel: 'incident', onboarded: true, adminOnly: false,
 };
 
 function unpack(output: string) {

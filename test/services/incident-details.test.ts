@@ -29,7 +29,7 @@ vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
 
 const settings = {
   demoMode: false, matchThreshold: 60, incidentIssueType: 'Incident',
-  incidentLabel: 'incident', onboarded: true,
+  incidentLabel: 'incident', onboarded: true, adminOnly: false,
 };
 const saved: IncidentMemory = {
   id: 'OPS-7', jiraIssueKey: 'OPS-7', service: 'search-api',

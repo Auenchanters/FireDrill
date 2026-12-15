@@ -15,7 +15,7 @@ vi.mock('../../src/services/incidents', () => ({
 
 const settings = {
   demoMode: false, matchThreshold: 60, incidentIssueType: 'Incident',
-  incidentLabel: 'incident', onboarded: true,
+  incidentLabel: 'incident', onboarded: true, adminOnly: false,
 };
 
 async function getReadiness(payload: Record<string, unknown> = {}) {
