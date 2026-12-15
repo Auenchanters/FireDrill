@@ -89,7 +89,7 @@ Trigger: the 5-hour or the weekly usage limit reaches **95%** (Claude Code's usa
 - Graph scopes are per object type: `read:graph:issue:jira`, `read:graph:user:atlassian`, etc.
 - `rovo:mcp` lists `tools:`; `app.rovo` tag max 8 chars (`fdrill`); description max 100 chars.
 - No external servers, no fetch to non-Atlassian hosts, no Forge LLM calls, no Rovo agent (paid). No AI at all.
-- Node 22 runtime. TypeScript. React + Vite + Atlaskit. The War Room interior is a dark custom design.
+- Node 22 runtime. TypeScript. React + Vite, styled with Atlassian design tokens. The War Room interior is a dark custom design.
 
 ## How to work
 
