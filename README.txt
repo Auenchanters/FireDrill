@@ -1,4 +1,4 @@
-FireDrill clean build with team handoff, 15 Dec 2026, 6:11 PM IST. main is still at 167b86f.
+FireDrill clean build with team handoff 
 
 Start with HANDOFF.md (where things stand, next steps, who owns each), then HOW_TO_PUSH.md.
 MD_FILES.md lists every Markdown file in the repo and what it's for.
