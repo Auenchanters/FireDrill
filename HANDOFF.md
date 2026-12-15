@@ -69,6 +69,19 @@ Aayush / Claude Code: 5-hour 30%, weekly 4%.
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
 <!-- HANDOFF-BOT:START -->
+- `c911182` · 15 Dec, 07:17 pm IST · Aayush Singh · handoff: 12 commits after the blueprint comparison, 280 tests, a11y and smoke clean, not deployed · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
+- `114cffb` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-005: record 280 tests, the benchmark, 28/28 smoke and 14/14 accessibility · 3 file(s): `README.md`, `docs/DEVPOST.md`, `docs/qa`
+- `96f1889` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-059: bring the blueprint in line with the code · 1 file(s): `docs/BLUEPRINT.md`
+- `bb30108` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-015: name the drill numbers reserved for the sample drills · 1 file(s): `src/services`
+- `dfed95a` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: drop the unused @atlaskit/tokens package · 3 file(s): `AGENTS.md`, `static/main-ui`
+- `f3431ca` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-020: matcher benchmark with realistic errors, lookalikes and 1,000 incidents · 2 file(s): `docs/qa`, `test/shared`
+- `887ce9d` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-036: test the Live Mode threshold with a 40-59 match · 1 file(s): `test/triggers`
+- `c498ba6` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-014: test the validator's upper limits, 7 nodes and 5 choices · 1 file(s): `test/shared`
+- `ceb2a49` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: no accessibility violations on any screen (axe, light and dark) · 4 file(s): `scripts/a11y-scan.mjs`, `static/main-ui`
+- `1438ddc` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: tabs work with the keyboard and label their panel · 2 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
+- `b066cda` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-053: issue panel hint names the label and issue type set in Settings · 1 file(s): `static/main-ui`
+- `bf2cb86` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-030: name the runbook in the verified fix line · 3 file(s): `src/shared`, `static/main-ui`, `test/shared`
+- `edf0f21` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-036: Live Mode comment says "Practise it" once, in the footer · 2 file(s): `src/shared`, `test/shared`
 - `23c62ad` · 15 Dec, 07:59 pm IST · Pravardhan · FD-059: handoff, Rovo-free pravardhan26 MCP enabled in Admin on dev v3.7.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `3e09fab` · 15 Dec, 07:33 pm IST · Apoorv  Chowdhary · Rename update-handoff.js to update-handoff.mjs · 1 file(s): `scripts/update-handoff.mjs`
 <!-- HANDOFF-BOT:END -->
