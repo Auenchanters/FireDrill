@@ -1,7 +1,7 @@
  # HANDOFF
  
 ## 1. Status
-- **15 Dec 2026, ~9:15 PM IST · Aayush (Claude Code).** `main` at `88b1369` (section 3). **Tests green:** 280/280 and typecheck on both editions, UI build, listing check 13/13, `npm audit` 0/0, smoke 28/28 (5 runs in a row), accessibility 14/14 screens.
+- **15 Dec 2026, ~9:45 PM IST · Aayush (Claude Code).** `main` at the `FD-006` lint commit (section 3). **Tests green:** 280/280 and typecheck on both editions, UI build, listing check 13/13, `npm audit` 0/0, smoke 28/28 (5 runs in a row), accessibility 14/14 screens. **Forge linters on every file, no login: Judge 0 errors; Marketplace 1 (section 6).**
 - **15 Dec 2026 · Pravardhan (Antigravity) handoff update (on top of Apoorv's `5a10c6b`):** Installed Judge `development` `v3.7.0` on Rovo-free site **`pravardhan26.atlassian.net`** (`Atlassian apps` 6/6 with no Rovo/Rovo Dev, no `Ask Rovo` button, `Active Rovo users: 0`), loaded demo drills (`DRILL-101..103`), and verified **Atlassian Admin allowed enabling `Expose tools to MCP-compatible apps` without requiring a Rovo entitlement** (persisted as `Enabled`). Only the OAuth 2.1 external MCP tool call (`match-past-incident`, etc.) remains to finish the `V9` / `FD-059` without-Rovo check.
 - **Checked locally on today's code (bridge 7.5):** UI smoke `scripts/ui-smoke.mjs` **28/28**; accessibility `scripts/a11y-scan.mjs` **14/14 screens, 0 violations** (light and dark); both generated manifests pass `@forge/manifest`'s full validation (the local copy, 13.10, doesn't know `app.rovo`, which CLI 16.1.0 accepts, so that block was left out of the check).
 - **Still not deployed.** Live state unchanged: Judge `development` `v3.7.0`, Judge `production` `v3.0.0`, Marketplace `production` `v2.0.0`. Aayush's machine has no Forge CLI or login.
@@ -29,6 +29,7 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 - `114cffb` FD-005: README results and counts, DEVPOST counts, `docs/qa/UI_SMOKE.md`.
 - Later (Aayush): `98bd30b` FD-050 the app Jira serves no longer ships the sample data (`localPreview.ts` loads on demand outside Jira; main chunk 234 → 201 KB). `88b1369` FD-005 smoke test waits for the Library to settle after Clear demo (was flaky under delay).
 - Review of today's audit/dependency commits (step 1 of the old list): **no problems found**. H1 (publish validates), H2 (previews store no attempt) and L1 (bad row skipped) are covered by `test/integration/judge-path.test.mjs`; removing either fix fails it.
+- Later still (Aayush): new `scripts/forge-lint-local.mjs` runs Forge's 16 client-side linters (scope check included) on every `src` file without a login; `@forge/lint`'s own `lint()` skips our `.ts` files because tsconfig's `include` lists folders. Results in [docs/SETUP_NOTES.md](docs/SETUP_NOTES.md) section 8. Judge-facing docs checked for stale facts: none.
 - Earlier today (Apoorv): audit fixes H1, H2, L1, L2, M2, bridge 7.5, overrides, CI for both editions; details in [docs/AUDIT-2026-12-15.md](docs/AUDIT-2026-12-15.md).
 
 ## 4. In progress
@@ -37,7 +38,7 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
  
 ## 5. Next steps, in order
 1. **Done (Aayush, 15 Dec):** review of today's commits on `main`; nothing to fix (section 3).
-2. **Whoever deploys next (Pravardhan or Pratun), on `main`:** `npm ci && npm ci --prefix static/main-ui`, `npm run build:judge`, `npm run ui:build`, `forge lint` (must be 0 issues, includes the scope check), `npm run deploy:judge` to `development`. Then on a dev site: project page + issue panel load, Library loads, play `DRILL-101` to the debrief, save Settings, Jira theme applies, publish a broken draft and see the errors, 0 console errors, 0 `forge logs` errors. Also check one Live Mode comment says "Practise it" once and the tabs work with arrow keys. If all pass, mark V8 re-verified on bridge 7 (BLUEPRINT section 30). If the bridge 7 UI fails, revert only the two dependency changes (`static/main-ui/package*.json`, `lib/api.ts` cast, both `overrides` blocks) and keep the audit fixes.
+2. **Whoever deploys next (Pravardhan or Pratun), on `main`:** `npm ci && npm ci --prefix static/main-ui`, `npm run build:judge`, `npm run ui:build`, `forge lint` (must be 0 issues, includes the scope check; also `node scripts/forge-lint-local.mjs`, see section 6), `npm run deploy:judge` to `development`. Then on a dev site: project page + issue panel load, Library loads, play `DRILL-101` to the debrief, save Settings, Jira theme applies, publish a broken draft and see the errors, 0 console errors, 0 `forge logs` errors. Also check one Live Mode comment says "Practise it" once and the tabs work with arrow keys. If all pass, mark V8 re-verified on bridge 7 (BLUEPRINT section 30). If the bridge 7 UI fails, revert only the two dependency changes (`static/main-ui/package*.json`, `lib/api.ts` cast, both `overrides` blocks) and keep the audit fixes. After the deploy, retake `docs/listing/highlight-2-issue-panel*.png` (`node docs/listing/capture-live.mjs`): the fix line now reads `(runbook RB-checkout step 4)`.
 3. **Team, Wed 16 Dec review:** decide the Live Mode default threshold (benchmark: 60 reaches about 40% of repeats, 50 about 90%, no wrong comments in either; BLUEPRINT section 10 says 60). Decide on Admins only: it's ready on branch `claude/firedrill-admin-guard` (Apoorv's patch, authored as Claude, plus a count update). If yes: open a PR from it into `main`, merge, deploy to `development`, test with one admin and one non-admin account (non-admin sees the banner, Publish/Save/demo buttons disabled, server refuses). It changes a contract (`SettingsMap.adminOnly`, `canManage`), hence the team decision.
 4. **Satwik (FD-025 / FD-033):** two-user check with [docs/qa/INCIDENT_ACCESS.md](docs/qa/INCIDENT_ACCESS.md) on Judge `development` (`v3.7.0` or newer). Record build, A/B results, keys and IDs in `docs/STATUS.md`.
 5. **Apoorv (FD-059):** external MCP (`match-past-incident` from Claude Code) on a site without a Rovo entitlement. Record in `docs/SETUP_NOTES.md` section 3 and BLUEPRINT section 30.
@@ -45,6 +46,7 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 7. **Dates:** Wed 16 Dec review (cut order if needed: Confluence → Live Mode → Readiness). Fri 18 Dec FD-006 Marketplace submission + feature freeze. Sat 19 Dec FD-007 clean-site test. Sun 20 Dec FD-009 early Devpost. Mon 21–Tue 22 Dec FD-056 video, FD-008 final Devpost (internal deadline Tue 22 Dec 8 PM IST).
  
 ## 6. Decisions and facts learned
+- **Marketplace lint finding (15 Dec):** `src/services/confluence.ts` calls Confluence search, which needs `search:confluence`; the Marketplace edition leaves Confluence scopes out. The call is skipped at runtime (`isJudgeEdition()`), and Marketplace `v2.0.0` deployed with it, but a `forge lint` that reads our files reports 1 error. Team decides if it ever blocks: a build step that stubs `confluence.ts` for Marketplace, or ask Atlassian. Details: SETUP_NOTES section 8.
 - Audit findings and fixes: H1, H2, L1, L2, M2 fixed (on `main`); M1 (no admin role) is branch 3 (not merged); M3 (advisories) cleared with the overrides; L3 documented in `SECURITY.md`. Details and evidence in the audit doc.
 - `@forge/bridge` 7.5.0 alone does **not** clear `npm audit`: it still pulls a vulnerable `prosemirror-view` through `@atlaskit/adf-schema`. The overrides do. None of the flagged packages reach the built UI; in the root they are only used by `@forge/manifest`'s validators (`@forge/api` only imports its types at runtime).
 - Some overrides cross a major version the parent doesn't declare (`css-what` 8, `linkify-it` 6, `encoding-sniffer` 1). When a future `@forge/*` release raises these itself, drop the matching override.
@@ -66,7 +68,7 @@ Get `main` linted and deployed to Judge `development` before the **Wed 16 Dec** 
 - `npm audit` should stay at 0 on `main`; if a new advisory appears, prefer a newer `@forge/*` release over another override.
 
 ## 9. Usage at handoff
-Aayush / Claude Code: 5-hour 43%, weekly 6%.
+Aayush / Claude Code: 5-hour 66%, weekly 10%.
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
