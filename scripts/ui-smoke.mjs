@@ -178,10 +178,13 @@ try {
   await page.getByRole('button', { name: 'Clear demo data' }).click();
   await page.getByRole('button', { name: 'Clear demo data' }).waitFor({ state: 'hidden' });
   await card.getByRole('button', { name: 'Play' }).waitFor();
+  // The Library reloads after Clear demo (skeletons, then the new list), as it would over Jira's network:
+  // wait for the settled state instead of reading the screen in the middle of the reload.
+  const settles = (locator, state) => locator.waitFor({ state, timeout: 5000 }).then(() => true, () => false);
   check('clearing the demo removes stale incident choices',
-    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
+    await settles(page.getByRole('button', { name: 'Turn into drill' }).first(), 'detached'));
   check('clearing the demo keeps user-created drills and drafts',
-    await page.locator('.fd-card', { hasText: otherId }).getByText('Draft', { exact: true }).isVisible());
+    await settles(page.locator('.fd-card', { hasText: otherId }).getByText('Draft', { exact: true }), 'visible'));
   await tab('Readiness');
   await serviceRow.waitFor();
   check('only published services remain after clearing the demo',
