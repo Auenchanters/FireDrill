@@ -166,7 +166,12 @@ export function App() {
   }
 
   if (ctx.moduleKey === 'firedrill-issue-panel') {
-    return <IssuePanel issueKey={ctx.issueKey ?? 'UNKNOWN'} />;
+    return (
+      <main>
+        <h1 className="fd-sr-only">FireDrill</h1>
+        <IssuePanel issueKey={ctx.issueKey ?? 'UNKNOWN'} />
+      </main>
+    );
   }
 
   const showOnboarding = settings !== null && !settings.onboarded;

@@ -67,7 +67,9 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
             <th>Responders drilled (90d)</th>
             <th>Last drill</th>
             <th>Published drills</th>
-            <th />
+            <th>
+              <span className="fd-sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>

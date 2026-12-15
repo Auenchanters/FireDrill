@@ -644,7 +644,7 @@ code {
 }
 
 .wr-log-time {
-  color: #64748b;
+  color: #768599;
   font-variant-numeric: tabular-nums;
 }
 
@@ -959,4 +959,17 @@ code {
   border: 1px solid var(--fd-border);
   border-radius: 8px;
   padding: 14px;
+}
+
+/* Read by screen readers, not shown. */
+.fd-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
