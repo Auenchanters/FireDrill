@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ClearDemoButton } from '../ClearDemoButton';
+import { Icon } from '../Icon';
 import { saveSettings } from '../lib/api';
 import type { FireDrillSettings } from '../lib/types';
 
@@ -29,7 +31,14 @@ export function SettingsTab({
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<'ok' | 'err'>('ok');
-  const [copied, setCopied] = useState(false);
+  const address = useRef<HTMLInputElement>(null);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'manual'>('idle');
+
+  useEffect(() => {
+    if (copyState !== 'copied') return;
+    const timeout = window.setTimeout(() => setCopyState('idle'), 2200);
+    return () => window.clearTimeout(timeout);
+  }, [copyState]);
 
   useEffect(() => {
     if (!settings) return;
@@ -90,21 +99,25 @@ export function SettingsTab({
   async function copyMcpUrl() {
     try {
       await navigator.clipboard.writeText(mcpUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopyState('copied');
     } catch {
-      setCopied(false);
+      setCopyState('manual');
+      address.current?.focus();
+      address.current?.select();
     }
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <form className="fd-card" onSubmit={(e) => void handleSave(e)}>
-        <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>
-          Incident detection &amp; Live Mode
-        </h2>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+    <div className="fd-settings">
+      <div className="fd-page-head">
+        <div>
+          <h2>Settings</h2>
+          <p>Choose which Jira issues FireDrill recognises and when to suggest a fix.</p>
+        </div>
+      </div>
+      <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
+        <h3>Incident detection &amp; Live Mode</h3>
+        <div className="fd-fields">
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>
               Incident issue type
@@ -141,7 +154,7 @@ export function SettingsTab({
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>
-              Incident label (fallback on sites without Incident issue type)
+              Incident label
             </span>
             <input
               type="text"
@@ -155,7 +168,7 @@ export function SettingsTab({
         <div style={{ marginTop: 14 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>
-              Live-mode automatic comment threshold: <strong>{threshold}%</strong>
+              Automatic comment threshold · <strong>{threshold}%</strong>
             </span>
             <input
               type="range"
@@ -164,13 +177,16 @@ export function SettingsTab({
               step={5}
               value={threshold}
               onChange={(e) => setThreshold(Number(e.target.value))}
-              style={{ maxWidth: 340 }}
+              aria-valuetext={`${threshold}%`}
             />
           </label>
         </div>
 
-        <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <button type="submit" className="fd-btn fd-btn-primary" disabled={saving}>
+        <p className="fd-help">
+          When a new issue has either the selected type or the label, Live Mode comments if a past incident matches at {threshold}% or above.
+        </p>
+        <div className="fd-actions">
+          <button type="submit" className="fd-btn fd-btn-primary" disabled={saving || demoBusy}>
             {saving ? 'Saving…' : 'Save settings'}
           </button>
           {statusMsg && (
@@ -185,52 +201,40 @@ export function SettingsTab({
       </form>
 
       <div className="fd-card">
-        <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>Demo data</h3>
-        <p style={{ margin: '0 0 12px', color: 'var(--fd-text-subtle)', fontSize: 13 }}>
-          Status:{' '}
-          <strong>{settings.demoMode ? 'Demo drills loaded' : 'Real site mode (demo cleared)'}</strong>.
+        <h3>Demo data</h3>
+        <p role="status" className="fd-help">
+          {settings.demoMode ? 'Demo drills loaded' : 'Real site mode (demo cleared)'}.
+          {' '}Load three example drills and sample responders for this site.
         </p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="fd-btn fd-btn-primary"
-            disabled={demoBusy}
-            onClick={() => void onLoadDemo()}
-          >
+        <div className="fd-actions">
+          <button type="button" className="fd-btn" disabled={saving || demoBusy} onClick={() => void onLoadDemo()}>
             {demoBusy ? 'Working…' : 'Load Demo Drills'}
           </button>
-          <button
-            type="button"
-            className="fd-btn fd-btn-danger"
-            disabled={demoBusy}
-            onClick={() => void onClearDemo()}
-          >
-            {demoBusy ? 'Working…' : 'Clear demo data'}
-          </button>
+          {settings.demoMode && <ClearDemoButton busy={saving || demoBusy} onClear={onClearDemo} />}
         </div>
       </div>
 
       <div className="fd-card">
-        <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>
-          MCP server for coding agents (Claude Code, Cursor)
-        </h3>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
-          <div className="fd-code-box" style={{ flex: '1 1 280px' }}>
-            {mcpUrl}
-          </div>
+        <h3>MCP server for coding agents</h3>
+        <div className="fd-address">
+          <input ref={address} className="fd-input" value={mcpUrl} readOnly aria-label="MCP server URL" />
           <button type="button" className="fd-btn" onClick={() => void copyMcpUrl()}>
-            {copied ? 'Copied!' : 'Copy URL'}
+            <Icon name={copyState === 'copied' ? 'check' : 'copy'} />
+            {copyState === 'copied' ? 'Copied!' : 'Copy URL'}
           </button>
         </div>
+        {copyState === 'manual' && (
+          <p role="status" className="fd-help">Clipboard unavailable. Copy the selected URL manually.</p>
+        )}
         <ol style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: 'var(--fd-text-subtle)' }}>
           <li>Open Atlassian Administration → Apps → Sites → Connected apps.</li>
           <li>Enable external MCP access for FireDrill (off by default).</li>
-          <li>Add the server URL above to Claude Code or Cursor; tools run with the caller&apos;s permissions.</li>
+          <li>Add the server URL to Claude Code or Cursor. Tools use the caller&apos;s permissions.</li>
         </ol>
       </div>
 
       <div className="fd-card">
-        <h3 style={{ margin: '0 0 6px', fontSize: 15 }}>Privacy &amp; guardrails</h3>
+        <h3>Privacy &amp; guardrails</h3>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--fd-text-subtle)' }}>
           All drills, attempts, and incident memories stay inside Atlassian Forge SQL. FireDrill uses no external servers and no AI calls of any kind. Drafts are built from the incident's own text; a human always reviews and publishes. Readiness is tracked per service with no individual rankings.
         </p>

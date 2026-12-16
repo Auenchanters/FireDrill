@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../Icon';
 import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
 import type { MatchResult, ServiceReadiness } from '@shared/types';
 import { draftDrillFromIncident, getIssueMatch, getReadiness, getSettings } from '../lib/api';
@@ -109,7 +110,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const best = matches[0];
 
   return (
-    <div className="fd-app" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="fd-app fd-issue">
       {draftMsg && (
         <div className={`fd-section-msg ${draftMsg.tone}`} role={draftMsg.tone === 'error' ? 'alert' : 'status'}>
           <span style={{ whiteSpace: 'pre-wrap' }}>{draftMsg.text}</span>
@@ -122,29 +123,23 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
       <div className="fd-card">
         {best ? (
           <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div>
-                <strong>
-                  {best.score >= STRONG_MATCH_SCORE ? 'Best match' : 'Possible match'}: {best.incidentId} ({best.score}%)
-                </strong>{' '}
-                — {best.title}
-              </div>
-              <span className="fd-pill fd-pill-info">{best.service}</span>
+            <div className="fd-actions">
+              <span className="fd-pill fd-pill-info">
+                {best.score >= STRONG_MATCH_SCORE ? 'Best match' : 'Possible match'}: {best.incidentId} ({best.score}%)
+              </span>
+              <span className="fd-id">{best.service}</span>
             </div>
-            <div style={{ marginTop: 10, fontSize: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <div style={{ color: 'var(--fd-danger-text)' }}>
-                <strong>DO NOT:</strong> {best.trap || 'No trap recorded.'}
-              </div>
-              <div style={{ color: 'var(--fd-success-text)' }}>
-                <strong>VERIFIED FIX:</strong> {best.verifiedFix || 'No fix recorded.'}
-                {best.runbookRef ? ` (runbook ${best.runbookRef})` : ''}
-              </div>
-              {best.drillId && (
-                <div>
-                  <strong>Practise it:</strong> {best.drillId} in the FireDrill War Room.
-                </div>
-              )}
+            <h2>{best.title}</h2>
+            <div className="fd-guidance fd-avoid">
+              <strong><Icon name="warning" />Do not repeat</strong>
+              <p>{best.trap || 'No trap recorded.'}</p>
             </div>
+            <div className="fd-guidance fd-fix">
+              <strong><Icon name="check" />Verified fix</strong>
+              <p>{best.verifiedFix || 'No fix recorded.'}</p>
+              {best.runbookRef && <p>Runbook: {best.runbookRef}</p>}
+            </div>
+            {best.drillId && <p className="fd-help">Practise {best.drillId} in the FireDrill War Room.</p>}
           </>
         ) : (
           <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
@@ -161,8 +156,8 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
           >
             {draftBusy ? 'Drafting…' : 'Turn into drill'}
           </button>
-          <button type="button" className="fd-btn" onClick={() => void load()}>
-            Refresh
+          <button type="button" className="fd-btn" disabled={draftBusy} onClick={() => void load()}>
+            <Icon name="refresh" /> Refresh
           </button>
         </div>
       </div>
@@ -172,13 +167,16 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>
             Who knows {readiness.service} ({readiness.drilledCount} of {readiness.responderCount} drilled)
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {readiness.responders.length === 0 && <p>No responders recorded for this service.</p>}
+          <div className="fd-actions">
             {readiness.responders.map((r) => (
               <span
                 key={r.accountId}
                 className={`fd-pill ${r.drilled ? 'fd-pill-success' : 'fd-pill-info'}`}
               >
-                {r.drilled ? '✓' : '–'} {r.displayName}
+                <span aria-hidden="true">{r.drilled ? '✓' : '–'}</span>
+                {r.displayName}
+                <span className="fd-sr-only">{r.drilled ? 'Drilled' : 'Not yet drilled'}</span>
               </span>
             ))}
           </div>

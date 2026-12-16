@@ -1,3 +1,5 @@
+import { ClearDemoButton } from '../ClearDemoButton';
+import { Icon } from '../Icon';
 import { useState } from 'react';
 import type { DrillScenario } from '@shared/types';
 import { validateScenario } from '@shared/validate';
@@ -61,6 +63,9 @@ export function DrillLibrary({
   const [loadingIssues, setLoadingIssues] = useState(false);
   const [draftingKey, setDraftingKey] = useState<string | null>(null);
 
+  const busy = demoBusy || busyId !== null || draftingKey !== null || loadingIssues;
+  const draftCount = drills.filter((d) => d.status === 'draft').length;
+
   async function handlePublish(drillId: string) {
     setBusyId(drillId);
     setError(null);
@@ -74,6 +79,7 @@ export function DrillLibrary({
             : `Could not publish ${drillId}. The drill is no longer available.`,
         );
       }
+      if (result.ok) setInfoMsg(`${drillId} published. Play it here or in the War Room.`);
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not publish drill.');
@@ -161,55 +167,27 @@ export function DrillLibrary({
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 12,
-          marginBottom: 14,
-          flexWrap: 'wrap',
-        }}
-      >
+      <div className="fd-page-head">
         <div>
-          <h2 style={{ margin: 0, fontSize: 17 }}>Drill Library</h2>
-          <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
-            FireDrill drafts a drill from your incident's own text and checks every rule. You review and publish.
-          </div>
+          <h2>Drill Library</h2>
+          <p>{drills.length - draftCount} published · {draftCount} {draftCount === 1 ? 'draft' : 'drafts'}</p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="fd-btn fd-btn-primary"
-            disabled={loadingIssues || draftingKey !== null}
-            onClick={toggleIncidentPicker}
-          >
-            + New drill from an incident
+        <div className="fd-actions">
+          <button type="button" className="fd-btn fd-btn-primary" disabled={busy}
+            aria-expanded={pickerOpen} onClick={toggleIncidentPicker}>
+            {pickerOpen ? 'Close incident picker' : '+ New drill from an incident'}
           </button>
-          <button type="button" className="fd-btn" disabled={loadingIssues || draftingKey !== null} onClick={() => void refreshLibrary()}>
-            Refresh
+          <button type="button" className="fd-btn" disabled={busy} onClick={() => void refreshLibrary()}>
+            <Icon name="refresh" /> Refresh
           </button>
-          {demoMode && (
-            <button
-              type="button"
-              className="fd-btn fd-btn-link"
-              disabled={demoBusy}
-              onClick={() => void onClearDemo()}
-            >
-              {demoBusy ? 'Clearing…' : 'Clear demo data'}
-            </button>
-          )}
+          {demoMode && <ClearDemoButton busy={busy} onClear={onClearDemo} />}
         </div>
       </div>
 
       {pickerOpen && (
-        <div className="fd-card" style={{ marginBottom: 16 }}>
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>
-            Pick a Jira incident to turn into a FireDrill draft
-          </div>
-          <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtle)', marginBottom: 10 }}>
-            Give "Wrong move:" and "Verified fix:" different actions. Put the fix on its own line, separate from who resolved the incident.
-          </div>
+        <div className="fd-card fd-picker">
+          <h3>Choose a Jira incident</h3>
+          <p>Put “Wrong move:” and “Verified fix:” on separate lines in the issue. FireDrill checks the draft before you review and publish it.</p>
           {loadingIssues ? (
             <div className="fd-skeleton" style={{ height: 42 }} />
           ) : error && incidentOptions.length === 0 ? null : incidentOptions.length === 0 ? (
@@ -220,25 +198,14 @@ export function DrillLibrary({
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {incidentOptions.map((item) => (
-                <div
-                  key={item.key}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '8px 10px',
-                    border: '1px solid var(--fd-border)',
-                    borderRadius: 6,
-                    gap: 10,
-                  }}
-                >
+                <div className="fd-incident-row" key={item.key}>
                   <div>
                     <strong>{item.key}</strong> · {item.summary}
                   </div>
                   <button
                     type="button"
                     className="fd-btn fd-btn-primary"
-                    disabled={draftingKey !== null}
+                    disabled={busy}
                     onClick={() => void handleTurnIntoDrill(item.key)}
                   >
                     {draftingKey === item.key ? 'Drafting…' : 'Turn into drill'}
@@ -255,7 +222,7 @@ export function DrillLibrary({
           <div className="fd-empty">
             <h3>No drills yet</h3>
             <p>
-              Seed three realistic outage drills to test the War Room immediately, or draft one from your own Jira incident.
+              Use the sample outages or choose an incident from Jira to draft your first drill.
             </p>
             <button
               type="button"
@@ -268,47 +235,32 @@ export function DrillLibrary({
           </div>
         )
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="fd-drills">
           {drills.map((drill) => {
             const isDraft = drill.status === 'draft';
             const validation = isDraft ? validateScenario(drill) : { ok: true, errors: [] };
             const ticks = isDraft ? summarizeDraftTicks(drill) : [];
 
             return (
-              <div className="fd-card" key={drill.drillId}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                  }}
-                >
+              <div className={`fd-card fd-drill${isDraft ? ' fd-draft' : ''}`} key={drill.drillId}>
+                <div className="fd-drill-row">
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <strong>{drill.drillId}</strong>
-                      <span>· {drill.title}</span>
-                      <span className="fd-pill fd-pill-info">{drill.serviceName}</span>
-                      {isDraft ? (
-                        <span className="fd-pill fd-pill-warn">
-                          Draft
-                        </span>
-                      ) : (
-                        <span className="fd-pill fd-pill-success">Published</span>
-                      )}
+                    <div className="fd-actions">
+                      <span className="fd-id">{drill.drillId}</span>
+                      <span className={`fd-pill ${isDraft ? 'fd-pill-warn' : 'fd-pill-success'}`}>
+                        {isDraft ? 'Draft' : 'Published'}
+                      </span>
                     </div>
-                    <div style={{ fontSize: 12.5, color: 'var(--fd-text-subtlest)', marginTop: 4 }}>
-                      Source: {drill.sourceIncidentId} · Target MTTR: {drill.targetMttrMinutes} min
-                    </div>
+                    <h3>{drill.title}</h3>
+                    <p>{drill.serviceName} · Source {drill.sourceIncidentId} · Target MTTR {drill.targetMttrMinutes} min</p>
                   </div>
-
-                  <div style={{ display: 'flex', gap: 8 }}>
+                  <div className="fd-actions">
                     {isDraft ? (
                       <>
                         <button
                           type="button"
                           className="fd-btn"
+                          disabled={busy}
                           onClick={() => onPlayDrill(drill)}
                         >
                           Preview
@@ -316,7 +268,7 @@ export function DrillLibrary({
                         <button
                           type="button"
                           className="fd-btn fd-btn-primary"
-                          disabled={!validation.ok || busyId === drill.drillId}
+                          disabled={!validation.ok || busy}
                           onClick={() => void handlePublish(drill.drillId)}
                         >
                           {busyId === drill.drillId ? 'Publishing…' : 'Publish'}
@@ -326,28 +278,19 @@ export function DrillLibrary({
                       <button
                         type="button"
                         className="fd-btn fd-btn-primary"
+                        disabled={busy}
                         onClick={() => onPlayDrill(drill)}
                       >
-                        Play
+                        <Icon name="play" /> Play
                       </button>
                     )}
                   </div>
                 </div>
 
                 {isDraft && (
-                  <div
-                    style={{
-                      marginTop: 10,
-                      paddingTop: 10,
-                      borderTop: '1px solid var(--fd-border)',
-                      fontSize: 12.5,
-                      color: validation.ok
-                        ? 'var(--fd-success-text)'
-                        : 'var(--fd-danger-text)',
-                    }}
-                  >
-                    {ticks.join(' · ')}
-                  </div>
+                  <ul className={`fd-checks ${validation.ok ? 'fd-status-ok' : 'fd-status-err'}`}>
+                    {ticks.map((tick, index) => <li key={index}>{tick}</li>)}
+                  </ul>
                 )}
               </div>
             );

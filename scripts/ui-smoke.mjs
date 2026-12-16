@@ -84,6 +84,7 @@ try {
   }));
   await shot('01-first-run');
   check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('demo'));
+  check('first run offers one demo action', await page.getByRole('button', { name: /demo/i }).count() === 1);
   // Keyboard users move between tabs with the arrow keys, and the panel names its tab.
   await page.getByRole('tab', { name: 'War Room' }).focus();
   await page.keyboard.press('ArrowRight');
@@ -101,10 +102,21 @@ try {
   await choose(label(drill101, 'c1b'));
   await page.locator('.wr-trap-pill.has-traps').waitFor();
   await shot('03-war-room-trap');
+  const clock = page.locator('.wr-clock');
+  const elapsed = await clock.innerText();
+  await tab('Readiness');
+  await tab('War Room');
+  check('switching tabs retains the attempted move', await clock.innerText() === elapsed &&
+    await page.locator('.wr-log-line.trap').count() === 1);
+  await page.getByRole('button', { name: 'Change drill' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  check('cancelling a change keeps the current attempt', await clock.innerText() === elapsed);
   await choose(label(drill101, 'c2a'));
   await choose(label(drill101, 'c3a'));
   const trapScore = await debriefScore();
   await shot('04-debrief-55');
+  const replayRect = await page.getByRole('button', { name: 'Replay drill' }).boundingBox();
+  check('replay is visible on a short laptop', replayRect && replayRect.y >= 0 && replayRect.y + replayRect.height <= 768);
   check('DRILL-101 trap path scores 55', trapScore === 55, `got ${trapScore}`);
   await page.getByRole('button', { name: /Replay|Try again|Play again/i }).first().click();
   for (const id of ['c1a', 'c2c', 'c3a']) {
@@ -159,8 +171,17 @@ try {
   // 3. Readiness and Settings.
   await tab('Readiness');
   await page.locator('.fd-table').waitFor();
-  await shot('10-readiness');
   const serviceRow = page.locator('.fd-table tbody tr', { hasText: source.service });
+  await shot('10-readiness');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const show = serviceRow.getByRole('button', { name: 'Show responders' });
+  const bounds = await show.boundingBox();
+  check('responder buttons fit narrow screens without horizontal scroll',
+    bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390 &&
+    await page.locator('.fd-table-wrap').evaluate(el => el.scrollWidth <= el.clientWidth));
+  await show.click();
+  await serviceRow.getByRole('button', { name: 'Hide responders' }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
   check('readiness lists the published drill for its service',
     (await serviceRow.innerText()).includes(draftId) && await page.locator('.fd-table tbody tr').count() === 3);
   await tab('Settings');
@@ -176,6 +197,10 @@ try {
   await newDrill.click();
   await page.getByRole('button', { name: 'Turn into drill' }).first().waitFor();
   await page.getByRole('button', { name: 'Clear demo data' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  check('cancelling demo removal keeps samples', await page.getByRole('button', { name: 'Turn into drill' }).count() === incidents.length);
+  await page.getByRole('button', { name: 'Clear demo data' }).click();
+  await page.getByRole('button', { name: 'Confirm clear' }).click();
   await page.getByRole('button', { name: 'Clear demo data' }).waitFor({ state: 'hidden' });
   await card.getByRole('button', { name: 'Play' }).waitFor();
   // The Library reloads after Clear demo (skeletons, then the new list), as it would over Jira's network:

@@ -1,3 +1,4 @@
+import { Icon } from '../Icon';
 import { Fragment, useState } from 'react';
 import type { ServiceReadiness } from '@shared/types';
 
@@ -57,14 +58,19 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
   }
 
   return (
-    <div className="fd-card">
-      <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Readiness per service</h2>
+    <div>
+      <div className="fd-page-head">
+        <div>
+          <h2>Readiness per service</h2>
+          <p>Responders who practised in the last 90 days · {rows.length} {rows.length === 1 ? 'service' : 'services'}</p>
+        </div>
+      </div>
       <div className="fd-table-wrap">
-        <table className="fd-table">
+        <table className="fd-table" aria-label="Service readiness">
         <thead>
           <tr>
             <th>Service</th>
-            <th>Responders drilled (90d)</th>
+            <th>Drilled in 90 days</th>
             <th>Last drill</th>
             <th>Published drills</th>
             <th>
@@ -73,35 +79,33 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {rows.map((row, index) => {
             const isOpen = Boolean(expanded[row.service]);
             return (
               <Fragment key={row.service}>
-                <tr>
+                <tr className="fd-service">
+                  <th scope="row" id={`service-${index}`}>{row.service}</th>
                   <td>
-                    <strong>{row.service}</strong>
+                    <div className="fd-coverage">
+                      <span className={`fd-pill ${pillClass(row.drilledCount, row.responderCount)}`}>
+                        {row.drilledCount} of {row.responderCount}
+                      </span>
+                      <span className="fd-meter" aria-hidden="true">
+                        <span style={{ width: `${row.responderCount ? row.drilledCount / row.responderCount * 100 : 0}%` }} />
+                      </span>
+                    </div>
                   </td>
+                  <td><span className="fd-mobile-label">Last drill</span>{formatDate(row.lastDrillAt)}</td>
                   <td>
-                    <span
-                      className={`fd-pill ${pillClass(
-                        row.drilledCount,
-                        row.responderCount,
-                      )}`}
-                    >
-                      {row.drilledCount} of {row.responderCount}
-                    </span>
+                    <span className="fd-mobile-label">Published drills</span>
+                    {row.publishedDrillIds.join(', ') || 'None'}
                   </td>
-                  <td>{formatDate(row.lastDrillAt)}</td>
-                  <td>
-                    {row.publishedDrillIds.length > 0
-                      ? row.publishedDrillIds.join(', ')
-                      : '—'}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="fd-toggle">
                     <button
                       type="button"
                       className="fd-btn"
                       aria-expanded={isOpen}
+                      aria-describedby={`service-${index}`}
                       onClick={() =>
                         setExpanded((prev) => ({
                           ...prev,
@@ -109,12 +113,12 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
                         }))
                       }
                     >
-                      {isOpen ? 'Hide responders' : 'Show responders'}
+                      {isOpen ? 'Hide responders' : 'Show responders'} <Icon name="down" />
                     </button>
                   </td>
                 </tr>
                 {isOpen && (
-                  <tr>
+                  <tr className="fd-responders">
                     <td colSpan={5} style={{ background: 'var(--fd-bg-subtle)' }}>
                       {row.responders.length === 0 ? (
                         <span style={{ color: 'var(--fd-text-subtle)', fontSize: 13 }}>
@@ -129,7 +133,9 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
                                 resp.drilled ? 'fd-pill-success' : 'fd-pill-info'
                               }`}
                             >
-                              {resp.drilled ? '✓' : '–'} {resp.displayName}
+                              <span aria-hidden="true">{resp.drilled ? '✓' : '–'}</span>
+                              {resp.displayName}
+                              <span className="fd-sr-only">{resp.drilled ? 'Drilled' : 'Not yet drilled'}</span>
                             </span>
                           ))}
                         </div>
@@ -145,7 +151,7 @@ export function ReadinessTab({ rows, loading, error, onRetry }: ReadinessTabProp
       </div>
 
       <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
-        Responders = people who resolved this service&apos;s incidents (Teamwork Graph). Blame-free: no individual ranking or leaderboards.
+        Responders have resolved incidents for this service. A check mark means they practised in the last 90 days. FireDrill does not rank people.
       </p>
     </div>
   );
