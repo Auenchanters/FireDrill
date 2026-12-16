@@ -2,13 +2,12 @@
 
 FD-025 and FD-033 · Owner Satwik · **Live checks pending**
 
-Use one Judge **development** installation upgraded to FD-059. **Turn into drill** should save a draft directly.
+Use one Judge **development** installation running FD-060. **Turn into drill** should save a draft directly.
 If it opens a Rovo prompt, record the installed version and wait for the upgrade.
 
 ## Before the run
 
-- Use a developer site and synthetic Bugs only. Drafts and published drills, including source keys and copied
-  text, are [shared across the installation](../../SECURITY.md#scope-and-design-commitments).
+- Use a developer site and synthetic Bugs only. Use two Jira administrators with distinct project access to isolate the [source permission check](../../SECURITY.md#scope-and-design-commitments). Repeat with a non-admin to verify site controls are absent, settings are read-only and visible drills are playable.
 - Use two separate browser profiles. Both people must be able to open FireDrill in a shared project.
   A also has access to a second, restricted project. B lacks access there. Use existing permissions.
 - Use the [README Search example](../../README.md#turn-your-own-incident-into-a-drill) on a site without
@@ -20,7 +19,7 @@ If it opens a Rovo prompt, record the installed version and wait for the upgrade
 1. A creates the Search Bug in the **restricted** project, assigns it to A and moves it to Done.
    Check the issue directly in Jira. A can open it and B cannot. If both can open it, the setup is inconclusive.
 2. A opens **Drill Library → + New drill from an incident** and chooses **Turn into drill** on that Bug.
-   Note the draft ID and source key. After a refresh, both users should see the same draft in the Library.
+   Note the draft ID and source key. After a refresh, only A should see the draft in the Library.
    A reviews and publishes this synthetic drill. This also exercises reads after the source has been cached.
 3. Create the README Search follow-up in the **shared** project with an empty description. Leave it open.
    In both profiles, refresh the following views after Jira has indexed the two Bugs.
@@ -30,7 +29,7 @@ If it opens a Rovo prompt, record the installed version and wait for the upgrade
 | New drill from an incident | Both Bugs appear | The shared Bug appears, the restricted one is absent |
 | FireDrill panel on the shared Bug | Matches the restricted source and shows `products_v41` | No match for that source |
 | Readiness → `search-api` → Show responders | A appears as a responder | The restricted Bug contributes no responder |
-| Drill Library | Published drill and source key visible | Same published drill and source key visible |
+| Drill Library | Published drill and source key visible | Neither the draft nor the publication is visible |
 
 If both users have MCP connected to this installation, also run `match-past-incident` with the Search
 follow-up summary as `symptom`. A should see the source. Check both the text and JSON for B. Neither should
@@ -49,7 +48,7 @@ cannot be opened and leave the draft count unchanged. Otherwise record that deni
 2. Put the two profile windows side by side. A opens Search A in the issue panel. B finds Search B in
    the Library picker. On a countdown, both choose **Turn into drill**. Look for both buttons showing
    **Drafting…** at once. Record each success message and returned ID before refreshing.
-3. Refresh both libraries. Expect exactly two new drafts with different IDs and green validation ticks.
+3. Refresh both libraries. A should see two new drafts with different IDs and green validation ticks. B should see only the shared one.
    Each returned ID must still point to its own title and source key. Leave both as drafts.
    Record whether the requests overlapped. If they ran sequentially, repeat before claiming overlap.
 

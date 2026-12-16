@@ -62,7 +62,7 @@
   <body>
     <main>
       <h1>FireDrill — Privacy Policy</h1>
-      <p class="meta">Last updated 13 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
+      <p class="meta">Last updated 16 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
 
       <div class="card">
         <p>
@@ -86,8 +86,7 @@
         <tr>
           <th>Drill attempts</th>
           <td>Which drill was played, the Atlassian account ID of the player, the choices made, the simulated
-            time taken, the score and band, which mistakes were hit, and when it finished. Playing a draft preview to the
-            end is recorded too.</td>
+            time taken, the score and band, which mistakes were hit, and when it finished. Draft previews do not create practice records.</td>
         </tr>
         <tr>
           <th>Incident memory</th>
@@ -97,7 +96,7 @@
         </tr>
         <tr>
           <th>Live-mode records</th>
-          <td>The issue keys FireDrill has already commented on, which past incident it named and when, so it does
+          <td>The issue keys FireDrill has already commented on, which past incident matched and when, so it does
             not repeat itself.</td>
         </tr>
         <tr>
@@ -112,9 +111,11 @@
         stored alongside your Jira data.
       </p>
       <p>
-        <strong>Who can see it.</strong> Drills, including drafts, are shared with everyone who can open FireDrill on
-        your site, even people who cannot open the Jira issue a drill came from. Check a draft for anything
-        sensitive before you publish it.
+        <strong>Who can see it.</strong> This describes the updated build. Earlier versions may share drafts and
+        drills across the whole installation. In the updated build, users need access to the source Jira issue.
+        A new drill built with a Confluence postmortem also requires access to that page. Older drills have
+        no stored page ID. Sample drills and copies made from samples can be seen across the site.
+        Jira administrators manage drafts, publishing, site settings and demo data.
       </p>
 
       <h2>Personal data</h2>
@@ -138,10 +139,10 @@
           Jira REST API with the scopes shown when you install the app. Screens and coding agents read Jira
           <em>as you</em>. FireDrill writes to Jira in exactly one case: the live-mode comment on a matching
           incident.</li>
-        <li><strong>Live mode</strong> — when an incident issue is created, FireDrill reads resolved incidents
-          <em>as the app</em>, not as a person, and may comment with the key, title, misstep, fix and assignee
-          of the closest match. It only names incidents from the same Jira project, or demo data. If your project
-          hides single issues with issue security, a comment could still mention one of them.</li>
+        <li><strong>Live mode</strong> searches as the app for resolved incidents in the same project.
+          The updated build excludes samples and issues with a security level. Its comment points to
+          the issue panel, where each reader's access determines which details are shown. Older builds can
+          include an incident key, title, guidance and assignee names in the comment.</li>
         <li><strong>Atlassian Teamwork Graph</strong> — people who resolved a service's incidents. These queries run <em>as you</em>, with your own permissions, when you open a screen or ask
           a connected coding agent; they never run in the background.</li>
         <li><strong>No AI</strong> — when you choose <em>Turn into drill</em>, FireDrill reads that incident (and its
@@ -174,7 +175,7 @@
         "has this error happened before?" and get the matching past incident, the misstep and the verified fix.
         It is off until a site admin turns on external MCP access for the app, the tools it exposes are read-only,
         and every request to Jira is made with the permissions of the Atlassian account that connected the agent.
-        Advice from published drills is shared with everyone, as described above.
+        Published advice follows the access rules described above.
       </p>
 
       <h2>Keeping and deleting data</h2>

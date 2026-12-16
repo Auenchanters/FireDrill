@@ -50,6 +50,11 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 0. Rules for agents (read first)
 
+> **FD-060 release update.** Jira administrators manage settings, demos, drafting and publication.
+> `getSettings` returns a read-only `canManage` flag. Every mutation checks the administrator permission
+> independently. Real drafts, publications and plays require source access. Check the [release review](qa/RELEASE_REVIEW.md)
+> before using any historical walkthrough below.
+
 > **FD-059 · 14 Dec 2026.** The paid Rovo agent, skill and two agent-only actions have been removed from source.
 > **Turn into drill** uses fixed rules, validation and human publication ([section 20](#20-drafts-from-incidents)).
 > Older `createdBy: 'rovo'` drills remain playable. Both editions keep `rovo:mcp` and `app.rovo` for four read-only
@@ -90,7 +95,7 @@ Teams write postmortems and runbooks that nobody reads until production is down.
 | 2 | **Outage matcher (MCP)** | A coding agent sends an error text; FireDrill returns the matching past incident, the trap to avoid and the verified fix. | `rovo:mcp` → Claude Code, Cursor |
 | 3 | **Your incidents become drills** | **Turn into drill** on a resolved incident: fixed rules (`src/shared/draft.ts`, no AI) build a 3-step drill from its wrong move, fix and postmortem; our validator checks it; it's saved as a draft; a human publishes. | Issue panel, Drill Library (FD-059; was the Rovo agent + skill) |
 | 4 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph) next to who has passed its drill: readiness per service. | Readiness tab, actions |
-| 5 | **Live mode** | When a new Incident issue is created, FireDrill posts one comment with the matching past incident, trap, fix and drill. | Jira trigger |
+| 5 | **Live mode** | A real repeat prompts one comment directing readers to the permission-checked issue panel. | Jira trigger |
 
 ### The knowledge loop
 
@@ -271,7 +276,7 @@ The two editions use one codebase and separate app IDs. The [architecture diagra
 | Jira project page and issue panel | Resolvers call the engine, matcher, validator and data services | Play, debrief, readiness and issue guidance |
 | Turn into drill | `draftDrillFromIncident` reads the issue as the user, builds the scenario and validates it | Shared draft in Forge SQL, pending human publication |
 | Coding agent | Four read-only MCP actions call the same matching and readiness logic | Text and structured results |
-| Jira issue created | Live Mode runs as the app, using only same-project incidents and enabled demo data | At most one comment for a qualifying match |
+| Jira issue created | Live Mode runs as the app, excluding samples and restricting the search to the same project without a security level | At most one comment for a qualifying match |
 | Daily schedule | Privacy trigger checks when the next report is due | Weekly report and cleanup of closed accounts |
 
 **Principles**
@@ -571,16 +576,18 @@ export function matchIncidents(symptom: string, memory: IncidentMemory[], opts?:
 **normalise:**
 1. Split camelCase and PascalCase (`RedisTimeoutError` → `redis timeout error`), snake_case and kebab-case (keep the joined service name too: `checkout-api` → `checkout-api`, `checkout`, `api`).
 2. Lower-case.
-3. Drop tokens that are pure numbers, hex ≥ 6 chars, UUIDs, timestamps, or contain 3+ digits.
+3. Preserve HTTP error codes, common operational identifiers and four- or five-digit codes. Filter timestamps, UUIDs, long hexadecimal IDs and other numeric noise.
 4. Drop stop words (`the a an and or of to in on at for is are was were be it this that with from by as`).
 5. Drop tokens shorter than 2 characters.
 
 **matchIncidents:**
 - Corpus = for each incident: `title + ' ' + symptoms + ' ' + service`.
 - TF-IDF weights over the corpus (smooth idf: `ln((N+1)/(df+1)) + 1`), cosine similarity between query and each incident → `text` in 0..1.
-- `svc` = 1 if `opts.service` equals the incident service, or the incident service name appears in the symptom text; else 0.
-- `err` = 1 if any `\w+(Error|Exception)` token in the raw symptom appears in the incident's raw symptoms (case-insensitive); else 0.
-- `score = round(100 * (0.6 * text + 0.3 * svc + 0.1 * err))`.
+- `svc` requires a nonempty whole service name in the query or component. Treat hyphens and underscores alike.
+- `err` checks the title and symptoms for a shared error identifier.
+- Independent symptom terms contribute up to 0.36 to cosine similarity (0.14 per additional clue, total capped at 1).
+  Weight that evidence at 60 points, the service at 30 and an error identifier at 10. Cap weak evidence
+  at 29 without an error identifier. See [the current regression set](qa/MATCHER_BENCHMARK.md).
 - `matchedTerms` = query tokens present in the incident's tokens, highest weight first, max 6.
 - Return sorted by score desc, top `limit` (default 3), omit score 0.
 
@@ -715,7 +722,7 @@ DO NOT: restart the primary DB or Redis; last time it caused a cascade to orders
 VERIFIED FIX: set RETRY_JITTER=true in checkout-api config (runbook RB-checkout step 4)
 Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).
 ```
-Live Mode leaves `Practise it` out of this body because its footer names the drill (section 15), so the comment says it once.
+Live Mode sends readers to the issue panel. Its comments omit all source details (section 15).
 No match ≥ 30: `No past incident matches "<symptom>". FireDrill has <N> incidents in memory.`
 
 ---
@@ -754,9 +761,10 @@ Owner P4 (`src/triggers/liveMode.ts`). Runs **as the app** (no Teamwork Graph).
 2. Read the issue as the app, including its type, labels, summary, description and components.
 3. Stop unless `isIncident(issue, settings)`: type is `incidentIssueType` **or** label `incidentLabel` (section 12). Note: if the judge adds the label after creating the issue, `created` won't fire again; the judge steps say to add the label while creating.
 4. Stop if `hasLiveComment(issueKey)`.
-5. Match summary and description with the first component as a service hint. Exclude the new issue itself. Allow only same-project incidents and enabled demo data, since the app can read projects the issue’s readers cannot.
+5. Match summary and description with the first component as a service hint. Exclude the new issue itself. Exclude samples, other projects and security-level issues in the app search.
 6. Stop unless top score ≥ `matchThreshold` (60).
-7. Stop if `claimLiveComment(issueKey, incidentId)` returns false: another delivery of this event is posting. Otherwise POST one comment (ADF) with the template from section 13, ending with: *"— FireDrill (automatic, posted once). Practise it: <the matched incident's drillId>."* If the match has no drill, end with *"No drill yet: open the FireDrill panel → Turn into drill."* **Never hardcode a drill ID.**
+7. Claim the event with `claimLiveComment(issueKey, incidentId)`. If already claimed, stop.
+   Post a prompt to open the panel. Do not put keys, names or advice in the permanent Jira comment.
 8. If Jira refuses the comment, `releaseLiveComment(issueKey)` so a later delivery can try again.
 
 Never comment twice. Never comment on non-incidents. Log errors, never throw.
@@ -1221,7 +1229,7 @@ Follow the relay on `main`. Daily smoke testing is tracked in FD-005.
 - [ ] Blast map turns orders-api + billing-worker red after c1b
 - [ ] Library → INC-251 → Turn into drill. Check validation, Preview, Publish, the picker and readiness. Use the returned ID.
 - [ ] An admin enables the four external tools. Follow the [MCP rehearsal](MCP.md) with `RedisTimeoutError checkout-api`. Record the client, site entitlement and build.
-- [ ] With demo drills loaded, create a Bug labelled `incident` with summary `RedisTimeoutError on checkout-api`, no component or description → exactly one comment naming INC-204 and DRILL-101
+- [ ] With demo drills loaded, create a Bug labelled `incident` with summary `RedisTimeoutError on checkout-api`, no component or description → panel shows INC-204 and DRILL-101. A demo match alone triggers no comment
 - [ ] Readiness shows checkout-api with responders
 
 **Clean-site test (19–20 Dec, by someone who didn't build it):** install from the link as site admin on a **fresh Jira Software site with no Incident issue type**; follow Devpost judge steps word for word; play a drill within 30 s; try to break it (no drills, unknown service, empty symptom, invalid JSON, non-incident issue); light/dark; 1280 px.

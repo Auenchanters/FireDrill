@@ -9,6 +9,13 @@ npm --prefix static/main-ui run dev                                  # terminal 
 node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-smoke  # terminal 2
 ```
 
+## FD-060 release review
+
+54/54 checks passed locally. Coverage includes the longer branch, guidance credit, a non-administrator
+playing a published scenario, restricted controls in Settings and the Library, and an issue panel match
+at 400 px. The separate accessibility script checks seven screens in each theme. CI runs both scripts.
+The browser fixtures are local simulations. Two-user Jira checks remain in [INCIDENT_ACCESS.md](INCIDENT_ACCESS.md).
+
 ## 15 Dec 2026 · Aayush / Claude Code · after the audit merge
 
 **28/28 checks passed** on `main` with `@forge/bridge` 7.5, Playwright 1.65 (Chromium 1255). The 28th check is new:

@@ -13,37 +13,32 @@ npx vitest run test/shared/matcher-benchmark.test.ts --silent=false
   a sentence in chat), not copied from the incident text. 4 to 5 per demo incident.
 - **10 unrelated alerts** (printer, disk, DNS, crash, ...) that must stay below 30, so the issue panel and MCP
   never show them.
-- **6 new outages on a known service** that are not repeats (a payment provider 503 on `checkout-api`, a SAML loop
-  on `auth-service`, ...). The issue's component alone adds 30 points, so these test whether Live Mode would post
-  the wrong trap and fix.
+- **6 new outages on a known service**. A shared component alone must never surface a fix.
+  These count in both the panel and automatic-comment false positive rates.
 - The same queries with **100 unrelated incidents** added (the Jira search reads at most 100), and speed over 1,004.
 
-## Results, 15 Dec 2026 (Aayush / Claude Code)
+## Results for FD-060
 
-| Memory | Top-1 | MRR | False matches ≥ 30 |
-|---|---|---|---|
-| 4 demo incidents | 19/19 (100%) | 1.00 | 0/10 |
-| 4 demo + 100 unrelated | 19/19 (100%) | 1.00 | 0/10 |
+| Corpus | First result correct | Panel false positives at 30 | Correct matches at 60 with component | False comments at 60 |
+|---|---:|---:|---:|---:|
+| 4 demo incidents | 19/19 | 0/16 | 17/19 | 0/16 |
+| 104 incidents | 19/19 | 0/16 | 17/19 | 0/16 |
 
-Live Mode posts only when the top score reaches the Settings threshold (default 60, range 40 to 90). Share of the 19
-queries that would get a comment when the new issue has the matching component, and wrong comments among the 16
-negatives:
+The trigger excludes samples. The table evaluates the matcher on sample texts, using the configured
+threshold to estimate potential comments. It does not measure production traffic.
 
-| Threshold | Reach (4 incidents) | Reach (104) | Wrong comments |
-|---|---|---|---|
-| 40 | 95% | 100% | 2 |
-| 45 | 95% | 95% | 1-2 |
-| 50 | 89% | 95% | **0** |
-| 55 | 68% | 74% | 0 |
-| **60 (default)** | 37% | 42% | 0 |
+| Threshold | Reach with 4 incidents | Reach with 104 incidents | Wrong comments |
+|---|---:|---:|---:|
+| 40 | 100% | 100% | 0 |
+| 45 | 100% | 100% | 0 |
+| 50 | 100% | 100% | 0 |
+| 55 | 95% | 100% | 0 |
+| 60 (default) | 89% | 89% | 0 |
 
-Speed: about 30 to 40 ms per query over 1,004 incidents on a laptop (the panel and trigger read at most 100).
+The second set comes from the December audit. On 11 harder paraphrases and typos, 10 ranked
+the intended incident first and 6 cleared 60. The old threshold produced no correct comments for
+that set. A cache connection pool report still ranks the wrong incident first. The set informed
+development, so the results show regression coverage and cannot estimate real user accuracy.
 
-## What it means
-
-- Ranking is not the weak point: the right incident is first for every query, with or without noise.
-- At the default of 60, Live Mode stays silent on most short or paraphrased reports. It comments reliably when
-  the new issue repeats the incident's own terms, as in the judge walkthrough (INC-204 at 86%).
-- **50 looks like the better default:** it reaches about 9 in 10 repeats with no wrong comment in this set.
-  The default comes from BLUEPRINT section 10, so the team decides; admins can already set 50 in Settings.
-- The set is small and written by us. Re-run it with real incident text when the team has some.
+The speed test warms up once and averages 20 queries over 1,004 incidents. It retains the 250 ms
+limit. Run the command above for a fresh measurement on the target machine.

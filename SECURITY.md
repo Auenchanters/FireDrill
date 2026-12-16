@@ -14,12 +14,15 @@ acknowledge reports within 72 hours.
 
 - Jira, Confluence and Teamwork Graph reads from screens and MCP run **as the signed-in user**. Teamwork
   Graph is never queried from triggers.
-- Two things reach further than one user's Jira access. **Drills**, including drafts, are shared with everyone who
-  can open FireDrill on the site. **Live Mode** runs as the app and only names incidents from the new issue's own
-  project, but it can still name one hidden by issue-level security. Review both before using FireDrill on a site
-  with restricted projects.
-- Any user who can open FireDrill can publish drafts, change its settings and load or clear demo data. There is no
-  separate admin role yet.
+- Jira administrators create and publish drafts, change site settings and load or clear samples.
+  A failed permission check denies the action. Other users can play visible drills and preview visible drafts.
+- Real drills require current access to their Jira source. New Judge drafts that use a Confluence
+  postmortem also record its page ID for permission checks. Review legacy drills before using a site
+  with restricted pages. Older records did not retain a Confluence source ID.
+- Sample drills and copies made from synthetic data can be shared across the site. Clearing the samples
+  leaves user-created copies intact. Use synthetic data on a developer site for judging.
+- Live Mode runs as the app. It searches the same project, excludes security-level and synthetic incidents,
+  and posts only a prompt to open the panel. Readers retrieve details using their own permissions.
 - The MCP server exposes **only read-only** tools. Drafting a drill is available only from the Jira screens
   (**Turn into drill**), as the signed-in user; drafts are built with fixed rules (no AI), validated, and saved as
   drafts until a person publishes them.

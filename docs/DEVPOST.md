@@ -27,7 +27,7 @@ Anything still unchecked means deleting or changing the text it names.
 | Category | Apps for Software Teams |
 | Bonus prizes | Best app with Atlassian MCP · Best Teamwork Graph integration · Best Marketplace published app |
 | Built with | atlassian-forge, jira, mcp, teamwork-graph, confluence, forge-sql, typescript, react, vite, vitest |
-| Install link | TODO: paste live Judge `v3.0.0` link from Developer Console → Distribution (`f3be7939-4a5e-4b32-a692-a221f60ea409`, verified active 13 Dec) |
+| Install link | TODO: paste the tested Judge production link from Developer Console → Distribution (`f3be7939-4a5e-4b32-a692-a221f60ea409`, verified active 13 Dec) |
 | Video | TODO (P6), public on YouTube, under 5 minutes |
 | Code | https://github.com/Auenchanters/FireDrill |
 | Marketplace review ticket | TODO (Pravardhan, FD-006) |
@@ -58,8 +58,8 @@ FireDrill is a flight simulator for on-call engineers, and for the leads who get
 - **Build drills from your own incidents.** Pick a resolved Jira incident and choose **Turn into drill**. FireDrill reads
   what went wrong and what fixed it, from the incident and its linked Confluence postmortem, and builds a three-step drill
   with fixed rules. No AI service is involved. Our validator checks the draft, and a person reviews and publishes it.
-- **Get the fix back when it matters.** When a similar incident is filed, FireDrill posts one comment with the past incident,
-  the move to avoid and the fix that worked. Coding agents can ask the same question over MCP before they restart anything.
+- **Recall the fix.** A matching real incident prompts a single comment directing readers to the issue panel.
+  The panel and read-only MCP tools show advice within the reader's access.
 - **See which services are ready.** Readiness shows how many of a service's responders have passed its drill. It never ranks
   individual people.
 
@@ -76,7 +76,7 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 280 automated tests,
+draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 312 automated tests,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into
@@ -87,9 +87,8 @@ including one that plays the whole judge walkthrough against a simulated Jira an
   instead of guessing.
 - **Not every Jira site has an Incident issue type.** FireDrill also accepts any issue labelled `incident`, so it works on a
   new site without setup.
-- **Permissions.** Interactive incident searches use the current user's Jira access. Everyone with FireDrill access
-  on the site can see drafts and published drills. Live Mode runs as the app and can mention a restricted issue
-  from the same project in a comment.
+- **Permissions.** Drills can include sensitive incident text. We now check source access on reads and
+  require Jira administrators for site changes, drafting and publication. Permanent comments omit source details.
 - **Things happening at the same moment.** In our tests, three drafts saved at once left only one, and three copies of one
   Jira event posted three comments. Now the database's primary keys decide: every draft is kept and only one comment is posted.
 
@@ -130,7 +129,7 @@ Jira history, and brings the lesson back into the new incident and the coding ag
   fix, read the runbook, find responders and check readiness.
 - **Best Teamwork Graph integration:** FireDrill reads the graph as the signed-in user to find who resolved each service's
   incidents. That answers "who knows this service?" and feeds Readiness.
-- **Best Marketplace published app:** a free, Jira-only edition, submitted for listing: TODO review-ticket link. It's the same
+- **Best Marketplace published app:** TODO include only after submission with a listing or review-ticket link for the free Jira-only edition. It's the same
   codebase with a separate app ID, so the judges' install link stays active.
 
 ---
@@ -139,7 +138,7 @@ Jira history, and brings the lesson back into the new incident and the coding ag
 
 Paste this into the form. It needs no other page.
 
-**You need:** a Jira Cloud site where you are a site admin. Use a test site, because
+**You need:** a Jira Cloud site where you have the Administer Jira permission. Use a test site, because
 FireDrill adds a comment to new incidents.
 
 **1. Install and play (about 2 minutes).** Open the install link and add FireDrill to Jira. Open any project, then
@@ -149,9 +148,9 @@ FireDrill adds a comment to new incidents.
 - Choose **Replay drill**. Check the checkout-api dashboards, ask who knows this service, then set the same flag. You
   should score **100**.
 
-**2. Get a warning on a new incident.** Create a Bug with the summary `RedisTimeoutError on checkout-api`. Add the label
-`incident` **before** you click Create. After a moment, one FireDrill comment names the matching past incident, what not to
-do, the fix and the drill to practise.
+**2. Check the demo match.** Create a Bug with the summary `RedisTimeoutError on checkout-api` and label
+`incident`. Open its FireDrill panel to see the matching sample, trap and verified fix. Sample incidents never
+trigger a Jira comment.
 
 **3. Use your own incident.** Create another Bug with the label `incident`. You can write your own outage, or use this one:
 - Summary: `Search results empty after index rebuild`
@@ -168,8 +167,8 @@ Move the Bug to **Done**. In **Drill Library**, choose **New drill from an incid
 builds the draft from the *Wrong move* and *Verified fix* lines at once. Choose **Preview** (it opens the War Room). Go back to the **Drill Library** tab, **Publish** the draft, then **Play** it.
 
 To see FireDrill remember it, create one more Bug in the **same project**, labelled `incident`, with the summary
-`search-api: Search results empty after index rebuild (EmptyIndexError)`. The comment should name your first Bug and your
-new drill.
+`search-api: Search results empty after index rebuild (EmptyIndexError)`. The comment should direct you to the issue panel.
+Open the panel to see your first Bug and your published drill.
 
 **4. Optional: connect a coding agent.** Turn on external MCP access for FireDrill in Atlassian Administration, copy the
 address from FireDrill's **Settings** tab and add it to Claude Code. Step-by-step guide:

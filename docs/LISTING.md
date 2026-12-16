@@ -29,7 +29,7 @@ Practise real outages inside Jira before 2 AM, and get the verified fix the mome
 ## Summary (≤250)
 
 ```
-FireDrill turns your past incidents and runbooks into playable outage drills inside Jira, then brings the verified fix back the moment a similar outage happens again: in Jira and in your coding agent.
+FireDrill turns resolved Jira incidents into playable outage drills inside Jira, then brings the verified fix back the moment a similar outage happens again: in Jira and in your coding agent.
 ```
 
 ## More details (≤1000)
@@ -39,13 +39,13 @@ Teams write postmortems that nobody reads until production is down. At 2 AM an o
 
 FireDrill is a flight simulator for on-call engineers, inside Jira.
 
-Playable drills: a branching outage with an alert, three steps and real choices. Diagnostics cost time and reveal clues, traps spread the outage across a live blast map, the root fix stops the clock. Score and debrief at the end.
+Playable drills: a branching outage with an alert and decisions that change what happens next. Diagnostics cost time and reveal clues, traps spread the outage across a live blast map, the root fix stops the clock. Score and debrief at the end.
 
-Your incidents become drills: one click turns a resolved incident into a draft, built from its own wrong move and fix with no AI. A validator checks it; a human publishes.
+Your incidents become drills: a Jira administrator turns a resolved incident into a draft, built from its own wrong move and fix with no AI. A validator checks it; a human publishes.
 
-Incident memory: when a matching outage happens again, FireDrill comments on the new issue with the past incident, the trap and the verified fix, and serves the same memory to coding agents over MCP.
+Incident memory: when a matching outage happens again, a comment points to the FireDrill panel. The panel and four read-only MCP tools check source access before returning advice.
 
-Readiness: who has drilled each service, next to who has resolved its incidents. Per service, never per person.
+Readiness: see which responders have practised each service in the last 90 days. No individual rankings.
 
 Data stays in Atlassian. No external servers.
 ```
@@ -65,7 +65,7 @@ Play your last outage before the next one
 **Summary (≤220)**
 
 ```
-A branching drill built from a real incident: an alert, three steps, choices that cost time or spread the outage. The blast map shows services failing live. Score, deductions and the verified fix in the debrief.
+A branching drill built from a real incident: an alert and choices that cost time or spread the outage. The blast map shows services failing live. Score, deductions and the verified fix in the debrief.
 ```
 
 **Screenshot:** [highlight-1-war-room.png](listing/highlight-1-war-room.png) · crop
@@ -88,7 +88,7 @@ The verified fix, the moment it happens again
 **Summary (≤220)**
 
 ```
-FireDrill matches a new incident against your past ones and comments with the match, the trap that cost time last time and the fix that worked. The same memory answers your coding agent over MCP.
+A single comment points to the FireDrill panel. Open it to check a past incident, the action to avoid and the fix that worked. Your coding agent can ask over MCP.
 ```
 
 **Screenshot:** [highlight-2-issue-panel.png](listing/highlight-2-issue-panel.png) · crop
@@ -130,7 +130,7 @@ The Readiness tab: for each service, how many of its responders have passed its 
 ## Additional screenshots (optional, up to 5 per highlight, caption ≤220)
 
 1. **Debrief panel** ([extra-1-debrief.png](listing/extra-1-debrief.png)) — "The debrief after a drill: score and band, every deduction with what it cost, the
-   steps that were skipped, who to ask about this service, and the verified fix with a link to the runbook."
+   steps that were skipped, who to ask about this service, and the verified fix with any recorded runbook reference."
 2. **Drill Library** ([extra-2-library.png](listing/extra-2-library.png)) — "The Drill Library: every published
    drill with its service and source incident, one click to play, and New drill from an incident to draft the
    next one from your own Jira history."
@@ -200,7 +200,7 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
 | ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec; on 14 Dec the team removed Rovo from the app (FD-059). File names keep their numbers. |
-| `extra-4-mcp.png` | 1840×900 | Done — live `match-past-incident` and `get-verified-runbook` output, 13 Dec |
+| `extra-4-mcp.png` | 1840×900 | Local demo example refreshed for FD-060. Recapture from live MCP before submission |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
 sidebar. Atlassian prefers screenshots that show the app inside its product. Re-take any of them on the live site

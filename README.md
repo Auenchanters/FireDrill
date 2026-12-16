@@ -12,7 +12,7 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-280_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-312_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
@@ -30,7 +30,7 @@
 - [What FireDrill does](#what-firedrill-does)
 - [Verified results](#verified-results)
 - [Screenshots](#screenshots)
-- [Four ways in, one brain](#four-ways-in-one-brain)
+- [How FireDrill works](#how-firedrill-works)
 - [Why it is different](#why-it-is-different)
 - [Judge walkthrough](#judge-walkthrough)
 - [Quickstart for developers](#quickstart-for-developers)
@@ -52,11 +52,11 @@ The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of op
 
 | | Feature | What happens | Where |
 |---|---|---|---|
-| 🔥 | **Playable drills** | A branching outage: an alert, three steps, three or four choices per step. Diagnostic moves cost time and reveal clues; traps spread the outage across a live **Blast Map**; the root fix stops the clock. Score and debrief at the end. | War Room (Jira project page) |
+| 🔥 | **Playable drills** | A branching outage: an alert and two to four choices at each decision. Diagnostic moves cost time and reveal clues; traps spread the outage across a live **Blast Map**; the root fix stops the clock. Score and debrief at the end. | War Room (Jira project page) |
 | 🧠 | **Outage matcher (MCP)** | A coding agent sends an error string. FireDrill returns the matching past incident, the trap to avoid and the verified fix, *before* the agent restarts anything. | `rovo:mcp` → Claude Code, Cursor |
-| 🛠️ | **Your incidents become drills** | **Turn into drill** on any resolved incident. FireDrill reads its *Wrong move* and *Verified fix* lines (and a linked Confluence postmortem) and builds a three-step drill with fixed rules, no AI. The validator checks it; it is saved as a draft and a human publishes it. | Issue panel, Drill Library |
+| 🛠️ | **Your incidents become drills** | Jira administrators use **Turn into drill** on a resolved incident. FireDrill reads its *Wrong move* and *Verified fix* lines (and a linked Confluence postmortem) and builds a three-step drill with fixed rules, no AI. The validator checks it; it is saved as a draft and a human publishes it. | Issue panel, Drill Library |
 | 👥 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph), next to who has passed its drill: readiness per service. Never a ranking of individuals. | Readiness tab |
-| ⚡ | **Live Mode** | When a new incident issue is filed, FireDrill posts one comment with the matching past incident, the trap and the fix. | Jira trigger |
+| ⚡ | **Live Mode** | A qualifying same-project repeat gets a single prompt to open the issue panel. The panel checks the reader’s access before showing the trap and verified fix. | Jira trigger |
 
 **The knowledge loop:** past incidents → FireDrill drafts drills from them → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
 
@@ -67,13 +67,13 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | Check | Result | Evidence |
 |---|---|---|
 | **Drill scoring**, DRILL-101 trap path → expert path | **55 → 100** (restart the primary DB costs −25 and −20 for time) | [`test/shared/score.test.ts`](test/shared/score.test.ts) |
-| **MCP matcher, live** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
+| **MCP matcher, 13 Dec live build** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
-| **UI smoke test** | 28/28 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish, Clear demo, issue panel, keyboard tabs | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
-| **Unit and integration tests** | **280 passing** across 25 files | [Test suite](test/) |
-| **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; **0 false matches** at the default thresholds; ~35 ms over 1,000 incidents | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
-| **Fresh-site install** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
+| **UI smoke test** | 54/54 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish, Clear demo, issue panel, keyboard tabs | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
+| **Unit and integration tests** | **312 passing** across 25 files | [Test suite](test/) |
+| **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; 17/19 reached the default Live Mode threshold with a component. No false matches among 16 negative cases | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
+| **Fresh-site install, earlier build** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
 ## Screenshots
 
@@ -86,15 +86,15 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | ![Debrief](docs/listing/extra-1-debrief.png) **Debrief.** The score, every deduction explained, and what to ask next time. | ![Readiness](docs/listing/highlight-3-readiness.png) **Readiness.** Who has resolved each service's incidents, and who has drilled it. |
 | ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Demo drills, drafts and published drills; turn any resolved incident into a drill. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
 
-## Four ways in, one brain
+## How FireDrill works
 
-Three entry points (the Jira screens, Live Mode and MCP) share one drill engine, one matcher and the same four read-only actions, so a fix learned in a drill shows up in Jira and in the coding agent.
+Jira screens call resolvers. Coding agents use four read-only MCP actions. The Live Mode trigger uses the same matcher and leaves source details in the permission-checked panel.
 
-![FireDrill architecture: four ways in, six shared actions, a pure TypeScript core, Atlassian platform](docs/img/architecture.svg)
+![FireDrill architecture: Jira screens, drafting, four read-only MCP actions and Live Mode, a pure TypeScript core, Atlassian platform](docs/img/architecture.svg)
 
 **Design principles**
 
-- **Fixed rules draft, code decides, a human publishes.** `buildDraftScenario` turns an incident's own text into a drill with no AI; `validateScenario` enforces 14 rules (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
+- **Fixed rules draft, code decides, a human publishes.** `buildDraftScenario` turns an incident's own text into a drill with no AI; `validateScenario` checks the scenario (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
 - **Agents read, never write.** MCP exposes only the four read-only actions.
 - **Runs on Atlassian, no paid AI.** No external servers, no third-party fetches, no Forge LLM calls and no Rovo; data stays in Forge SQL.
 - **Permission-aware.** Interactive searches use the caller's Jira access. Readiness falls back to Jira when Graph cannot identify the assignee reliably. [Drill sharing and Live Mode](SECURITY.md) have different visibility rules.
@@ -112,7 +112,7 @@ Incident tools *manage* incidents, and game-day tools run *outside* the tracker.
 
 ## Judge walkthrough
 
-Use a free Jira developer site with synthetic data and the Judge edition installed. Open
+Use a Jira administrator account on a free developer site with synthetic data and the updated Judge edition installed. Open
 **FireDrill War Room** in a project. Both examples use the default 60% Live Mode threshold.
 Create each Bug with the label `incident` **before clicking Create**. Adding the label later
 doesn't fire the issue-created trigger. No Incident issue type or Jira component is required.
@@ -130,8 +130,7 @@ Create a labelled Bug with this summary and an empty description.
 
 **Checkout summary** `RedisTimeoutError on checkout-api`
 
-Look for one FireDrill comment naming the checkout retry storm, warning about restarting the
-primary database and recommending `RETRY_JITTER=true`. It should include the drill ID.
+Open the FireDrill issue panel for the checkout retry storm, the warning about restarting the primary database and the fix `RETRY_JITTER=true`. A sample alone never triggers a Jira comment.
 
 ### Turn your own incident into a drill
 
@@ -160,9 +159,7 @@ Services: search-api depends on search-index and product-db.
 
 **Search follow-up** `search-api: Search results empty after index rebuild (EmptyIndexError)`
 
-Check for one FireDrill comment on the second Bug. It should name the first Bug's key and the
-new drill ID, warn about restarting search-api and suggest switching back to `products_v41`.
-
+Look for one FireDrill comment directing you to the panel. There, verify the first Bug's key, drill ID, warning about restarting search-api and the suggested switch back to `products_v41`.
 
 **Connect a coding agent:** see the [MCP guide](docs/MCP.md) to add FireDrill to Claude Code and check the four tools.
 
@@ -175,7 +172,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 280 tests, no network (Forge APIs mocked)
+npm test                              # 312 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -193,12 +190,14 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 ## Testing and quality
 
-- **280 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+- **312 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
 - Tooling is tested too: edition switching and deploy order ([`test/tooling`](test/tooling)) and the judge walkthrough end to end ([`test/triggers/judge-walkthrough.test.mjs`](test/triggers/judge-walkthrough.test.mjs)).
 - Every screen designs its loading, empty, error and success states. Marketplace copy is length-checked by [`scripts/check-listing.mjs`](scripts/check-listing.mjs).
+
+See the [release review](docs/qa/RELEASE_REVIEW.md) for local results, known limits and live checks still required.
 
 ## Security and privacy
 

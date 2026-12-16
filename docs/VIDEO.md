@@ -48,7 +48,7 @@ replay and show 100.
 Show the draft with its checks, **Preview**, **Publish**, and the first step being played.
 **Title:** Your incidents become drills
 
-> It works on any team's incidents. Here's a real one from our Jira. FireDrill reads what went wrong and what fixed it, and
+> It works on any team's incidents. Here’s a test incident from our Jira project. FireDrill reads what went wrong and what fixed it, and
 > builds a drill from it in a second, with no AI. Our own rules check that the drill can be played and solved. Then a person
 > reviews it and publishes it.
 
@@ -62,23 +62,25 @@ the INC-204 match, the warning and the suggested change. Record what the agent r
 > suggests adding retry jitter. These tools are read-only, so an agent can look things up but can't change anything.
 
 ### 6. Warn the team (3:20–3:50)
-**Screen:** create a Bug labelled `incident` with the summary `RedisTimeoutError on checkout-api`. Wait for the comment, with any cut
-labelled. Scroll slowly over it.
-**Title:** Live Mode
+**Screen** Create a follow-up Bug in the same project as the resolved Search incident from scene 4.
+Use the README Search follow-up text and set the `incident` label before creating it. Show the one
+Live Mode comment, then open the FireDrill panel. Show the real source key and published drill.
 
-> And when a new incident is filed, nobody has to go looking. FireDrill adds one comment with the matching incident, what not
-> to do, the fix, and the drill to practise.
+> The next time this happens, one comment brings the team to FireDrill. The panel checks what each reader
+> can see, then shows the earlier incident, the move to avoid and the fix that worked.
 
 ### 7. Know who to ask (3:50–4:10)
-**Screen:** the issue panel, "Who knows checkout-api".
+**Screen** Show the Search service responder on a synthetic Jira issue assigned to a consenting tester.
+Keep the Graph title only if this recording has a confirmed Graph lookup for that issue. Use version B for a
+demo responder or REST fallback.
 
-Version A, only if V7 is proven. **Title:** Teamwork Graph
+Version A, after live verification. **Title** Teamwork Graph
 
-> FireDrill also uses the Teamwork Graph to find who resolved this service's past incidents, so you know who to ask.
+> FireDrill checks the Teamwork Graph for the assignee on this resolved Jira issue. Here’s who we can ask for context.
 
 Version B. **Title:** Who knows this service?
 
-> FireDrill also shows who resolved this service's past incidents, so you know who to ask.
+> The responder list gives you a starting point. These sample names are marked as demo data.
 
 ### 8. Close (4:10–4:40)
 **Screen:** for five seconds: "Incident tools manage outages. FireDrill practises them, using your own Jira history." Then the

@@ -74,7 +74,10 @@ file in `src` against the generated `manifest.yml` (build the edition and the UI
   the same linters on each file. `forge lint` uses the same function, so it may be skipping our code too.
 - **Judge edition:** 0 errors, 0 warnings. A handler pointing at a missing export and a misspelled scope are
   both caught, so the run is live.
-- **Marketplace edition: 1 error.** `src/services/confluence.ts` calls `GET /wiki/rest/api/content/search`,
+- **FD-060 update.** `npm run lint:forge` checked 27 files with 16 linters for each generated edition.
+  Both passed with zero errors and warnings. The Marketplace transport is a generated stub. The Judge transport
+  calls Confluence using the existing permissions. Authenticated deployment remains a separate release check.
+- **Historical finding before FD-060, Marketplace edition (1 error).** `src/services/confluence.ts` calls `GET /wiki/rest/api/content/search`,
   which needs `search:confluence`, a scope this edition leaves out on purpose. At runtime the call never
   happens (`isJudgeEdition()` returns first), but the check reads the code, not the flag. It was in the code
   when Marketplace `v2.0.0` deployed. If a future `forge lint` or `forge deploy` reads our files and blocks on

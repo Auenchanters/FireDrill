@@ -188,7 +188,7 @@ async function evaluate(cdp, expression) {
 async function waitForText(cdp, text, timeoutMs = 10000) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    if (await evaluate(cdp, `document.body.innerText.includes(${JSON.stringify(text)})`)) return;
+    if (await evaluate(cdp, `document.body.innerText.toUpperCase().includes(${JSON.stringify(text.toUpperCase())})`)) return;
     await sleep(150);
   }
   const seen = await evaluate(cdp, 'document.body.innerText.slice(0, 600)');
@@ -294,11 +294,11 @@ async function captureApp(cdp) {
   await waitForText(cdp, 'Try the demo drills');
   await shot(cdp, 'extra-5-first-run.png', screenAt(0), SCREEN);
 
-  // Highlight 1: War Room, step 2 of 3, one trap hit, cascade on the blast map.
+  // Highlight 1: War Room, second decision, one trap hit, cascade on the blast map.
   await clickText(cdp, 'Try the demo drills');
-  await waitForText(cdp, 'STEP 1 OF 3');
+  await waitForText(cdp, 'DECISION 1');
   await clickText(cdp, 'Restart the primary database');
-  await waitForText(cdp, 'STEP 2 OF 3');
+  await waitForText(cdp, 'DECISION 2');
   await sleep(1600); // let the 1 s blast-map transition and the trap jolt finish
   await evaluate(cdp, 'scrollTo(0, 0)');
   await shot(cdp, 'highlight-1-war-room.png', screenAt(0), SCREEN);
@@ -307,14 +307,14 @@ async function captureApp(cdp) {
 
   // Extra 1: finish the drill and capture the debrief.
   await clickText(cdp, 'Inspect the Redis connection pool');
-  await waitForText(cdp, 'STEP 3 OF 3');
+  await waitForText(cdp, 'DECISION 3');
   await clickText(cdp, 'RETRY_JITTER');
   await waitForText(cdp, 'Debrief');
   await sleep(1200);
-  // Start just above the root-fix log line, so its sparkline and the recovered map lead into the debrief.
-  const fixLine = await rectOf(cdp, '.wr-log-line.fix');
-  if (!fixLine) throw new Error('Root-fix log line (.wr-log-line.fix) not found');
-  await shot(cdp, 'extra-1-debrief.png', screenAt(fixLine.y - 4), SCREEN);
+  // The current debrief precedes the log. Keep the score, actions and breakdown together.
+  const debrief = await rectOf(cdp, '.db-score-row');
+  if (!debrief) throw new Error('Debrief score not found');
+  await shot(cdp, 'extra-1-debrief.png', screenAt(Math.max(0, debrief.y - 94)), SCREEN);
 
   // Extra 2: the Drill Library.
   await evaluate(cdp, 'scrollTo(0, 0)');

@@ -1,10 +1,7 @@
 <!doctype html>
 <!-- FD-055: listing extra 4, "MCP in a coding agent", 1840x900. Rendered to extra-4-mcp.png by
      docs/listing/capture.mjs (--only mcp); open it to preview.
-     The tool output below is copied word for word from two live calls to the Judge app's read-only MCP server
-     (https://mcp.atlassian.com/forge/f3be7939-...) made from Claude Code on 13 Dec 2026, against demo data.
-     Only the JSON block each tool appends for the agent is folded into one line. Nothing else is invented:
-     no user prompt, no model reply. If the tool text changes, call the tools again and paste the new text. -->
+     Example using the local matcher and demo fixtures. Recheck against a live installation before submission. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -80,12 +77,12 @@
         <span class="dot" style="background:#ef4444"></span>
         <span class="dot" style="background:#f59e0b"></span>
         <span class="dot" style="background:#10b981"></span>
-        <span class="title"><strong>Coding agent</strong> · MCP server: FireDrill</span>
+        <span class="title"><strong>Coding agent</strong> · FireDrill MCP · Demo example</span>
         <span class="ro">4 tools · read-only</span>
       </div>
-      <div class="term"><div class="tools">tools  <b>match-past-incident · get-verified-runbook · find-service-responders · get-service-readiness</b></div><div class="call">● <span class="tool">firedrill · match-past-incident</span>  symptom: <span class="arg">"RedisTimeoutError checkout-api"</span></div><div class="out">Best match: INC-204 (86%) — "Checkout latency +400%: Redis retry storm" on checkout-api.
+      <div class="term"><div class="tools">tools  <b>match-past-incident · get-verified-runbook · find-service-responders · get-service-readiness</b></div><div class="call">● <span class="tool">firedrill · match-past-incident</span>  symptom: <span class="arg">"RedisTimeoutError checkout-api"</span></div><div class="out">Best match: INC-204 (92%) — "Checkout latency +400%: Redis retry storm" on checkout-api.
 <span class="warn">DO NOT: Restarting the primary DB dropped in-flight orders and took down orders-api and billing-worker.</span>
-<span class="fix">VERIFIED FIX: Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out. (RB-checkout step 4)</span>
+<span class="fix">VERIFIED FIX: Set RETRY_JITTER=true in checkout-api config so Redis retries are spread out. (runbook RB-checkout step 4)</span>
 Practise it: DRILL-101. People who fixed it before: Priya Nair (demo).
 <span class="muted">+ ranked matches as JSON for the agent</span></div><div class="call">● <span class="tool">firedrill · get-verified-runbook</span>  serviceName: <span class="arg">"checkout-api"</span></div><div class="out">Verified runbook for checkout-api (RB-checkout step 4):
 Verified steps:
