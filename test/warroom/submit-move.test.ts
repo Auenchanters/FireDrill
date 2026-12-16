@@ -16,6 +16,14 @@ const debrief = { verifiedFixSummary: drill.verifiedFixSummary } as Debrief;
 const offline = () => Promise.reject(new Error('network down'));
 
 describe('submitMove (FD-040)', () => {
+  it('runs the local path without a per-choice RPC and finishes only on resolution', async () => {
+    const finish = vi.fn().mockResolvedValue(debrief);
+    expect((await submitMove(midway, undefined, finish)).state).toBe(midway);
+    expect(finish).not.toHaveBeenCalled();
+    expect((await submitMove(resolved, undefined, finish)).debrief).toBe(debrief);
+    expect(finish).toHaveBeenCalledExactlyOnceWith(resolved);
+  });
+
   it('uses the confirmed state and does not finish before the outage is resolved', async () => {
     const confirmed = play('c1a');
     const finish = vi.fn();

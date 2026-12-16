@@ -25,6 +25,7 @@ import { draftDrillFromIncident } from '../services/drafting';
 import { isJudgeEdition } from '../services/editionFlags';
 import {
   getRespondersForService,
+  readinessResponders,
   listMergedIncidents,
 } from '../services/incidents';
 import {
@@ -227,19 +228,12 @@ resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceRea
   if (serviceList.length === 0) return [];
 
   const publishedIds = drills.map((d) => d.drillId);
-  const attempts =
-    publishedIds.length > 0 ? await listAttempts({ drillIds: publishedIds }) : [];
+  const [attempts, teams] = await Promise.all([
+    publishedIds.length ? listAttempts({ drillIds: publishedIds }) : [],
+    readinessResponders(serviceList, settings, drills, context.cloudId),
+  ]);
   const now = new Date();
-
-  const rows: ServiceReadiness[] = [];
-  for (const svc of serviceList) {
-    const responders = await getRespondersForService(svc, {
-      allowGraph: true,
-      cloudId: context.cloudId,
-    });
-    rows.push(readiness(svc, responders, attempts, drills, now));
-  }
-  return rows;
+  return serviceList.map((svc, index) => readiness(svc, teams[index], attempts, drills, now));
 });
 
 resolver.define('getIssueMatch', async ({ payload }) => {

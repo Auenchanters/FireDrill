@@ -76,7 +76,7 @@ function normaliseKey(label: string): string {
 function formatDisplay(raw: string, unit: string): string {
   if (!unit) return raw;
   if (unit === '%') return `${raw}%`;
-  if (unit === '/min') return `${raw}/min`;
+  if (unit === '/min' || unit === '/s') return `${raw}${unit}`;
   return `${raw} ${unit}`;
 }
 
@@ -121,10 +121,11 @@ function overlaps(spans: Span[], start: number, end: number): boolean {
  * so the log stays readable.
  */
 export function extractMetrics(message: string): ClueMetric[] {
-  const text = stripClueTimestamp(message);
+  const text = stripClueTimestamp(message).replace(/\b\d[\d,]*,,[\d,]*/g, ' ');
   const spans: Span[] = [];
 
   const add = (start: number, end: number, metric: ClueMetric): void => {
+    if (['step', 'port', 'id'].includes(metric.key)) return;
     if (!Number.isFinite(metric.value) || overlaps(spans, start, end)) return;
     spans.push({ start, end, metric });
   };
@@ -218,7 +219,8 @@ export function extractMetrics(message: string): ClueMetric[] {
       } else {
         continue;
       }
-      if (countsSomethingElse(text, numEnd)) continue;
+      const gap = text.slice(Math.min(nEnd, numEnd), Math.max(nStart, numStart));
+      if (/[;:!?]|\b(?:port|step|none|and|or)\b/i.test(gap) || countsSomethingElse(text, numEnd)) continue;
 
       const { unit, end } = unitAfter(text, numEnd);
       add(Math.min(nStart, numStart), Math.max(nEnd, end), {
@@ -252,10 +254,12 @@ export function metricsForLog(messages: string[]): MetricSeries[][] {
   const seen = new Map<string, number[]>();
   return messages.map((message) =>
     extractMetrics(message).map((metric) => {
-      const points = seen.get(metric.key) ?? [];
-      points.push(metric.value);
-      seen.set(metric.key, points);
-      return { metric, points: [...points] };
+      const scale = metric.unit === 's' ? 1000 : 1;
+      const series = metric.key + ':' + (metric.unit === 's' ? 'ms' : metric.unit);
+      const points = seen.get(series) ?? [];
+      points.push(metric.value * scale);
+      seen.set(series, points);
+      return { metric, points: points.map(n => n / scale) };
     }),
   );
 }

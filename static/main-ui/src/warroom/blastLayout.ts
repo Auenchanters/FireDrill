@@ -42,38 +42,24 @@ export function computeBlastLayout(
   const byName = new Map(services.map((s) => [s.name, s]));
   const layerMap = new Map<string, number>();
 
-  // BFS from primaryService along dependsOn edges -> layer 0 = primary, layer 1 = direct deps, etc.
-  if (byName.has(primaryService)) {
-    layerMap.set(primaryService, 0);
-    const queue: string[] = [primaryService];
-    while (queue.length > 0) {
-      const curr = queue.shift()!;
-      const currLayer = layerMap.get(curr)!;
-      const svc = byName.get(curr);
-      if (!svc) continue;
-      for (const dep of svc.dependsOn) {
-        if (byName.has(dep) && !layerMap.has(dep)) {
-          layerMap.set(dep, currLayer + 1);
-          queue.push(dep);
-        }
-      }
+  // Place callers above the services they use. Longest paths keep edges moving
+  // down even when a dependency has multiple callers. Break cycles deterministically.
+  const visiting = new Set<string>();
+  function place(name: string): number {
+    const known = layerMap.get(name);
+    if (known !== undefined) return known;
+    if (visiting.has(name)) return -1;
+    visiting.add(name);
+    let layer = 0;
+    for (const caller of services) {
+      if (caller.dependsOn.includes(name)) layer = Math.max(layer, place(caller.name) + 1);
     }
+    visiting.delete(name);
+    layerMap.set(name, layer);
+    return layer;
   }
-
-  // Remaining services (e.g., sibling consumers that depend on a layer-1 dependency like primary-db)
-  // Place them one layer below the deepest dependency they point to (or layer maxAssigned + 1).
-  let maxAssigned = 0;
-  for (const v of layerMap.values()) maxAssigned = Math.max(maxAssigned, v);
-
-  for (const svc of services) {
-    if (layerMap.has(svc.name)) continue;
-    let depLayer = -1;
-    for (const dep of svc.dependsOn) {
-      const dl = layerMap.get(dep);
-      if (dl !== undefined) depLayer = Math.max(depLayer, dl);
-    }
-    layerMap.set(svc.name, depLayer >= 0 ? depLayer + 1 : maxAssigned + 1);
-  }
+  if (byName.has(primaryService)) place(primaryService);
+  for (const service of services) place(service.name);
 
   const layers = new Map<number, string[]>();
   for (const svc of services) {

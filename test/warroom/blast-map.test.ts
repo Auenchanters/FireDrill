@@ -44,6 +44,7 @@ describe('computeBlastLayout', () => {
       const layout = computeBlastLayout(drill.serviceName, drill.services);
       expect(layout.nodes).toHaveLength(drill.services.length);
       assertNoOverlap(layout);
+      for (const { from, to } of layout.edges) expect(from.y).toBeLessThan(to.y);
     }
   });
 

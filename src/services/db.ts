@@ -208,7 +208,8 @@ export async function listDrills(filter?: {
   );
   if (params.length > 0) stmt.bindParams(...params);
   const res = await stmt.execute();
-  return res.rows.flatMap((r) => parseDrillRow(r) ?? []);
+  return res.rows.flatMap((r) => parseDrillRow(r) ?? [])
+    .sort((a, b) => a.drillId.localeCompare(b.drillId, 'en', { numeric: true }));
 }
 
 const INSERT_DRILL = `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)

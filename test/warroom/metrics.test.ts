@@ -123,3 +123,11 @@ describe('metricsForLog', () => {
     expect(series[1][0].points).toEqual([130]);
   });
 });
+
+it('normalizes compatible times, separates counts and excludes unrelated numbers', () => {
+  const rows = metricsForLog(['latency 200 ms', 'latency 1.5 s', 'latency 10%']);
+  expect(rows[1][0].points).toEqual([0.2, 1.5]);
+  expect(rows[2][0].points).toEqual([10]);
+  expect(extractMetrics('step: 3 and errors: none; port 8080 and 1,,2 orders')).toEqual([]);
+  expect(extractMetrics('rate=500 per second')[0].display).toBe('500/s');
+});

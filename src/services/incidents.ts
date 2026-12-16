@@ -1,11 +1,13 @@
 import { draftWarning } from '../shared/draft';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
-import { getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
+import { type SettingsMap, getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
 import { getDemoRespondersForService } from './demo';
 import { findRespondersViaGraph } from './graph';
 import {
   extractTrapAndFix,
   searchResolvedIncidents,
+  searchReadinessIssues,
+  type JiraIssueLike,
   searchResolvedIssuesWithoutComponent,
   searchResolvedServiceIssues,
   UNKNOWN_SERVICE,
@@ -97,17 +99,6 @@ export async function getRespondersForService(
   opts?: { allowGraph?: boolean; cloudId?: string },
 ): Promise<{ accountId: string; displayName: string; isDemo: boolean }[]> {
   const settings = await getAllSettings();
-  const byAccount = new Map<
-    string,
-    { accountId: string; displayName: string; isDemo: boolean }
-  >();
-
-  if (settings.demoMode) {
-    for (const r of getDemoRespondersForService(service)) {
-      byAccount.set(r.accountId, r);
-    }
-  }
-
   // One permission-filtered search supplies both the Graph inputs and REST fallback.
   // Cached real assignees may no longer be visible to this user or assigned to a resolved issue.
   const mode: AuthMode = opts?.allowGraph ? 'asUser' : 'asApp';
@@ -131,13 +122,28 @@ export async function getRespondersForService(
       )
     : [];
   const issues = [...withComponent, ...withoutComponent];
-  const issueIds = issues
-    .map((issue) => issue.id)
-    .filter((id): id is string => typeof id === 'string' && /^\d+$/.test(id));
-  const graphAssignees = opts?.allowGraph && opts.cloudId && issueIds.length
-    ? await findRespondersViaGraph(opts.cloudId, issueIds)
-    : [];
-  const byIssue = new Map(graphAssignees.map((person) => [person.issueId, person]));
+  const byIssue = await graphPeople(issues, opts?.allowGraph ? opts.cloudId : undefined);
+  return collectPeople(service, settings, issues, byIssue);
+}
+
+async function graphPeople(issues: JiraIssueLike[], cloudId?: string) {
+  const ids = issues.map(i => i.id).filter((id): id is string => !!id && /^\d+$/.test(id));
+  const people = cloudId && ids.length ? await findRespondersViaGraph(cloudId, ids) : [];
+  return new Map(people.map(person => [person.issueId, person]));
+}
+
+function collectPeople(service: string, settings: SettingsMap, issues: JiraIssueLike[],
+  byIssue: Awaited<ReturnType<typeof graphPeople>>) {
+  const byAccount = new Map<
+    string,
+    { accountId: string; displayName: string; isDemo: boolean }
+  >();
+
+  if (settings.demoMode) {
+    for (const r of getDemoRespondersForService(service)) {
+      byAccount.set(r.accountId, r);
+    }
+  }
 
   // Fall back per issue, so a reassignment cannot count two people for one incident.
   for (const issue of issues) {
@@ -153,4 +159,28 @@ export async function getRespondersForService(
   }
 
   return Array.from(byAccount.values());
+}
+
+export async function readinessResponders(services: string[], settings: SettingsMap,
+  drills: DrillScenario[], cloudId?: string) {
+  const groups = new Map(services.map(s => [s.toLowerCase(), [] as JiraIssueLike[]]));
+  const sources = publishedDrillsBySource(drills.filter(d => d.createdBy !== 'demo'));
+  const issues = await searchReadinessIssues(settings);
+  const relevant = issues.filter(issue => {
+    const components = issue.fields?.components ?? [];
+    const names = components.length
+      ? components.map(c => c.name)
+      : [sources.get(issue.key.toUpperCase())?.serviceName];
+    let used = false;
+    for (const name of new Set(names)) {
+      const group = name && groups.get(name.trim().toLowerCase());
+      if (group && group.length < 50) {
+        group.push(issue);
+        used = true;
+      }
+    }
+    return used;
+  });
+  const byIssue = await graphPeople(relevant, cloudId);
+  return services.map(s => collectPeople(s, settings, groups.get(s.toLowerCase()) ?? [], byIssue));
 }

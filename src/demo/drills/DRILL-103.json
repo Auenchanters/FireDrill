@@ -37,7 +37,7 @@
           "label": "Scale up database connections",
           "outcomeType": "cascade_trap",
           "timeCostMinutes": 15,
-          "clueOrBlastMessage": "primary-db hits its 500-connection limit. notification-service starts failing.",
+          "clueOrBlastMessage": "primary-db hits its 500-connection limit. notification-service starts failing. The worker trace still shows 28 s partner timeouts.",
           "affectedServices": ["primary-db", "notification-service"],
           "nextNodeId": "n2"
         },
@@ -48,8 +48,18 @@
           "timeCostMinutes": 2,
           "clueOrBlastMessage": "The new workers block on the same partner endpoint. The queue keeps growing.",
           "affectedServices": [],
-          "nextNodeId": "n2"
+          "nextNodeId": "n4"
         }
+      ]
+    },
+    "n4": {
+      "nodeId": "n4",
+      "prompt": "The extra workers are blocked too. How do you isolate the bottleneck?",
+      "choices": [
+        { "id": "c4a", "label": "Compare delivery time by destination", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "One partner takes 28 seconds to time out. Healthy destinations are waiting behind its requests.", "affectedServices": [], "nextNodeId": "n3" },
+        { "id": "c4b", "label": "Trace a blocked worker", "outcomeType": "diagnostic", "timeCostMinutes": 3,
+          "clueOrBlastMessage": "A partner call holds the worker for 28 seconds. Database work takes under 10 ms.", "affectedServices": [], "nextNodeId": "n2" }
       ]
     },
     "n2": {

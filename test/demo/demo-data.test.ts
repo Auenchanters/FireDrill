@@ -46,6 +46,15 @@ describe('demo data', () => {
     expect(scoreAttempt(drill, state).score).toBe(100);
   });
 
+  it.each(drills)('offers distinct short and investigative routes in $drillId', drill => {
+    const start = drill.nodes[drill.startNodeId];
+    const branch = start.choices.find(c => c.nextNodeId === 'n4')!;
+    expect(new Set(start.choices.map(c => c.nextNodeId)).size).toBeGreaterThan(1);
+    for (const path of [[branch.id, 'c4a', 'c3a'], [branch.id, 'c4b', 'c2a', 'c3a']]) {
+      expect(path.reduce((state, id) => applyChoice(drill, state, id), startState(drill)).resolved).toBe(true);
+    }
+  });
+
   it('incidents and responders load', () => {
     expect(incidents.map((i) => i.id)).toEqual([
       'INC-204',

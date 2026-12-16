@@ -356,6 +356,13 @@ export async function listRecentIncidentIssues(
   }));
 }
 
+// One permission-filtered, paged query for the readiness table. Avoid reading
+// descriptions and postmortems for a view that only needs people and components.
+export async function searchReadinessIssues(settings: SettingsMap): Promise<JiraIssueLike[]> {
+  const jql = buildIncidentJql(settings, await getSiteIssueTypes('asUser'), { onlyResolved: true });
+  return runJqlSearch(jql, 500, 'asUser', ['assignee', 'components']);
+}
+
 export async function searchResolvedServiceIssues(
   service: string,
   settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,

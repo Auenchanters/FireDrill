@@ -169,8 +169,8 @@ describe('validateScenario (FD-014)', () => {
 
   it('rule 7 fail: rejects unreachable node', () => {
     const d = cloneDrill();
-    d.nodes.n4 = {
-      nodeId: 'n4',
+    d.nodes.n5 = {
+      nodeId: 'n5',
       prompt: 'Orphaned node?',
       choices: [
         {
@@ -189,13 +189,13 @@ describe('validateScenario (FD-014)', () => {
           timeCostMinutes: 2,
           clueOrBlastMessage: 'Still stuck inside the orphan node.',
           affectedServices: [],
-          nextNodeId: 'n4',
+          nextNodeId: 'n5',
         },
       ],
     };
     const res = validateScenario(d);
     expect(res.ok).toBe(false);
-    expect(res.errors.some((e) => e.includes("Node 'n4' is unreachable"))).toBe(true);
+    expect(res.errors.some((e) => e.includes("Node 'n5' is unreachable"))).toBe(true);
   });
 
   // Rule 8: every node can reach root_fix (no dead-end traps)
@@ -205,8 +205,8 @@ describe('validateScenario (FD-014)', () => {
 
   it('rule 8 fail: rejects node that loops forever without reaching root_fix', () => {
     const d = cloneDrill();
-    d.nodes.n4 = {
-      nodeId: 'n4',
+    d.nodes.n5 = {
+      nodeId: 'n5',
       prompt: 'Dead-end loop?',
       choices: [
         {
@@ -216,7 +216,7 @@ describe('validateScenario (FD-014)', () => {
           timeCostMinutes: 2,
           clueOrBlastMessage: 'Nothing changes in dead-end loop A.',
           affectedServices: [],
-          nextNodeId: 'n4',
+          nextNodeId: 'n5',
         },
         {
           id: 'c4b',
@@ -225,14 +225,14 @@ describe('validateScenario (FD-014)', () => {
           timeCostMinutes: 12,
           clueOrBlastMessage: 'Trap in dead-end loop.',
           affectedServices: ['redis-cache'],
-          nextNodeId: 'n4',
+          nextNodeId: 'n5',
         },
       ],
     };
-    d.nodes.n1.choices[2].nextNodeId = 'n4'; // n4 is reachable, but cannot escape
+    d.nodes.n1.choices[2].nextNodeId = 'n5'; // n5 is reachable, but cannot escape
     const res = validateScenario(d);
     expect(res.ok).toBe(false);
-    expect(res.errors.some((e) => e.includes("Node 'n4' cannot reach any root_fix"))).toBe(true);
+    expect(res.errors.some((e) => e.includes("Node 'n5' cannot reach any root_fix"))).toBe(true);
   });
 
   // Rule 9: time costs

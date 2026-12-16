@@ -23,11 +23,21 @@
         { "id": "c1a", "label": "Check the checkout-api dashboards", "outcomeType": "diagnostic", "timeCostMinutes": 2,
           "clueOrBlastMessage": "[02:09] Latency spikes line up with RedisTimeoutError: 1,240 per minute since 02:05.", "affectedServices": [], "nextNodeId": "n2" },
         { "id": "c1b", "label": "Restart the primary database", "outcomeType": "cascade_trap", "timeCostMinutes": 15,
-          "clueOrBlastMessage": "[02:11] primary-db RESTARTED. 400 in-flight orders dropped. orders-api and billing-worker return 503.", "affectedServices": ["primary-db", "orders-api", "billing-worker"], "nextNodeId": "n2" },
+          "clueOrBlastMessage": "[02:11] primary-db RESTARTED. 400 in-flight orders dropped. orders-api and billing-worker return 503. Redis timeouts continue.", "affectedServices": ["primary-db", "orders-api", "billing-worker"], "nextNodeId": "n2" },
         { "id": "c1c", "label": "Roll back the last deploy", "outcomeType": "diagnostic", "timeCostMinutes": 2,
-          "clueOrBlastMessage": "[02:09] The last deploy was 3 days ago. Rolling back changes nothing.", "affectedServices": [], "nextNodeId": "n2" },
+          "clueOrBlastMessage": "[02:09] The last deploy was 3 days ago. Redis timeouts continue after rollback.", "affectedServices": [], "nextNodeId": "n2" },
         { "id": "c1d", "label": "Page the whole engineering team", "outcomeType": "diagnostic", "timeCostMinutes": 2,
-          "clueOrBlastMessage": "[02:09] Five people join the call. Nobody has seen this before.", "affectedServices": [], "nextNodeId": "n2" }
+          "clueOrBlastMessage": "[02:09] Five people join the call. Nobody has seen this before.", "affectedServices": [], "nextNodeId": "n4" }
+      ]
+    },
+    "n4": {
+      "nodeId": "n4",
+      "prompt": "Five people joined the call. Which signal will you ask them to verify?",
+      "choices": [
+        { "id": "c4a", "label": "Compare client retry intervals", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "All checkout clients retry at 100 ms. The bursts line up with Redis timeouts.", "affectedServices": [], "nextNodeId": "n3" },
+        { "id": "c4b", "label": "Ask the database team to check write latency", "outcomeType": "diagnostic", "timeCostMinutes": 3,
+          "clueOrBlastMessage": "Database writes look normal. The checkout trace stops while waiting on Redis.", "affectedServices": [], "nextNodeId": "n2" }
       ]
     },
     "n2": {

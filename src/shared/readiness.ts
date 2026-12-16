@@ -15,7 +15,7 @@ export function readiness(
   now: Date,
 ): ServiceReadiness {
   // Callers type service names by hand (MCP, Settings), so letter case must not matter.
-  const wanted = service.toLowerCase();
+  const wanted = service.trim().toLowerCase();
   const publishedDrillIds = drills
     .filter((d) => d.status === 'published' && d.serviceName.toLowerCase() === wanted)
     .map((d) => d.drillId);
@@ -31,7 +31,7 @@ export function readiness(
   for (const attempt of attempts) {
     if (!publishedSet.has(attempt.drillId)) continue;
     const completedMs = Date.parse(attempt.completedAt);
-    if (Number.isNaN(completedMs)) continue;
+    if (Number.isNaN(completedMs) || completedMs > nowMs) continue;
 
     if (completedMs > lastDrillMs) {
       lastDrillMs = completedMs;

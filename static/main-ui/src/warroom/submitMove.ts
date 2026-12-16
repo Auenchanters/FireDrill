@@ -20,13 +20,13 @@ function messageOf(err: unknown, fallback: string): string {
  */
 export async function submitMove(
   local: PlayState,
-  choose: () => Promise<PlayState>,
+  choose: (() => Promise<PlayState>) | undefined,
   finish: (state: PlayState) => Promise<Debrief>,
 ): Promise<MoveResult> {
   let state = local;
   let syncError: string | null = null;
   try {
-    state = await choose();
+    if (choose) state = await choose();
   } catch (err) {
     syncError = messageOf(err, 'Could not sync choice with backend.');
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useId, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrillService, ServiceStatus } from '@shared/types';
 import { Icon } from '../Icon';
 import { BOX_H, BOX_W, computeBlastLayout } from './blastLayout';
@@ -53,6 +53,7 @@ export function BlastMap({
     [primaryService, services],
   );
 
+  const arrowId = useId().replace(/:/g, '');
   const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
   const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
 
@@ -68,14 +69,24 @@ export function BlastMap({
         role="img"
         aria-label={`Service dependency and outage status map. ${summary}`}
       >
+        <defs>
+          <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M0 0 L8 4 L0 8 Z" fill="context-stroke" />
+          </marker>
+        </defs>
         {edges.map((edge) => {
+          const direction = Math.sign(edge.to.y - edge.from.y);
+          const y1 = edge.from.y + direction * BOX_H / 2;
+          const y2 = edge.to.y - direction * (BOX_H / 2 + 3);
+          const mid = (y1 + y2) / 2;
           const fromDown =
             serviceStatus[edge.from.name] === 'down' ||
             serviceStatus[edge.to.name] === 'down';
           return (
             <path
               key={`${edge.from.name}->${edge.to.name}`}
-              d={`M${edge.from.x},${edge.from.y} C${edge.from.x},${edge.to.y} ${edge.to.x},${edge.from.y} ${edge.to.x},${edge.to.y}`}
+              d={`M${edge.from.x},${y1} C${edge.from.x},${mid} ${edge.to.x},${mid} ${edge.to.x},${y2}`}
+              markerEnd={`url(#${arrowId})`}
               fill="none"
               stroke={fromDown ? '#ff747b' : '#6584a5'}
               strokeWidth={fromDown ? 2.2 : 1.6}
@@ -134,6 +145,7 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
+        <span>Caller → dependency</span>
         {(['down', 'degraded', 'healthy'] as const).map((status) => (
           <span key={status}>
             <span className="bm-dot" style={{ background: STATUS_STYLE[status].stroke }} />

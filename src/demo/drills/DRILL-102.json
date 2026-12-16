@@ -36,7 +36,7 @@
           "label": "Flush all user sessions",
           "outcomeType": "cascade_trap",
           "timeCostMinutes": 15,
-          "clueOrBlastMessage": "Every user is logged out, including the 62% who were fine. Support tickets explode.",
+          "clueOrBlastMessage": "Every user is logged out, including the 62% who were fine. Support tickets spike. Logs still show old-key rejections.",
           "affectedServices": ["session-store", "mobile-backend"],
           "nextNodeId": "n2"
         },
@@ -57,8 +57,18 @@
           "consultsKnowledge": true,
           "clueOrBlastMessage": "Runbook RB-auth step 3: the old key must stay valid for a 24-hour grace window.",
           "affectedServices": [],
-          "nextNodeId": "n2"
+          "nextNodeId": "n4"
         }
+      ]
+    },
+    "n4": {
+      "nodeId": "n4",
+      "prompt": "The runbook calls for a grace window. How do you verify that clients still have one?",
+      "choices": [
+        { "id": "c4a", "label": "Compare old and new token signatures", "outcomeType": "diagnostic", "timeCostMinutes": 2,
+          "clueOrBlastMessage": "A new token works. An unexpired token signed just before rotation fails verification.", "affectedServices": [], "nextNodeId": "n3" },
+        { "id": "c4b", "label": "Check the gateway rejection log", "outcomeType": "diagnostic", "timeCostMinutes": 3,
+          "clueOrBlastMessage": "The verifier rejects the previous key ID. Only the new verification key is loaded.", "affectedServices": [], "nextNodeId": "n2" }
       ]
     },
     "n2": {

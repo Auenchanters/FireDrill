@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyChoice, startState } from '@shared/engine';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
-import { choose, finishAttempt, startAttempt } from '../lib/api';
+import { finishAttempt, startAttempt } from '../lib/api';
 import { Icon } from '../Icon';
 import { BlastMap } from './BlastMap';
 import { DebriefPanel } from './DebriefPanel';
@@ -189,6 +189,10 @@ export function WarRoom({
 
   async function handleChoice(choice: DrillChoice) {
     if (!selectedDrill || !playState || playState.resolved || busy) return;
+    if (playState.path.length >= 100) {
+      setError('This attempt reached the 100-step limit. Restart to try again.');
+      return;
+    }
     setBusy(true);
     setError(null);
     setDebriefError(null);
@@ -208,7 +212,8 @@ export function WarRoom({
     const drillId = selectedDrill.drillId;
     const result = await submitMove(
       optimistic,
-      () => choose({ drillId, state: playState, choiceId: choice.id }),
+      // The shared engine is deterministic. Only finishAttempt writes and replays the path.
+      undefined,
       (state) => finishAttempt({ drillId, state }),
     );
     setPlayState(result.state);
