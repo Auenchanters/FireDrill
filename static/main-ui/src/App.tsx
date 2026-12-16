@@ -16,6 +16,7 @@ import { OnboardingBanner } from './onboarding/OnboardingBanner';
 import { IssuePanel } from './panel/IssuePanel';
 import { ReadinessTab } from './readiness/ReadinessTab';
 import { SettingsTab } from './settings/SettingsTab';
+import { Icon } from './Icon';
 import { WarRoom } from './warroom/WarRoom';
 
 type TabKey = 'warroom' | 'library' | 'readiness' | 'settings';
@@ -174,7 +175,7 @@ export function App() {
     );
   }
 
-  const showOnboarding = settings !== null && !settings.onboarded;
+  const showOnboarding = settings !== null && !settings.onboarded && !selectedDrill && !drills.length;
 
   return (
     <div className="fd-app">
@@ -184,7 +185,7 @@ export function App() {
           <div>
             <h1 className="fd-brand-title">FireDrill</h1>
             <div className="fd-brand-sub">
-              Incident Readiness War Room{ctx.projectKey ? ` · ${ctx.projectKey}` : ''}
+              {ctx.projectKey || 'Incident readiness'}
             </div>
           </div>
         </div>
@@ -218,13 +219,14 @@ export function App() {
                 document.getElementById(`fd-tab-${next}`)?.focus();
               }}
             >
-              {label}
+              <Icon name={key} />{label}
             </button>
           ))}
         </nav>
       </header>
 
-      {bannerError && (
+      {bannerError && (tab === 'library' || (tab === 'settings' && settings) ||
+        (tab === 'warroom' && (showOnboarding || selectedDrill || drills.some((d) => d.status === 'published')))) && (
         <div className="fd-section-msg error" role="alert">
           <span>{bannerError}</span>
           <button
@@ -237,34 +239,38 @@ export function App() {
         </div>
       )}
 
-      {showOnboarding && (
-        <OnboardingBanner
-          busy={demoBusy}
-          onTryDemo={() => handleLoadDemo(true)}
-          onUseOwnIncidents={() => {
-            void markOnboarded();
-            setTab('settings');
-          }}
-          onSkip={() => void markOnboarded()}
-        />
-      )}
-
       <main>
         <div id="fd-tabpanel" role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
-          {tab === 'warroom' && (
-            <WarRoom
-              drills={drills}
-              selectedDrill={selectedDrill}
-              loading={drillsLoading}
-              error={bannerError}
-              demoBusy={demoBusy}
-              onSelectDrill={(d) => setSelectedDrill(d)}
-              onLoadDemo={() => handleLoadDemo(true)}
-              onRetry={refreshData}
-              onAttemptFinished={() => {
-                void getReadiness().then(setReadinessRows).catch(() => undefined);
+          {showOnboarding && tab === 'warroom' && (
+            <OnboardingBanner
+              busy={demoBusy}
+              onTryDemo={() => handleLoadDemo(true)}
+              onUseOwnIncidents={() => {
+                void markOnboarded();
+                setTab('settings');
               }}
+              onSkip={() => void markOnboarded()}
             />
+          )}
+
+          {/* Keep the attempt mounted when consulting the Library or Readiness. */}
+          {!showOnboarding && (tab === 'warroom' || selectedDrill) && (
+            <div hidden={tab !== 'warroom'}>
+              <WarRoom
+                key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}` : 'picker'}
+                drills={drills}
+                selectedDrill={selectedDrill}
+                loading={drillsLoading}
+                error={bannerError}
+                demoBusy={demoBusy}
+                onSelectDrill={(d) => setSelectedDrill(d)}
+                onLoadDemo={() => handleLoadDemo(true)}
+                onRetry={refreshData}
+                onAttemptFinished={() => {
+                  void getReadiness().then(setReadinessRows).catch(() => undefined);
+                }}
+              />
+            </div>
           )}
 
           {tab === 'library' && (
