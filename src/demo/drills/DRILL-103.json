@@ -9,7 +9,7 @@
     { "name": "partner-api", "dependsOn": [] },
     { "name": "notification-service", "dependsOn": ["message-queue", "primary-db"] }
   ],
-  "initialDegraded": ["webhook-worker", "message-queue"],
+  "initialDegraded": ["webhook-worker", "message-queue", "partner-api"],
   "alert": {
     "severity": "Sev-2",
     "time": "14:30",

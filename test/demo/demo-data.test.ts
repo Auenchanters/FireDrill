@@ -34,6 +34,18 @@ describe('demo data', () => {
     }
   });
 
+  it('shows partner timeouts as degraded in the webhook drill until recovery', () => {
+    const drill = drill103Json as DrillScenario;
+    let state = startState(drill);
+    expect(state.serviceStatus['partner-api']).toBe('degraded');
+    state = applyChoice(drill, state, 'c1a');
+    expect(state.log[0].message).toContain('partner-api');
+    expect(state.serviceStatus['partner-api']).toBe('degraded');
+    state = applyChoice(drill, applyChoice(drill, state, 'c2c'), 'c3a');
+    expect(state.serviceStatus['partner-api']).toBe('healthy');
+    expect(scoreAttempt(drill, state).score).toBe(100);
+  });
+
   it('incidents and responders load', () => {
     expect(incidents.map((i) => i.id)).toEqual([
       'INC-204',
