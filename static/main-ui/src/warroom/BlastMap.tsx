@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrillService, ServiceStatus } from '@shared/types';
+import { Icon } from '../Icon';
 import { BOX_H, BOX_W, computeBlastLayout } from './blastLayout';
 
 interface BlastMapProps {
@@ -14,9 +15,9 @@ const STATUS_STYLE: Record<
   ServiceStatus,
   { fill: string; stroke: string; text: string }
 > = {
-  healthy: { fill: '#15803d', stroke: '#4ade80', text: '#f0fdf4' },
-  degraded: { fill: '#b45309', stroke: '#fbbf24', text: '#fffbeb' },
-  down: { fill: '#b91c1c', stroke: '#f87171', text: '#fef2f2' },
+  healthy: { fill: '#102f31', stroke: '#379a82', text: '#86efd0' },
+  degraded: { fill: '#382a1d', stroke: '#d98c3d', text: '#ffd28a' },
+  down: { fill: '#401d2b', stroke: '#f37478', text: '#ffb3b7' },
 };
 
 export function BlastMap({
@@ -52,38 +53,39 @@ export function BlastMap({
     [primaryService, services],
   );
 
+  const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
+  const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
+
   return (
     <div className="bm-panel" aria-label="Service blast map">
-      <div className="wr-kicker" style={{ marginBottom: 8 }}>
-        BLAST MAP
+      <div className="bm-heading">
+        <h3><Icon name="network" /> Blast map</h3>
+        <span>{services.length} {services.length === 1 ? 'service' : 'services'}</span>
       </div>
       <svg
         className="bm-canvas"
         viewBox={`0 0 ${width} ${height}`}
         role="img"
-        aria-label="Service dependency and outage status map"
+        aria-label={`Service dependency and outage status map. ${summary}`}
       >
         {edges.map((edge) => {
           const fromDown =
             serviceStatus[edge.from.name] === 'down' ||
             serviceStatus[edge.to.name] === 'down';
           return (
-            <line
+            <path
               key={`${edge.from.name}->${edge.to.name}`}
-              x1={edge.from.x}
-              y1={edge.from.y}
-              x2={edge.to.x}
-              y2={edge.to.y}
-              stroke={fromDown ? '#ef4444' : '#334155'}
-              strokeWidth={fromDown ? 2 : 1.5}
-              strokeDasharray={fromDown ? '4 3' : undefined}
-              style={{ transition: 'stroke 0.85s ease' }}
+              d={`M${edge.from.x},${edge.from.y} C${edge.from.x},${edge.to.y} ${edge.to.x},${edge.from.y} ${edge.to.x},${edge.to.y}`}
+              fill="none"
+              stroke={fromDown ? '#ff747b' : '#6584a5'}
+              strokeWidth={fromDown ? 2.2 : 1.6}
+              strokeDasharray={fromDown ? '5 4' : undefined}
             />
           );
         })}
 
         {nodes.map((node) => {
-          const status: ServiceStatus = serviceStatus[node.name] ?? 'healthy';
+          const status = statusOf(node.name);
           const palette = STATUS_STYLE[status];
           const isPulsing = Boolean(pulsing[node.name]);
           return (
@@ -107,14 +109,17 @@ export function BlastMap({
               />
               <text
                 x={node.x}
-                y={node.y + 4}
+                y={node.y - 2}
                 textAnchor="middle"
                 fill={palette.text}
-                fontSize={12}
+                fontSize={12.5}
                 fontWeight={600}
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+                fontFamily="var(--fd-font)"
               >
                 {node.name.length > 16 ? `${node.name.slice(0, 15)}…` : node.name}
+              </text>
+              <text x={node.x} y={node.y + 13} fill={palette.text} textAnchor="middle" fontSize={11}>
+                {status}
               </text>
             </g>
           );
@@ -129,19 +134,22 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
-        <span>
-          <span className="bm-dot" style={{ background: '#ef4444' }} />
-          red down
-        </span>
-        <span>
-          <span className="bm-dot" style={{ background: '#f59e0b' }} />
-          amber degraded
-        </span>
-        <span>
-          <span className="bm-dot" style={{ background: '#22c55e' }} />
-          green healthy
-        </span>
+        {(['down', 'degraded', 'healthy'] as const).map((status) => (
+          <span key={status}>
+            <span className="bm-dot" style={{ background: STATUS_STYLE[status].stroke }} />
+            {services.filter(({ name }) => statusOf(name) === status).length} {status}
+          </span>
+        ))}
       </div>
+      <details className="bm-list">
+        <summary>Service details</summary>
+        {services.map(({ name, dependsOn }) => (
+          <div key={name}>
+            <strong>{name}</strong> · {statusOf(name)}
+            {dependsOn.length > 0 && <p>Depends on {dependsOn.join(', ')}</p>}
+          </div>
+        ))}
+      </details>
     </div>
   );
 }

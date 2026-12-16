@@ -1,3 +1,4 @@
+import { Icon } from '../Icon';
 import { BAND_LABELS } from '@shared/score';
 import type { Band, Debrief, DrillScenario } from '@shared/types';
 
@@ -27,73 +28,41 @@ export function DebriefPanel({
     <section className="db-panel" aria-label="Drill debrief">
       <div className="db-header">
         <div>
-          <div style={{ fontSize: 12, color: 'var(--fd-text-subtlest)', fontWeight: 600 }}>
-            {drill.drillId} · Debrief
-          </div>
-          <div className="db-score-row" style={{ marginTop: 6 }}>
-            <span className={`fd-pill ${BAND_CLASS[attempt.band]}`}>
-              {attempt.score} · {BAND_LABELS[attempt.band]}
-            </span>
-            <span style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
-              MTTR <strong>{attempt.simulatedMttrMinutes} min</strong> · target{' '}
-              {drill.targetMttrMinutes} min
+          <div className="wr-kicker">Debrief · Score out of 100</div>
+          <div className="db-score-row" role="status">
+            <span className={BAND_CLASS[attempt.band]}>
+              <b>{attempt.score}</b> · {BAND_LABELS[attempt.band]}
             </span>
           </div>
+        </div>
+        <div className="db-time">
+          <div className="wr-kicker">Recovery time</div>
+          <strong>{attempt.simulatedMttrMinutes} min</strong> · target {drill.targetMttrMinutes} min
+        </div>
+        <div className="fd-actions">
+          <button type="button" className="fd-btn fd-btn-primary" onClick={onReplay}>
+            <Icon name="replay" />Replay drill
+          </button>
+          <button type="button" className="fd-btn" onClick={onPickAnother}>Choose another drill</button>
         </div>
       </div>
-
-      {deductions.length === 0 ? (
-        <div
-          style={{
-            padding: '10px 12px',
-            borderRadius: 6,
-            background: 'var(--fd-success-bg)',
-            color: 'var(--fd-success-text)',
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          Clean recovery — zero traps triggered and within target MTTR.
-        </div>
-      ) : (
+      <div className="db-review">
         <div>
+          <h4><Icon name="check" />Verified fix</h4>
+          <p>{verifiedFixSummary}</p>
+          {drill.runbookRef && <p className="db-ref">Runbook: {drill.runbookRef}</p>}
+          {whoToAsk.length > 0 && <p>Ask next time: {whoToAsk.join(', ')}</p>}
+        </div>
+        <div>
+          <h4>Score breakdown</h4>
+          {deductions.length === 0 && <p>No penalties for traps or time.</p>}
           {deductions.map((d, idx) => (
-            <div className="db-deduction-row" key={`${d.reason}-${idx}`}>
-              <span>{d.reason}</span>
-              <span className="db-deduction-pts">{d.points}</span>
+            <div className="db-deduction-row" key={idx}>
+              <span>{d.reason}</span><strong>{d.points}</strong>
             </div>
           ))}
+          {skippedKnowledge && <p>You skipped: {skippedKnowledge}</p>}
         </div>
-      )}
-
-      <div className="db-meta-list">
-        {skippedKnowledge && (
-          <div>
-            <strong>You skipped:</strong> {skippedKnowledge}
-          </div>
-        )}
-        <div>
-          <strong>Verified fix:</strong> {verifiedFixSummary}
-        </div>
-        {whoToAsk.length > 0 && (
-          <div>
-            <strong>Ask next time:</strong> {whoToAsk.join(', ')}
-          </div>
-        )}
-      </div>
-
-      <div className="db-actions">
-        <button type="button" className="fd-btn fd-btn-primary" onClick={onReplay}>
-          Replay drill
-        </button>
-        {drill.runbookRef && (
-          <span className="fd-pill fd-pill-info">
-            Runbook: {drill.runbookRef}
-          </span>
-        )}
-        <button type="button" className="fd-btn" onClick={onPickAnother}>
-          Choose another drill
-        </button>
       </div>
     </section>
   );

@@ -7,7 +7,7 @@
  */
 
 export const BOX_W = 124;
-export const BOX_H = 36;
+export const BOX_H = 44;
 export const MIN_GAP = 16;
 export const PAD_X = 20;
 export const MIN_SVG_WIDTH = 460;

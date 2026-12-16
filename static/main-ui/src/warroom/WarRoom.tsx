@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { applyChoice, startState } from '@shared/engine';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
 import { choose, finishAttempt, startAttempt } from '../lib/api';
+import { Icon } from '../Icon';
 import { BlastMap } from './BlastMap';
 import { DebriefPanel } from './DebriefPanel';
 import { metricsForLog, stripClueTimestamp } from './metrics';
@@ -51,6 +52,8 @@ export function WarRoom({
   const [revealedChoiceIds, setRevealedChoiceIds] = useState<Record<string, boolean>>({});
   const [trapJolt, setTrapJolt] = useState(false);
 
+  const [confirmExit, setConfirmExit] = useState(false);
+  const promptRef = useRef<HTMLHeadingElement>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const trapCountRef = useRef(0);
   const startRequestRef = useRef(0);
@@ -73,6 +76,13 @@ export function WarRoom({
     const el = logRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [logEntries.length]);
+
+  // Return keyboard users to the current decision after an action removes its button.
+  useEffect(() => {
+    if (playState && !busy && !confirmExit && !debriefError && document.activeElement === document.body) {
+      promptRef.current?.focus();
+    }
+  }, [playState, busy, confirmExit, debriefError]);
 
   // One short jolt the moment a trap fires; the blast map pulses at the same time.
   useEffect(() => {
@@ -190,8 +200,8 @@ export function WarRoom({
       <div className="wr-shell">
         <div className="wr-header">
           <div>
-            <div className="wr-kicker">WAR ROOM · DRILL PICKER</div>
-            <h2 className="wr-title">Choose an incident drill to practise</h2>
+            <div className="wr-kicker">War Room</div>
+            <h2 className="wr-title">Choose a drill</h2>
           </div>
         </div>
 
@@ -234,11 +244,11 @@ export function WarRoom({
                   <div className="wr-kicker">
                     {drill.drillId} · {drill.serviceName} · {drill.alert.severity}
                   </div>
-                  <h4>{drill.title}</h4>
+                  <h3>{drill.title}</h3>
                   <p>{drill.alert.text}</p>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: 12, color: '#94a3b8' }}>
+                <div className="wr-picker-actions">
+                  <span>
                     Target MTTR: {drill.targetMttrMinutes} min
                   </span>
                   <button
@@ -246,7 +256,7 @@ export function WarRoom({
                     className="fd-btn fd-btn-primary"
                     onClick={() => onSelectDrill(drill)}
                   >
-                    Start drill
+                    Start drill <Icon name="arrow" />
                   </button>
                 </div>
               </div>
@@ -299,14 +309,19 @@ export function WarRoom({
         <div className="wr-header">
           <div>
             <div className="wr-kicker">
-              DRILL · {selectedDrill.serviceName} · Source {selectedDrill.sourceIncidentId}
+              {selectedDrill.drillId} · {selectedDrill.serviceName} · Source {selectedDrill.sourceIncidentId}
             </div>
             <h2 className="wr-title">
-              {selectedDrill.drillId} · {selectedDrill.title}
+              {selectedDrill.title}
             </h2>
           </div>
 
           <div className="wr-telemetry">
+            {selectedDrill.status === 'published' && !playState?.resolved && (
+              <button type="button" className="fd-btn" disabled={busy} onClick={() =>
+                logEntries.length ? setConfirmExit(true) : onSelectDrill(null)
+              }>Change drill</button>
+            )}
             <div className="wr-clock-box">
               <div className="wr-kicker" style={{ marginBottom: 2 }}>
                 SIMULATED TIME
@@ -327,14 +342,51 @@ export function WarRoom({
           </div>
         </div>
 
+        {confirmExit && (
+          <div className="wr-preview-banner" role="alert">
+            <strong>Leave this drill? Your current attempt will be lost.</strong>
+            <div className="fd-actions">
+              <button className="fd-btn" type="button" onClick={() => setConfirmExit(false)}>Keep playing</button>
+              <button className="fd-btn" type="button" onClick={() => onSelectDrill(null)}>Leave drill</button>
+            </div>
+          </div>
+        )}
+
+        {playState?.resolved && (
+          <>
+            <h3 ref={promptRef} tabIndex={-1} className="wr-resolved">
+              <Icon name="check" />Outage resolved
+            </h3>
+            {debrief ? (
+              <DebriefPanel
+                drill={selectedDrill}
+                debrief={debrief}
+                onReplay={() => void beginDrill(selectedDrill)}
+                onPickAnother={() => onSelectDrill(null)}
+              />
+            ) : debriefError ? (
+              <div className="fd-section-msg error" role="alert">
+                <span>Could not load debrief: {debriefError}</span>
+                <button type="button" className="fd-btn" disabled={busy} onClick={() => void retryDebrief()}>
+                  Retry debrief
+                </button>
+              </div>
+            ) : (
+              <p className="wr-pending" role="status">Loading your debrief…</p>
+            )}
+          </>
+        )}
+
         <div className="wr-grid">
           <div>
-            <div className="wr-alert">
-              <div className="wr-alert-meta">
-                ALERT · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
+            {!playState?.resolved && (
+              <div className="wr-alert">
+                <div className="wr-alert-meta">
+                  <Icon name="warning" /> Alert · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
+                </div>
+                <p className="wr-alert-text">{selectedDrill.alert.text}</p>
               </div>
-              <p className="wr-alert-text">{selectedDrill.alert.text}</p>
-            </div>
+            )}
 
             {!playState ? (
               <div style={{ marginBottom: 16 }}>
@@ -345,11 +397,13 @@ export function WarRoom({
               </div>
             ) : currentNode && !playState.resolved ? (
               <>
-                <p className="wr-step-label">
-                  STEP {currentStepIndex} OF {nodeIds.length} · {currentNode.prompt}
-                </p>
+                <div className="wr-progress">
+                  <span>Step {currentStepIndex} of {nodeIds.length}</span>
+                  {nodeIds.map((id, i) => <i key={id} className={i < currentStepIndex ? 'filled' : ''} />)}
+                </div>
+                <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
                 <div className="wr-choices">
-                  {currentNode.choices.map((choice) => {
+                  {currentNode.choices.map((choice, index) => {
                     // A cost shown up front for diagnostics only would mark every trap with "?".
                     const showCost = Boolean(revealedChoiceIds[choice.id]);
                     const costLabel = showCost
@@ -360,9 +414,10 @@ export function WarRoom({
                         key={choice.id}
                         type="button"
                         className="wr-choice-btn"
-                        disabled={busy}
+                        disabled={busy || confirmExit}
                         onClick={() => void handleChoice(choice)}
                       >
+                        <span className="wr-choice-letter" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
                         <span>{choice.label}</span>
                         <span className="wr-choice-cost">{costLabel}</span>
                       </button>
@@ -370,25 +425,16 @@ export function WarRoom({
                   })}
                 </div>
               </>
-            ) : (
-              <div
-                style={{
-                  padding: '12px 14px',
-                  borderRadius: 8,
-                  background: 'rgba(16, 185, 129, 0.16)',
-                  border: '1px solid #10b981',
-                  color: '#a7f3d0',
-                  marginBottom: 16,
-                  fontWeight: 600,
-                }}
-              >
-                ✓ Outage resolved — all services back to healthy. Review your debrief below.
-              </div>
-            )}
+            ) : null}
 
+            <div className="wr-log-label wr-kicker">
+              Incident log
+              {playState && busy && !playState.resolved && <span role="status">Syncing move…</span>}
+            </div>
             <div
               className="wr-log"
               aria-label="Incident clue log"
+              tabIndex={0}
               role="log"
               aria-live="polite"
               ref={logRef}
@@ -467,32 +513,6 @@ export function WarRoom({
         </div>
       </div>
 
-      {playState?.resolved && !debrief && debriefError && (
-        <div
-          className="fd-section-msg error"
-          role="alert"
-          style={{ marginTop: 16 }}
-        >
-          <span>Could not load debrief: {debriefError}</span>
-          <button
-            type="button"
-            className="fd-btn"
-            disabled={busy}
-            onClick={() => void retryDebrief()}
-          >
-            {busy ? 'Retrying…' : 'Retry debrief'}
-          </button>
-        </div>
-      )}
-
-      {debrief && (
-        <DebriefPanel
-          drill={selectedDrill}
-          debrief={debrief}
-          onReplay={() => void beginDrill(selectedDrill)}
-          onPickAnother={() => onSelectDrill(null)}
-        />
-      )}
     </div>
   );
 }
