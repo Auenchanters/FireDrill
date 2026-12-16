@@ -65,6 +65,7 @@ const store = {
     matchThreshold: 60,
     incidentIssueType: 'Incident',
     incidentLabel: 'incident',
+    canManage: true,
     onboarded: false,
     issueTypeExists: true,
     availableIssueTypes: ['Incident', 'Bug', 'Task', 'Story'],

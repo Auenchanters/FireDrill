@@ -10,7 +10,9 @@ export function usableMatches(matches: MatchResult[]): MatchResult[] {
 }
 
 export function formatActionOutput(text: string, data: unknown): string {
-  return `${text}\n\n\`\`\`json\n${JSON.stringify(data, null, 2)}\n\`\`\``;
+  const safeText = text.replace(/`{3,}/g, 'ʼʼʼ');
+  const json = JSON.stringify(data, null, 2).replaceAll('`', '\\u0060');
+  return `${safeText}\n\n\`\`\`json\n${json}\n\`\`\``;
 }
 
 export function formatMatchDetails(

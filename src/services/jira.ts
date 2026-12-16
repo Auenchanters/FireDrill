@@ -281,52 +281,76 @@ async function runJqlSearch(
   jql: string,
   maxResults: number,
   mode: AuthMode,
+  fields = ['summary', 'description', 'issuetype', 'labels', 'components', 'assignee', 'status', 'created', 'resolutiondate'],
 ): Promise<JiraIssueLike[]> {
   try {
-    const res = await getClient(mode).requestJira(
-      route`/rest/api/3/search/jql`,
-      {
+    const issues: JiraIssueLike[] = [];
+    const seen = new Set<string>();
+    let nextPageToken: string | undefined;
+    do {
+      const res = await getClient(mode).requestJira(route`/rest/api/3/search/jql`, {
         method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          jql,
-          maxResults,
-          fields: [
-            'summary',
-            'description',
-            'issuetype',
-            'labels',
-            'components',
-            'assignee',
-            'status',
-            'created',
-            'resolutiondate',
-          ],
-        }),
-      },
-    );
-    if (!res.ok) {
-      console.warn(`JQL search returned ${res.status}`);
-      return [];
-    }
-    const data = (await res.json()) as { issues?: JiraIssueLike[] };
-    return Array.isArray(data.issues) ? data.issues : [];
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jql, maxResults: maxResults - issues.length, fields, nextPageToken }),
+      });
+      if (!res.ok) {
+        console.warn(`JQL search returned ${res.status}`);
+        return [];
+      }
+      const data = (await res.json()) as { issues?: JiraIssueLike[]; nextPageToken?: string };
+      if (!Array.isArray(data.issues)) return [];
+      issues.push(...data.issues);
+      nextPageToken = data.nextPageToken;
+      if (!nextPageToken || seen.has(nextPageToken)) break;
+      seen.add(nextPageToken);
+    } while (issues.length < maxResults && seen.size < 10);
+    return issues.slice(0, maxResults);
   } catch (err) {
     console.warn('runJqlSearch failed:', err);
     return [];
   }
 }
 
+// Check at the point of use. Never cache a permission decision across Forge invocations.
+export async function isJiraAdmin(): Promise<boolean> {
+  try {
+    const response = await api.asUser().requestJira(
+      route`/rest/api/3/mypermissions?permissions=ADMINISTER`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!response.ok) return false;
+    const body = await response.json() as { permissions?: { ADMINISTER?: { havePermission?: unknown } } };
+    return body.permissions?.ADMINISTER?.havePermission === true;
+  } catch {
+    return false;
+  }
+}
+
+export function validIssueKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/i.test(value) && value.length <= 100;
+}
+
+export async function visibleIssueKeys(sources: string[]): Promise<Set<string>> {
+  const keys = [...new Set(sources.filter(validIssueKey).map(key => key.toUpperCase()))];
+  const visible = new Set<string>();
+  for (let i = 0; i < keys.length; i += 50) {
+    const batch = keys.slice(i, i + 50);
+    const issues = await runJqlSearch(`key in (${batch.join(',')})`, batch.length, 'asUser', ['key']);
+    for (const issue of issues) visible.add(issue.key.toUpperCase());
+  }
+  return visible;
+}
+
 export async function searchResolvedIncidents(
   settings: Pick<SettingsMap, 'incidentIssueType' | 'incidentLabel'>,
   mode: AuthMode = 'asUser',
+  project?: string,
 ): Promise<IncidentMemory[]> {
   const issueTypes = await getSiteIssueTypes(mode);
   const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: true });
-  const issues = await runJqlSearch(jql, 100, mode);
+  if (project && !/^[A-Z][A-Z0-9_]*$/i.test(project)) return [];
+  const scope = project ? `project = "${project}" AND level is EMPTY AND ` : '';
+  const issues = await runJqlSearch(scope + jql, 100, mode);
   return issues.map(mapJiraIssueToIncident);
 }
 
@@ -336,7 +360,7 @@ export async function listRecentIncidentIssues(
 ): Promise<IncidentIssueSummary[]> {
   const issueTypes = await getSiteIssueTypes(mode);
   const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: false });
-  const issues = await runJqlSearch(jql, 30, mode);
+  const issues = await runJqlSearch(jql, 30, mode, ['summary', 'status']);
   return issues.map((issue) => ({
     key: issue.key,
     summary: issue.fields?.summary ?? issue.key,
@@ -354,7 +378,7 @@ export async function searchResolvedServiceIssues(
     onlyResolved: true,
     component: service,
   });
-  return runJqlSearch(jql, 50, mode);
+  return runJqlSearch(jql, 50, mode, ['assignee']);
 }
 
 export async function searchResolvedIssuesWithoutComponent(
@@ -363,7 +387,7 @@ export async function searchResolvedIssuesWithoutComponent(
 ): Promise<JiraIssueLike[]> {
   const issueTypes = await getSiteIssueTypes(mode);
   const jql = buildIncidentJql(settings, issueTypes, { onlyResolved: true, component: null });
-  return runJqlSearch(jql, 100, mode);
+  return runJqlSearch(jql, 100, mode, ['assignee']);
 }
 
 export async function postJiraComment(

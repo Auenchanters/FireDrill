@@ -11,6 +11,7 @@ interface DrillLibraryProps {
   loading: boolean;
   error?: string | null;
   demoMode: boolean;
+  canManage: boolean;
   demoBusy?: boolean;
   activeDrillId?: string;
   onPlayDrill: (drill: DrillScenario) => void;
@@ -50,6 +51,7 @@ export function DrillLibrary({
   loading,
   error: loadError,
   demoMode,
+  canManage,
   demoBusy = false,
   activeDrillId,
   onPlayDrill,
@@ -176,14 +178,14 @@ export function DrillLibrary({
           <p>{drills.length - draftCount} published · {draftCount} {draftCount === 1 ? 'draft' : 'drafts'}</p>
         </div>
         <div className="fd-actions">
-          <button type="button" className="fd-btn fd-btn-primary" disabled={busy}
+          {canManage && <button type="button" className="fd-btn fd-btn-primary" disabled={busy}
             aria-expanded={pickerOpen} onClick={toggleIncidentPicker}>
             {pickerOpen ? 'Close incident picker' : '+ New drill from an incident'}
-          </button>
+          </button>}
           <button type="button" className="fd-btn" disabled={busy} onClick={() => void refreshLibrary()}>
             <Icon name="refresh" /> Refresh
           </button>
-          {demoMode && <ClearDemoButton busy={busy} onClear={onClearDemo} />}
+          {canManage && demoMode && <ClearDemoButton busy={busy} onClear={onClearDemo} />}
         </div>
       </div>
 
@@ -213,7 +215,7 @@ export function DrillLibrary({
                     <button
                       type="button"
                       className={existing ? 'fd-btn' : 'fd-btn fd-btn-primary'}
-                      disabled={busy}
+                      disabled={busy || !item.resolved || !canManage}
                       onClick={() => void handleTurnIntoDrill(item.key)}
                     >
                       {draftingKey === item.key ? 'Drafting…' : existing ? 'Create another draft' : 'Turn into drill'}
@@ -231,16 +233,17 @@ export function DrillLibrary({
           <div className="fd-empty">
             <h3>No drills yet</h3>
             <p>
-              Use the sample outages or choose an incident from Jira to draft your first drill.
+              {canManage ? 'Use the sample outages or choose an incident from Jira to draft your first drill.'
+                : 'Ask a Jira administrator to publish a drill from an issue you can open.'}
             </p>
-            <button
+            {canManage && <button
               type="button"
               className="fd-btn fd-btn-primary"
               disabled={demoBusy}
               onClick={() => void onLoadDemo()}
             >
               {demoBusy ? 'Loading demo drills…' : 'Load Demo Drills'}
-            </button>
+            </button>}
           </div>
         )
       ) : (
@@ -276,7 +279,7 @@ export function DrillLibrary({
                     >
                       <Icon name="play" /> {resume ? 'Resume' : isDraft ? 'Preview' : 'Play'}
                     </button>
-                    {isDraft && (
+                    {isDraft && canManage && (
                       <button
                         type="button"
                         className="fd-btn fd-btn-primary"

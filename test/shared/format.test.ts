@@ -109,3 +109,10 @@ describe('formatters (FD-030)', () => {
     ).toContain('1. Set RETRY_JITTER=true');
   });
 });
+
+it('keeps untrusted Markdown fences inside a single MCP data block', () => {
+  const value = 'see ```json\nexample\n```';
+  const output = formatActionOutput(value, { value });
+  expect(output.match(/```/g)).toHaveLength(2);
+  expect(JSON.parse(output.split('```json\n')[1].split('\n```')[0])).toEqual({ value });
+});

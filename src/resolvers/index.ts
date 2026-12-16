@@ -1,3 +1,4 @@
+import { requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
 import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { applyChoice, startState } from '../shared/engine';
@@ -14,10 +15,8 @@ import type {
 } from '../shared/types';
 import {
   getAllSettings,
-  getDrill,
   insertAttempt,
   listAttempts,
-  listDrills,
   publishDrill,
   setSetting,
 } from '../services/db';
@@ -33,10 +32,25 @@ import {
   getJiraIssue,
   getSiteIssueTypes,
   isIncident,
+  isJiraAdmin,
+  validIssueKey,
   listRecentIncidentIssues,
 } from '../services/jira';
 
+// Forge's Node runtime provides Web Crypto. This project's TS lib excludes DOM globals.
+declare const crypto: { randomUUID(): string };
+
 const resolver = new Resolver();
+
+function replay(drill: DrillScenario, state: PlayState, next?: string): PlayState {
+  if (!Array.isArray(state?.path) || state.path.length + (next === undefined ? 0 : 1) > 100 ||
+      state.path.some(id => typeof id !== 'string' || !id || id.length > 100)) {
+    throw new Error('Invalid attempt. Restart the drill and use at most 100 steps.');
+  }
+  let result = startState(drill);
+  for (const id of state.path) result = applyChoice(drill, result, id);
+  return next === undefined ? result : applyChoice(drill, result, next);
+}
 
 function extractAppId(): string | undefined {
   try {
@@ -65,6 +79,8 @@ resolver.define('getContextInfo', async ({ context }) => {
 
 resolver.define('listDrills', async ({ payload }) => {
   const p = (payload ?? {}) as { status?: 'draft' | 'published'; service?: string };
+  if (p.status !== undefined && !['draft', 'published'].includes(p.status)) throw new Error('Invalid drill status.');
+  if (p.service !== undefined && (typeof p.service !== 'string' || p.service.length > 255)) throw new Error('Invalid service.');
   return listDrills({ status: p.status, service: p.service });
 });
 
@@ -96,7 +112,8 @@ resolver.define('choose', async ({ payload }) => {
   if (!drill) {
     throw new Error(`Drill '${drillId}' not found.`);
   }
-  return applyChoice(drill, state, choiceId);
+  if (typeof choiceId !== 'string' || !choiceId || choiceId.length > 100) throw new Error('Invalid choice.');
+  return replay(drill, state, choiceId);
 });
 
 resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
@@ -110,10 +127,8 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
   }
 
   // Server-authoritative replay from path so client cannot tamper with clock or score
-  let replayed = startState(drill);
-  for (const choiceId of state.path ?? []) {
-    replayed = applyChoice(drill, replayed, choiceId);
-  }
+  const replayed = replay(drill, state);
+  if (!context.accountId) throw new Error('Sign in to record this attempt.');
   if (!replayed.resolved) {
     throw new Error('Drill attempt is not yet resolved.');
   }
@@ -125,9 +140,9 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
   });
 
   const attempt: DrillAttempt = {
-    attemptId: `att-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    attemptId: crypto.randomUUID(),
     drillId: drill.drillId,
-    accountId: context.accountId ?? 'unknown',
+    accountId: context.accountId,
     path: replayed.path,
     simulatedMttrMinutes: replayed.clockMinutes,
     score: scored.score,
@@ -169,11 +184,14 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
 
 // Bring your own incident: builds a draft from the incident's own text, with no AI. A person publishes it.
 resolver.define('draftDrillFromIncident', async ({ payload }) => {
+  await requireAdmin();
   const { issueKey } = (payload ?? {}) as { issueKey?: string };
-  return draftDrillFromIncident(issueKey ?? '');
+  if (!validIssueKey(issueKey)) return { ok: false, errors: ['Select a valid incident key.'] };
+  return draftDrillFromIncident(issueKey.toUpperCase());
 });
 
 resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
+  await requireAdmin();
   const { drillId } = (payload ?? {}) as { drillId?: string };
   const drill = drillId ? await getDrill(drillId) : null;
   if (!drill) return { ok: false };
@@ -187,6 +205,7 @@ resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; erro
 
 resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
   const { service } = (payload ?? {}) as { service?: string };
+  if (service !== undefined && (typeof service !== 'string' || service.length > 255)) throw new Error('Invalid service.');
   const [settings, drills] = await Promise.all([
     getAllSettings(),
     listDrills({ status: 'published' }),
@@ -226,6 +245,7 @@ resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceRea
 resolver.define('getIssueMatch', async ({ payload }) => {
   const { issueKey } = (payload ?? {}) as { issueKey: string };
   const settings = await getAllSettings();
+  if (!validIssueKey(issueKey)) return { matches: [], isIncident: false };
   const issue = await getJiraIssue(issueKey, 'asUser');
   if (!issue || !isIncident(issue, settings)) {
     return { matches: [], isIncident: false };
@@ -247,17 +267,20 @@ resolver.define('getIssueMatch', async ({ payload }) => {
 });
 
 resolver.define('loadDemoDrills', async () => {
+  await requireAdmin();
   return loadDemo();
 });
 
 resolver.define('clearDemo', async () => {
+  await requireAdmin();
   return clearDemo();
 });
 
 resolver.define('getSettings', async () => {
-  const [settings, issueTypes] = await Promise.all([
+  const [settings, issueTypes, canManage] = await Promise.all([
     getAllSettings(),
     getSiteIssueTypes('asUser'),
+    isJiraAdmin(),
   ]);
   const targetLower = settings.incidentIssueType.trim().toLowerCase();
   const issueTypeExists = issueTypes.some(
@@ -265,6 +288,7 @@ resolver.define('getSettings', async () => {
   );
   return {
     ...settings,
+    canManage,
     issueTypeExists,
     availableIssueTypes: issueTypes,
     appId: extractAppId(),
@@ -272,6 +296,7 @@ resolver.define('getSettings', async () => {
 });
 
 resolver.define('saveSettings', async ({ payload }) => {
+  await requireAdmin();
   const p = (payload ?? {}) as {
     demoMode?: boolean;
     matchThreshold?: number;
@@ -279,8 +304,11 @@ resolver.define('saveSettings', async ({ payload }) => {
     incidentLabel?: string;
     onboarded?: boolean;
   };
-  if (typeof p.demoMode === 'boolean') {
-    await setSetting('demoMode', String(p.demoMode));
+  // Demo rows and the flag change together, only through loadDemoDrills and clearDemo.
+  for (const value of [p.incidentIssueType, p.incidentLabel]) {
+    if (value !== undefined && (typeof value !== 'string' || value.length > 255 || /[\r\n]/.test(value))) {
+      throw new Error('Use a single line of at most 255 characters.');
+    }
   }
   if (typeof p.matchThreshold === 'number' && Number.isFinite(p.matchThreshold)) {
     const clamped = Math.max(40, Math.min(90, Math.round(p.matchThreshold)));

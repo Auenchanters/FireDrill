@@ -9,6 +9,9 @@ vi.mock('../../src/services/db', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/services/db')>(),
   getAllSettings: vi.fn(), listAttempts: vi.fn(), listDrills: vi.fn(),
 }));
+vi.mock('../../src/services/jira', () => ({
+  visibleIssueKeys: async (keys: string[]) => new Set(keys),
+}));
 vi.mock('../../src/services/incidents', () => ({
   getRespondersForService: vi.fn(), listMergedIncidents: vi.fn(),
 }));
@@ -29,10 +32,11 @@ describe('Readiness tab services (FD-032)', () => {
     vi.mocked(getAllSettings).mockResolvedValue(settings);
     vi.mocked(listAttempts).mockResolvedValue([]);
     vi.mocked(getRespondersForService).mockResolvedValue([]);
+    const visible = { ...checkout as DrillScenario, createdBy: 'template' as const, sourceIncidentId: 'OPS-16' };
     vi.mocked(listDrills).mockResolvedValue([
-      checkout as DrillScenario,
-      { ...checkout as DrillScenario, drillId: 'DRILL-404', serviceName: 'Checkout-API' },
-      { ...checkout as DrillScenario, drillId: 'DRILL-405', serviceName: 'auth-service' },
+      visible,
+      { ...visible, drillId: 'DRILL-404', serviceName: 'Checkout-API' },
+      { ...visible, drillId: 'DRILL-405', serviceName: 'auth-service' },
     ]);
   });
 

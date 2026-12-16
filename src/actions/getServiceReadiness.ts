@@ -3,13 +3,13 @@ import {
   formatReadinessSummary,
 } from '../shared/format';
 import { readiness } from '../shared/readiness';
-import { listAttempts, listDrills } from '../services/db';
+import { visibleDrills as listDrills } from '../services/access';
+import { listAttempts } from '../services/db';
 import { getRespondersForService } from '../services/incidents';
 
 interface ServicePayload {
   serviceName?: string;
   inputs?: { serviceName?: string };
-  context?: { cloudId?: string };
 }
 
 export async function handler(
@@ -22,7 +22,7 @@ export async function handler(
       payload?.inputs?.serviceName ??
       ''
     ).trim();
-    if (!serviceName) {
+    if (!serviceName || serviceName.length > 255) {
       return "FireDrill couldn't compute service readiness because no serviceName was provided. Try passing a service name.";
     }
 
@@ -30,7 +30,7 @@ export async function handler(
       listDrills({ status: 'published' }),
       getRespondersForService(serviceName, {
         allowGraph: true,
-        cloudId: context?.cloudId ?? payload?.context?.cloudId,
+        cloudId: context?.cloudId,
       }),
     ]);
 

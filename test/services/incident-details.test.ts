@@ -117,6 +117,7 @@ describe('incident details for drafting: visibility (FD-033)', () => {
     expect(await details(payload)).toContain("couldn't find incident");
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
     expect(unpack(await details(payload)).incident).toEqual(demo[0]);
+    expect(userConfluence).not.toHaveBeenCalled();
   });
 
   it('retains saved drill guidance on a visible issue and uses its current Jira text', async () => {
@@ -157,7 +158,7 @@ describe('incident details for drafting: visibility (FD-033)', () => {
       [draft, published].filter((drill) => !filter?.status || drill.status === filter.status));
     const result = unpack(await details({ issueKey: saved.id }));
     expect(result.services).toContain(saved.service);
-    expect(result.services).toContain(published.serviceName);
+    expect(result.services).not.toContain(published.serviceName);
     expect(result.services).not.toContain('unreviewed-service');
   });
 

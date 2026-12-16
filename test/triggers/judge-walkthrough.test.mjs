@@ -79,8 +79,8 @@ async function expectOneComment(summary, incidentId, drillId) {
   expect(claimLiveComment).toHaveBeenCalledTimes(1);
   expect(claimLiveComment).toHaveBeenCalledWith(issue.key, incidentId);
   const text = postJiraComment.mock.calls[0][1];
-  expect(text).toContain(`Best match: ${incidentId} (`);
-  expect(text).toContain(`Practise it: ${drillId}`);
+  expect(text).not.toContain(incidentId);
+  expect(text).not.toContain(drillId);
   return text;
 }
 
@@ -109,14 +109,14 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
   it.each([
     ['with only demo drills', []],
     ['after adding the judge’s own search incident', [resolvedSearch()]],
-  ])('matches the checkout summary %s', async (_, resolved) => {
+  ])('never posts a synthetic checkout match %s', async (_, resolved) => {
     getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, demoMode: true });
     listIncidents.mockResolvedValue(demoIncidents);
     searchResolvedIncidents.mockResolvedValue(resolved);
 
-    const text = await expectOneComment(checkout, 'INC-204', 'DRILL-101');
-    expect(text).toContain('DO NOT: Restarting the primary DB');
-    expect(text).toContain('VERIFIED FIX: Set RETRY_JITTER=true');
+    getJiraIssue.mockResolvedValue(labelledBug('OPS-42', checkout));
+    await handler({ issueKey: 'OPS-42' });
+    expect(postJiraComment).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -135,14 +135,12 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     searchResolvedIncidents.mockResolvedValue([resolved]);
 
     const text = await expectOneComment(followUp, resolved.id, saved.drillId);
-    expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp');
-    expect(text).toContain(`Best match: ${resolved.id} (93%)`);
-    expect(text).toContain('on search-api.');
-    expect(text).toContain('DO NOT: On-call restarted search-api twice');
-    expect(text).toContain('VERIFIED FIX: Point the search alias back to the previous index (products_v41)');
+    expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp', 'OPS');
+    expect(text).toContain('FireDrill issue panel');
+    expect(text).not.toMatch(/search-api|products_v41/);
   });
 
-  it('posts current Jira guidance without a cached draft link or proposed fix', async () => {
+  it('points to the panel without a cached draft link or proposed fix', async () => {
     const resolved = mapJiraIssueToIncident(labelledBug('OPS-41', search, {
       description: textToAdf(description.replace(/^Verified fix:.*$/m, '')),
     }));
@@ -154,7 +152,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     await handler({ issueKey: 'OPS-42' });
     expect(postJiraComment).toHaveBeenCalledTimes(1);
     const text = postJiraComment.mock.calls[0][1];
-    expect(text).toContain('DO NOT: On-call restarted search-api twice');
+    expect(text).not.toContain('On-call restarted search-api twice');
     expect(text).not.toMatch(/DRILL-407|Unreviewed fix/);
   });
 });

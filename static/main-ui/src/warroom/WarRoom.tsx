@@ -21,6 +21,7 @@ interface WarRoomProps {
   selectedDrill: DrillScenario | null;
   loading: boolean;
   error?: string | null;
+  canManage: boolean;
   demoBusy?: boolean;
   onSelectDrill: (drill: DrillScenario | null) => void;
   onLoadDemo: () => Promise<void>;
@@ -52,6 +53,7 @@ export function WarRoom({
   selectedDrill,
   loading,
   error: loadError,
+  canManage,
   demoBusy = false,
   onSelectDrill,
   onLoadDemo,
@@ -255,16 +257,17 @@ export function WarRoom({
           ) : (
             <div style={{ textAlign: 'center', padding: '28px 16px' }}>
               <p style={{ color: '#94a3b8', marginBottom: 16 }}>
-                No published drills yet. Load the sample outage drills or publish a draft from the Drill Library.
+                {canManage ? 'No published drills yet. Load the sample outage drills or publish a draft from the Drill Library.'
+                  : 'No published drills available. Ask a Jira administrator to publish a drill from an issue you can open.'}
               </p>
-              <button
+              {canManage && <button
                 type="button"
                 className="fd-btn fd-btn-primary"
                 disabled={demoBusy}
                 onClick={() => void onLoadDemo()}
               >
                 {demoBusy ? 'Loading demo drills…' : 'Load Demo Drills'}
-              </button>
+              </button>}
             </div>
           )
         ) : (

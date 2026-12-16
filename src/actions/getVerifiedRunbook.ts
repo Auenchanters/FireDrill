@@ -3,7 +3,7 @@ import {
   formatRunbookSummary,
 } from '../shared/format';
 import { findConfluencePage } from '../services/confluence';
-import { listDrills } from '../services/db';
+import { visibleDrills as listDrills } from '../services/access';
 import { isJudgeEdition } from '../services/editionFlags';
 import { listMergedIncidents, publishedDrillsBySource } from '../services/incidents';
 
@@ -19,7 +19,7 @@ export async function handler(payload: RunbookPayload): Promise<string> {
       payload?.inputs?.serviceName ??
       ''
     ).trim();
-    if (!serviceName) {
+    if (!serviceName || serviceName.length > 255) {
       return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
     }
 

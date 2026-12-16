@@ -10,6 +10,7 @@ export interface ContextInfo {
 }
 
 export interface FireDrillSettings {
+  readonly canManage: boolean;
   demoMode: boolean;
   matchThreshold: number;
   incidentIssueType: string;

@@ -47,7 +47,9 @@ describe('live-mode trigger (FD-036)', () => {
     });
     hasLiveCommentMock.mockResolvedValue(false);
     claimLiveCommentMock.mockResolvedValue(true);
-    listMergedIncidentsMock.mockResolvedValue(demoIncidents);
+    listMergedIncidentsMock.mockResolvedValue(demoIncidents.map((item, i) => ({
+      ...item, id: 'SHOP-' + (i + 1), isDemo: false, jiraIssueKey: 'SHOP-' + (i + 1),
+    })));
     postJiraCommentMock.mockResolvedValue(true);
   });
 
@@ -69,9 +71,9 @@ describe('live-mode trigger (FD-036)', () => {
     const [key, text, mode] = postJiraCommentMock.mock.calls[0];
     expect(key).toBe('SHOP-99');
     expect(mode).toBe('asApp');
-    expect(text).toContain('INC-204');
-    expect(text).toContain('DRILL-101');
-    expect(claimLiveCommentMock).toHaveBeenCalledWith('SHOP-99', 'INC-204');
+    expect(text).toContain('issue panel');
+    expect(text).not.toMatch(/DRILL-101|SHOP-1|RETRY_JITTER/);
+    expect(claimLiveCommentMock).toHaveBeenCalledWith('SHOP-99', 'SHOP-1');
   });
 
   it('ignores non-incident issues and never comments twice', async () => {
@@ -116,7 +118,7 @@ describe('live-mode trigger (FD-036)', () => {
     listMergedIncidentsMock.mockResolvedValue([real('SECRET-1'), real('SHOP-7')]);
     await liveModeHandler({ issue: { key: 'SHOP-102' } });
     expect(postJiraCommentMock).toHaveBeenCalledTimes(1);
-    expect(postJiraCommentMock.mock.calls[0][1]).toContain('SHOP-7');
+    expect(postJiraCommentMock.mock.calls[0][1]).not.toContain('SHOP-7');
     expect(postJiraCommentMock.mock.calls[0][1]).not.toContain('SECRET-1');
   });
 
@@ -157,6 +159,6 @@ describe('live-mode trigger (FD-036)', () => {
     });
     await liveModeHandler({ issue: { key: 'SHOP-103' } });
     expect(postJiraCommentMock).toHaveBeenCalledTimes(1);
-    expect(postJiraCommentMock.mock.calls[0][1]).toContain('INC-204');
+    expect(claimLiveCommentMock).toHaveBeenCalledWith('SHOP-103', 'SHOP-1');
   });
 });

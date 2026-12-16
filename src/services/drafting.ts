@@ -64,8 +64,8 @@ export async function loadIncidentDetails(
     : enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
   // The Jira text says what people reported; the Confluence page usually says why it happened.
   let postmortem = incident.postmortem ?? '';
-  if (isJudgeEdition()) {
-    const linkedUrls = jiraIssue ? await getLinkedUrls(source.id, 'asUser') : [];
+  if (jiraIssue && isJudgeEdition()) {
+    const linkedUrls = await getLinkedUrls(source.id, 'asUser');
     const page = await findPostmortemPage(source.id, linkedUrls);
     if (page) {
       postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
@@ -74,7 +74,8 @@ export async function loadIncidentDetails(
 
   // A draft from an unrelated issue can contain service names from its report.
   const services = Array.from(
-    new Set([incident.service, ...drills.flatMap((d) => d.services.map((s) => s.name))]),
+    new Set([incident.service, ...drills.filter(d => d.sourceIncidentId === source.id && (d.createdBy === 'demo') === source.isDemo)
+      .flatMap(d => d.services.map(s => s.name))]),
   ).filter(Boolean);
 
   return { incident, postmortem, services };
@@ -102,7 +103,7 @@ export async function saveDraftScenario(
     drillId: await nextDrillId(),
     sourceIncidentId: issueKey,
     status: 'draft' as const,
-    createdBy,
+    createdBy: jiraIssue ? createdBy : 'demo',
     createdAt: typeof draft.createdAt === 'string' ? draft.createdAt : new Date().toISOString(),
   };
   const validation = validateScenario(candidate);

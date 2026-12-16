@@ -15,6 +15,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [canManage, setCanManage] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
   // How this site marks incidents, so the hint names the right label (Settings can change it).
   const [marker, setMarker] = useState({ label: 'incident', issueType: '' });
@@ -23,12 +24,12 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     setLoading(true);
     setError(null);
     try {
-      const res = await getIssueMatch({ issueKey });
+      const [res, settings] = await Promise.all([getIssueMatch({ issueKey }), getSettings().catch(() => null)]);
+      setCanManage(settings?.canManage === true);
       setIsIncident(res.isIncident);
       const usable = usableMatches(res.matches);
       setMatches(usable);
       if (!res.isIncident) {
-        const settings = await getSettings().catch(() => null);
         if (settings) {
           setMarker({
             label: settings.incidentLabel || 'incident',
@@ -148,14 +149,14 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
         )}
 
         <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
+          {canManage && <button
             type="button"
             className="fd-btn fd-btn-primary"
             disabled={draftBusy}
             onClick={() => void handleTurnIntoDrill()}
           >
             {draftBusy ? 'Drafting…' : 'Turn into drill'}
-          </button>
+          </button>}
           <button type="button" className="fd-btn" disabled={draftBusy} onClick={() => void load()}>
             <Icon name="refresh" /> Refresh
           </button>

@@ -158,7 +158,7 @@ describe('Jira visibility in incident memory (FD-025)', () => {
     vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: true });
     vi.mocked(listIncidents).mockResolvedValue([demo[3]]);
     vi.mocked(listDrills).mockResolvedValue([{
-      ...reviewed, sourceIncidentId: demo[3].id, serviceName: demo[3].service,
+      ...reviewed, createdBy: 'demo', sourceIncidentId: demo[3].id, serviceName: demo[3].service,
     }]);
     expect(await listMergedIncidents()).toEqual([{ ...demo[3], drillId: reviewed.drillId }]);
   });

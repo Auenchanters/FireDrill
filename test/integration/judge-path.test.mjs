@@ -63,12 +63,20 @@ vi.mock('@forge/api', () => {
       // The app has access to both test projects. A user only sees their own search results.
       return accountId === null || !readers || readers.has(accountId);
     }
+    if (path === '/rest/api/3/mypermissions?permissions=ADMINISTER') {
+      if (accountId === 'unavailable') return { ok: false, status: 503 };
+      return ok({ permissions: { ADMINISTER: { havePermission: world.admins.has(accountId) } } });
+    }
     if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }, { name: 'Task' }]);
     if (path === '/rest/api/3/search/jql') {
       const { jql } = JSON.parse(init.body);
+      const keys = /^key in \((.+)\)$/.exec(jql)?.[1].split(',');
+      if (keys) return ok({ issues: keys.filter(k => canRead(k) && world.issues.has(k)).map(key => ({ key })) });
+      const project = /project = "([^"]+)"/.exec(jql)?.[1];
       const component = /component = "([^"]+)"/.exec(jql)?.[1];
       return ok({ issues: [...world.issues.values()].filter(({ key, fields }) =>
-        canRead(key) && fields.labels.includes('incident')
+        canRead(key) && (!project || key.startsWith(project + '-'))
+        && (!jql.includes('level is EMPTY') || !fields.security) && fields.labels.includes('incident')
         && (!jql.includes('statusCategory = Done') || fields.status.statusCategory.key === 'done')
         && (!component || fields.components.some((c) => c.name === component))
         && (!jql.includes('component is EMPTY') || !fields.components.length)) });
@@ -143,10 +151,37 @@ describe('judge walkthrough, end to end', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     site += 1;
     Object.assign(world, {
+      admins: new Set([judge.accountId, 'judge-2', 'player-2']),
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
       links: new Map(), confluence: vi.fn(async () => ({ ok: false, status: 403 })),
       afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
     });
+  });
+
+  it.each(['regular', 'unavailable'])('denies management when admin status is missing (%s)', async user => {
+    expect((await call('getSettings')).canManage).toBe(true);
+    expect((await call('getSettings', {}, user)).canManage).toBe(false);
+    for (const key of ['saveSettings', 'loadDemoDrills', 'clearDemo', 'publishDrill', 'draftDrillFromIncident']) {
+      await expect(call(key, { canManage: true, matchThreshold: 42 }, user)).rejects.toThrow('administrator');
+    }
+    expect((await call('getSettings')).matchThreshold).toBe(60);
+    await call('loadDemoDrills');
+    expect(await call('listDrills', {}, user)).toHaveLength(3);
+  });
+
+  it('rejects excessive or malformed paths before replay and never persists them', async () => {
+    await call('loadDemoDrills');
+    for (const path of [Array(101).fill('c1a'), 'c1a', [{}], null]) {
+      await expect(call('finishAttempt', { drillId: 'DRILL-101', state: { path } })).rejects.toThrow('Invalid attempt');
+    }
+    expect((await listAttempts()).every(a => a.attemptId.startsWith('demo-'))).toBe(true);
+  });
+
+  it('does not post from a security-restricted source in the same project', async () => {
+    const source = createBug(24, summary, { done: true, body: description });
+    world.issues.get(source).fields.security = { id: 'restricted' };
+    await liveMode({ issueKey: createBug(25, followUp) });
+    expect(world.comments).toEqual([]);
   });
 
   it('turns the judge’s own incident into a drill, then recalls it, with no demo data', async () => {
@@ -177,7 +212,7 @@ describe('judge walkthrough, end to end', () => {
     expect(world.comments).toHaveLength(1);
     expect(world.comments[0].key).toBe(next);
     for (const text of [source, drillId, 'restarted search-api twice', 'products_v41']) {
-      expect(world.comments[0].text).toContain(text);
+      expect(world.comments[0].text).not.toContain(text);
     }
 
     const panel = await call('getIssueMatch', { issueKey: next });
@@ -302,7 +337,7 @@ describe('judge walkthrough, end to end', () => {
     });
   });
 
-  it('filters cached Jira sources per user while sharing drills across the site (FD-025 / FD-033)', async () => {
+  it('filters drafts, published drills and cached Jira sources per user (FD-025 / FD-033)', async () => {
     world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
     const source = createBug(43, summary, { project: 'PRIVATE', done: true, body: description });
     const next = createBug(44, followUp);
@@ -312,7 +347,8 @@ describe('judge walkthrough, end to end', () => {
     expect(await getIncident(source)).toMatchObject({ id: source, isDemo: false });
 
     const other = 'player-2';
-    expect(await call('listDrills', {}, other)).toMatchObject([{ drillId, status: 'draft' }]);
+    expect(await call('listDrills', {}, other)).toEqual([]);
+    expect(await call('publishDrill', { drillId }, other)).toEqual({ ok: false });
     expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
     expect(await call('listIncidentIssues')).toContainEqual(expect.objectContaining({ key: source }));
     expect((await call('getIssueMatch', { issueKey: next })).matches[0]).toMatchObject({ incidentId: source, drillId });
@@ -328,11 +364,15 @@ describe('judge walkthrough, end to end', () => {
       for (const hidden of [source, drillId, 'products_v41', judge.displayName]) {
         expect(result).not.toContain(hidden);
       }
-      expect(await call('getReadiness')).toMatchObject([{ publishedDrillIds: [drillId], responders: [] }]);
+      expect(await call('getReadiness')).toEqual([]);
       expect(await call('draftDrillFromIncident', { issueKey: source })).toMatchObject({
         ok: false, errors: [expect.stringContaining('cannot open it in Jira')],
       });
-      expect(await call('listDrills')).toMatchObject([{ drillId, status: 'published' }]);
+      expect(await call('listDrills')).toEqual([]);
+      for (const key of ['getDrill', 'startAttempt', 'choose', 'finishAttempt']) {
+        await expect(call(key, { drillId, state: { path: [] } })).rejects.toThrow('not found');
+      }
+      expect(await getRunbook({ serviceName: 'search-api' })).not.toContain('products_v41');
     });
   });
 
@@ -345,7 +385,7 @@ describe('judge walkthrough, end to end', () => {
 
     const issue = createBug(50, checkout);
     await liveMode({ issue: { key: issue } });
-    expect(world.comments[0].text).toContain('RETRY_JITTER=true');
+    expect(world.comments).toHaveLength(0);
 
     const source = createBug(51, summary, { done: true, body: description });
     const { drillId } = await call('draftDrillFromIncident', { issueKey: source });
@@ -411,7 +451,7 @@ describe('judge walkthrough, end to end', () => {
     expect(await getRunbook({ serviceName })).toContain('Reset the warehouse cursor.');
     expect((await call('getReadiness', { service: serviceName }))[0].responders).toMatchObject([judge]);
 
-    // FireDrill shares published drills site-wide, but neither a drill nor the SQL snapshot
+    // Neither a drill nor the SQL snapshot
     // grants the next user access to the issue, its private fix or its assignee.
     await caller.run('judge-2', async () => {
       expect(await call('listIncidentIssues')).toEqual([{ key: follow, summary: symptom, resolved: false }]);
@@ -428,7 +468,7 @@ describe('judge walkthrough, end to end', () => {
       expect(panel.isIncident).toBe(true);
       expect(panel.matches.map((m) => m.incidentId)).not.toContain(source);
       const runbook = await getRunbook({ serviceName });
-      expect(runbook).toContain(draft.verifiedFixSummary);
+      expect(runbook).not.toContain(draft.verifiedFixSummary);
       expect(runbook).not.toContain('Reset the warehouse cursor.');
       expect((await call('getReadiness', { service: serviceName }))[0].responders).toEqual([]);
     });
@@ -458,7 +498,7 @@ describe('judge walkthrough, end to end', () => {
       await liveMode({ issue: { key: issueKey } });
       const comments = world.comments.filter((c) => c.key === issueKey);
       expect(comments).toHaveLength(1);
-      expect(comments[0].text).toContain(source);
+      expect(comments[0].text).not.toContain(source);
       const { incident } = details;
       expect(incident.id).toBe(source);
       for (const item of [incident, actionData(matches)[0], panel.matches[0]]) {
@@ -477,7 +517,7 @@ describe('judge walkthrough, end to end', () => {
         expect(advice).toEqual({ service: serviceName, verifiedSteps: [], knownTraps: [] });
         return;
       }
-      for (const value of Object.values(current)) expect(comments[0].text).toContain(value);
+      for (const value of Object.values(current)) expect(comments[0].text).not.toContain(value);
       expect(advice.runbookRef).toBe(current.runbookRef);
       expect(advice.verifiedSteps).toEqual([current.verifiedFixSummary]);
       expect(advice.knownTraps).toEqual([current.doNotRepeatWarning]);
@@ -590,15 +630,15 @@ describe('judge walkthrough, end to end', () => {
   });
 
   it('posts one comment when Jira delivers the same event twice at once', async () => {
-    await call('loadDemoDrills');
-    const event = { issue: { key: createBug(61, checkout) } };
+    createBug(60, summary, { done: true, body: description });
+    const event = { issue: { key: createBug(61, followUp) } };
     await Promise.all([liveMode(event), liveMode(event), liveMode(event)]);
     expect(world.comments).toHaveLength(1);
   });
 
   it('can still comment later when Jira refuses the first attempt', async () => {
-    await call('loadDemoDrills');
-    const event = { issue: { key: createBug(62, checkout) } };
+    createBug(60, summary, { done: true, body: description });
+    const event = { issue: { key: createBug(62, followUp) } };
     world.commentStatus = 503;
     await liveMode(event);
     expect(world.comments).toHaveLength(0);
@@ -652,6 +692,8 @@ describe('judge walkthrough, end to end', () => {
       isJudgeEdition: isJudgeEdition(), demoMode: false,
     });
     await call('saveSettings', { demoMode: true });
+    expect((await call('getSettings')).demoMode).toBe(false);
+    await call('loadDemoDrills');
     const bare = await context(undefined);
     expect(bare).toMatchObject({ moduleKey: 'firedrill-panel', demoMode: true });
     expect(bare.issueKey ?? null).toBeNull();
@@ -680,10 +722,12 @@ describe('judge walkthrough, end to end', () => {
     expect(demo.every((i) => i.resolved === true && typeof i.key === 'string' && i.summary)).toBe(true);
 
     await call('saveSettings', { demoMode: false });
+    expect((await call('getSettings')).demoMode).toBe(true);
+    await call('clearDemo');
     expect(await call('listIncidentIssues')).toEqual([]);
 
     // Real Jira incidents always win over the demo list.
-    await call('saveSettings', { demoMode: true });
+    await call('loadDemoDrills');
     const source = createBug(70, summary, { done: true, body: description });
     expect(await call('listIncidentIssues')).toEqual([{ key: source, summary, resolved: true }]);
   });

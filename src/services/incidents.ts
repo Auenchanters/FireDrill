@@ -36,7 +36,7 @@ export function enrichVisibleIncident(
   const key = current.jiraIssueKey ?? current.id;
   const drill = published.get(key.toUpperCase());
   const { drillId: _cachedLink, ...source } = current;
-  if (!drill || (!current.isDemo && drill.createdBy === 'demo')) return source;
+  if (!drill || current.isDemo !== (drill.createdBy === 'demo')) return source;
 
   // Jira owns the current description and assignee. A saved snapshot can only
   // tell us to suppress a line that someone has since removed from Jira.
@@ -61,11 +61,14 @@ export function enrichVisibleIncident(
 export async function listMergedIncidents(
   mode: AuthMode = 'asUser',
   publishedDrills?: readonly DrillScenario[],
+  project?: string,
 ): Promise<IncidentMemory[]> {
   const settings = await getAllSettings();
   // The current search defines visibility for this caller, even when it returns
   // nothing after a permission change or a failed Jira request.
-  const jiraIncidents = await searchResolvedIncidents(settings, mode);
+  const jiraIncidents = project
+    ? await searchResolvedIncidents(settings, mode, project)
+    : await searchResolvedIncidents(settings, mode);
   if (!jiraIncidents.length && !settings.demoMode) return [];
 
   const [snapshots, drills] = await Promise.all([
@@ -77,7 +80,7 @@ export async function listMergedIncidents(
   const previous = new Map<string, IncidentMemory>();
   for (const saved of snapshots) {
     if (saved.isDemo) {
-      if (settings.demoMode && !visible.has(saved.id)) visible.set(saved.id, saved);
+      if (settings.demoMode && mode === 'asUser' && !visible.has(saved.id)) visible.set(saved.id, saved);
     } else {
       const key = saved.jiraIssueKey ?? saved.id;
       if (visible.has(key)) previous.set(key, saved);

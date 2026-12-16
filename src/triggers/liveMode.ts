@@ -1,4 +1,3 @@
-import { formatLiveModeCommentText } from '../shared/format';
 import { matchIncidents } from '../shared/matcher';
 import {
   claimLiveComment,
@@ -18,6 +17,7 @@ interface IssueCreatedEvent {
   issue?: {
     key?: string;
     id?: string;
+    fields?: { issuetype?: { name?: string }; labels?: string[] };
   };
   issueKey?: string;
 }
@@ -33,6 +33,8 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
     if (!issueKey) return;
 
     const settings = await getAllSettings();
+    const fields = event.issue?.fields;
+    if (fields?.issuetype?.name && Array.isArray(fields.labels) && !isIncident({ key: issueKey, fields }, settings)) return;
     const issue = await getJiraIssue(issueKey, 'asApp');
     if (!issue) return;
 
@@ -50,13 +52,10 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
     if (!symptomText) return;
 
     const firstComponent = issue.fields?.components?.[0]?.name?.trim();
-    // The app can read projects that readers of this issue cannot, so a comment may only
-    // quote demo data or an incident from the same project.
-    const memory = (await listMergedIncidents('asApp')).filter(
-      (inc) =>
-        inc.id !== issueKey &&
-        inc.jiraIssueKey !== issueKey &&
-        (inc.isDemo || projectOf(inc.jiraIssueKey ?? inc.id) === projectOf(issueKey)),
+    const project = projectOf(issueKey);
+    const memory = (await listMergedIncidents('asApp', undefined, project)).filter(
+      inc => !inc.isDemo && inc.id !== issueKey && inc.jiraIssueKey !== issueKey &&
+        projectOf(inc.jiraIssueKey ?? inc.id) === project,
     );
     if (memory.length === 0) return;
 
@@ -69,11 +68,9 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
       return;
     }
 
-    const matchedInc = memory.find((inc) => inc.id === top.incidentId);
-    const resolvedByNames =
-      matchedInc?.resolvedBy.map((p) => p.displayName) ?? [];
-
-    const commentText = formatLiveModeCommentText(top, resolvedByNames);
+    // A permanent Jira comment can outlive the reader's access to the source.
+    // Keep private incident text, names and identifiers in the permission-checked panel.
+    const commentText = 'FireDrill found a possible repeat incident. Open the FireDrill issue panel to check the match, verified fix and available practice drills.';
     // Jira can deliver one event twice at the same moment. Claim the issue before posting, so
     // only one delivery comments, and release the claim if Jira refuses the comment.
     if (!(await claimLiveComment(issueKey, top.incidentId))) return;

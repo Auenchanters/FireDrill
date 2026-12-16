@@ -178,7 +178,7 @@ export function App() {
     );
   }
 
-  const showOnboarding = settings !== null && !settings.onboarded && !selectedDrill && !drills.length;
+  const showOnboarding = settings?.canManage && !settings.onboarded && !selectedDrill && !drills.length;
 
   return (
     <div className="fd-app">
@@ -260,6 +260,7 @@ export function App() {
           {!showOnboarding && (tab === 'warroom' || selectedDrill) && (
             <div hidden={tab !== 'warroom'}>
               <WarRoom
+                canManage={settings?.canManage === true}
                 key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}:${playNumber}` : 'picker'}
                 drills={drills}
                 selectedDrill={selectedDrill}
@@ -282,6 +283,7 @@ export function App() {
 
           {tab === 'library' && (
             <DrillLibrary
+              canManage={settings?.canManage === true}
               key={settings?.demoMode ? 'demo' : 'site'}
               drills={drills}
               loading={drillsLoading}

@@ -19,6 +19,7 @@ vi.mock('../../src/services/db', () => ({
 }));
 vi.mock('../../src/services/jira', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/services/jira')>(),
+  visibleIssueKeys: async (keys: string[]) => new Set(keys.map(key => key.toUpperCase())),
   searchResolvedServiceIssues: vi.fn(), searchResolvedIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/graph', () => ({ findRespondersViaGraph: vi.fn() }));

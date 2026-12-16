@@ -115,6 +115,7 @@ export function SettingsTab({
           <p>Choose which Jira issues FireDrill recognises and when to suggest a fix.</p>
         </div>
       </div>
+      {!settings.canManage && <p className="fd-help">Only Jira administrators can change settings, manage demo data or create and publish drills.</p>}
       <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
         <h3>Incident detection &amp; Live Mode</h3>
         <div className="fd-fields">
@@ -128,7 +129,7 @@ export function SettingsTab({
               )}
             </span>
             {settings.availableIssueTypes && settings.availableIssueTypes.length > 0 ? (
-              <select
+              <select disabled={!settings.canManage}
                 className="fd-select"
                 value={issueType}
                 onChange={(e) => setIssueType(e.target.value)}
@@ -143,7 +144,7 @@ export function SettingsTab({
                 ))}
               </select>
             ) : (
-              <input
+              <input disabled={!settings.canManage}
                 type="text"
                 className="fd-input"
                 value={issueType}
@@ -156,7 +157,7 @@ export function SettingsTab({
             <span style={{ fontWeight: 600, fontSize: 13 }}>
               Incident label
             </span>
-            <input
+            <input disabled={!settings.canManage}
               type="text"
               className="fd-input"
               value={label}
@@ -170,7 +171,7 @@ export function SettingsTab({
             <span style={{ fontWeight: 600, fontSize: 13 }}>
               Automatic comment threshold · <strong>{threshold}%</strong>
             </span>
-            <input
+            <input disabled={!settings.canManage}
               type="range"
               min={40}
               max={90}
@@ -186,7 +187,7 @@ export function SettingsTab({
           When a new issue has either the selected type or the label, Live Mode comments if a past incident matches at {threshold}% or above.
         </p>
         <div className="fd-actions">
-          <button type="submit" className="fd-btn fd-btn-primary" disabled={saving || demoBusy}>
+          <button type="submit" className="fd-btn fd-btn-primary" disabled={!settings.canManage || saving || demoBusy}>
             {saving ? 'Saving…' : 'Save settings'}
           </button>
           {statusMsg && (
@@ -207,10 +208,10 @@ export function SettingsTab({
           {' '}Load three example drills and sample responders for this site.
         </p>
         <div className="fd-actions">
-          <button type="button" className="fd-btn" disabled={saving || demoBusy} onClick={() => void onLoadDemo()}>
+          <button type="button" className="fd-btn" disabled={!settings.canManage || saving || demoBusy} onClick={() => void onLoadDemo()}>
             {demoBusy ? 'Working…' : 'Load Demo Drills'}
           </button>
-          {settings.demoMode && <ClearDemoButton busy={saving || demoBusy} onClear={onClearDemo} />}
+          {settings.canManage && settings.demoMode && <ClearDemoButton busy={saving || demoBusy} onClear={onClearDemo} />}
         </div>
       </div>
 
