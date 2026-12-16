@@ -30,6 +30,9 @@ export function App() {
   // A preview ends when its draft is published or removed. Always play the latest loaded row.
   const [selection, setSelectedDrill] = useState<Pick<DrillScenario, 'drillId' | 'status'> | null>(null);
   const selectedDrill = drills.find((d) => d.drillId === selection?.drillId && d.status === selection.status) ?? null;
+  const [inProgress, setInProgress] = useState(false);
+  // Play from the Library can explicitly start the same drill again after a debrief.
+  const [playNumber, setPlayNumber] = useState(0);
   const [drillsLoading, setDrillsLoading] = useState(true);
 
   const [readinessRows, setReadinessRows] = useState<ServiceReadiness[]>([]);
@@ -120,7 +123,7 @@ export function App() {
     setBannerError(null);
     try {
       await clearDemo();
-      setSelectedDrill(null);
+      if (selectedDrill?.createdBy === 'demo') setSelectedDrill(null);
       await refreshData();
     } catch (err) {
       setBannerError(
@@ -257,13 +260,17 @@ export function App() {
           {!showOnboarding && (tab === 'warroom' || selectedDrill) && (
             <div hidden={tab !== 'warroom'}>
               <WarRoom
-                key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}` : 'picker'}
+                key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}:${playNumber}` : 'picker'}
                 drills={drills}
                 selectedDrill={selectedDrill}
                 loading={drillsLoading}
                 error={bannerError}
                 demoBusy={demoBusy}
-                onSelectDrill={(d) => setSelectedDrill(d)}
+                onSelectDrill={(drill) => {
+                  if (!drill && selectedDrill?.status === 'draft') setTab('library');
+                  setSelectedDrill(drill);
+                }}
+                onProgressChange={setInProgress}
                 onLoadDemo={() => handleLoadDemo(true)}
                 onRetry={refreshData}
                 onAttemptFinished={() => {
@@ -281,8 +288,12 @@ export function App() {
               error={bannerError}
               demoMode={Boolean(settings?.demoMode)}
               demoBusy={demoBusy}
+              activeDrillId={inProgress ? selectedDrill?.drillId : undefined}
               onPlayDrill={(d) => {
-                setSelectedDrill(d);
+                if (!inProgress || selectedDrill?.drillId !== d.drillId || selectedDrill?.status !== d.status) {
+                  setPlayNumber((n) => n + 1);
+                  setSelectedDrill(d);
+                }
                 setTab('warroom');
               }}
               onRefresh={refreshData}

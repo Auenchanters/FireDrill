@@ -100,6 +100,7 @@ h1, h2, h3, h4, p { margin: 0; }
 h2, h3, h4 { line-height: 1.25; }
 h2 { letter-spacing: -.025em; }
 [hidden] { display: none !important; }
+.fd-nowrap { white-space: nowrap; }
 
 .fd-app {
   max-width: 1304px;
@@ -794,7 +795,7 @@ code {
 .db-review p + p, .db-deduction-row + p { margin-top: 7px; }
 .db-ref { font-family: var(--fd-mono); font-size: 13px; color: #a2dbff; }
 .db-deduction-row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-.db-deduction-row strong { color: #ffb3b7; font-family: var(--fd-mono); }
+.db-deduction-row strong { white-space: nowrap; flex-shrink: 0; color: #ffb3b7; font-family: var(--fd-mono); }
 .fd-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
@@ -867,6 +868,7 @@ code {
   border-radius: 8px;
   flex: 1 1 100%;
 }
+.fd-drill .fd-confirm { margin-top: 12px; }
 .fd-confirm p { color: inherit; font-size: 14px; }
 .fd-table-wrap { border: 1px solid var(--fd-border); border-radius: 10px; }
 .fd-table { width: 100%; border-spacing: 0; table-layout: fixed; }

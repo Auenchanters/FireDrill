@@ -111,12 +111,29 @@ try {
   await page.getByRole('button', { name: 'Change drill' }).click();
   await page.getByRole('button', { name: 'Keep playing' }).click();
   check('cancelling a change keeps the current attempt', await clock.innerText() === elapsed);
+  await tab('Drill Library');
+  const switchButton = page.getByRole('button', { name: 'Play', exact: true }).first();
+  await switchButton.click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  check('cancelling a different Library drill preserves progress',
+    await clock.innerText() === elapsed && await page.locator('.wr-log-line.trap').count() === 1);
   await choose(label(drill101, 'c2a'));
   await choose(label(drill101, 'c3a'));
   const trapScore = await debriefScore();
   await shot('04-debrief-55');
   const replayRect = await page.getByRole('button', { name: 'Replay drill' }).boundingBox();
   check('replay is visible on a short laptop', replayRect && replayRect.y >= 0 && replayRect.y + replayRect.height <= 768);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const deductionsSingleLine = await page.locator('.db-deduction-row strong').evaluateAll(
+    (els) => els.length > 0 && els.every((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length === 1;
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  check('debrief score deductions stay on one line at 320 px', deductionsSingleLine);
   check('DRILL-101 trap path scores 55', trapScore === 55, `got ${trapScore}`);
   await page.getByRole('button', { name: /Replay|Try again|Play again/i }).first().click();
   for (const id of ['c1a', 'c2c', 'c3a']) {
@@ -126,14 +143,33 @@ try {
   await shot('05-debrief-100');
   check('DRILL-101 clean path scores 100', cleanScore === 100, `got ${cleanScore}`);
 
+  await tab('Drill Library');
+  await page.locator('.fd-drill', { hasText: drill101.drillId }).getByRole('button', { name: 'Play' }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  check('Library Play after a debrief starts a new attempt', await clock.innerText() === '00:00');
+  await choose(label(drill101, 'c1a'));
+  await tab('Drill Library');
+  await switchButton.click();
+  await page.getByRole('button', { name: 'Switch drill' }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  check('confirmed Library switch starts a different drill',
+    !(await page.locator('.wr-shell').innerText()).includes(drill101.drillId) && await clock.innerText() === '00:00');
+  await page.getByRole('button', { name: 'Change drill' }).click();
+  await startButtons.first().waitFor();
+
   // 2. Bring your own incident. Verify the picker and readiness before and after publication.
-  await page.getByRole('button', { name: 'Choose another drill' }).click();
   await tab('Drill Library');
   const source = incidents.find((i) => i.id === 'INC-231');
   const draftId = await draftFrom(source);
   const card = page.locator('.fd-card', { hasText: draftId });
   await card.getByText('Draft', { exact: true }).waitFor();
   await shot('06-library-draft');
+  await newDrill.click();
+  const existing = page.locator('.fd-incident-row', { hasText: source.id });
+  check('an existing draft is identified before making a second copy',
+    await existing.getByText(draftId, { exact: false }).isVisible() &&
+    await existing.getByRole('button', { name: 'Create another draft' }).isVisible());
+  await page.getByRole('button', { name: 'Close incident picker' }).click();
   check('Turn into drill saves a draft with no AI', Boolean(draftId), draftId);
   check('draft shows all five validation ticks and enables Publish',
     (await card.innerText()).match(/✓/g)?.length === 5 &&
@@ -152,6 +188,9 @@ try {
   await page.locator('.wr-choice-btn').first().waitFor();
   await shot('07-draft-preview');
   check('Preview identifies the unpublished drill', (await page.locator('.wr-preview-banner').innerText()).includes(draftId));
+  await page.getByRole('button', { name: 'Exit preview' }).click();
+  check('Exit preview returns to the Library', await page.getByRole('tab', { name: 'Drill Library', selected: true }).count() === 1);
+  await card.getByRole('button', { name: 'Preview' }).click();
   const draftScore = await playClean(source);
   await shot('08-draft-debrief');
   check('generated draft is winnable: clean path scores 100', draftScore === 100, `got ${draftScore}`);
@@ -192,17 +231,22 @@ try {
 
   // 4. Keep one unpublished drill for a second service, clear the seeds, then play without demo people.
   await tab('Drill Library');
+  await card.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  await choose('dashboards');
+  await page.locator('.wr-log-line').first().waitFor();
+  await tab('Drill Library');
   const other = incidents.find((i) => i.service !== source.service);
   const otherId = await draftFrom(other);
   await newDrill.click();
   await page.getByRole('button', { name: 'Turn into drill' }).first().waitFor();
   await page.getByRole('button', { name: 'Clear demo data' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  check('cancelling demo removal keeps samples', await page.getByRole('button', { name: 'Turn into drill' }).count() === incidents.length);
+  check('cancelling demo removal keeps samples', await page.locator('.fd-incident-row').count() === incidents.length);
   await page.getByRole('button', { name: 'Clear demo data' }).click();
   await page.getByRole('button', { name: 'Confirm clear' }).click();
   await page.getByRole('button', { name: 'Clear demo data' }).waitFor({ state: 'hidden' });
-  await card.getByRole('button', { name: 'Play' }).waitFor();
+  await card.getByRole('button', { name: 'Resume', exact: true }).waitFor();
   // The Library reloads after Clear demo (skeletons, then the new list), as it would over Jira's network:
   // wait for the settled state instead of reading the screen in the middle of the reload.
   const settles = (locator, state) => locator.waitFor({ state, timeout: 5000 }).then(() => true, () => false);
@@ -215,12 +259,18 @@ try {
   check('only published services remain after clearing the demo',
     await page.locator('.fd-table tbody tr').count() === 1 && (await serviceRow.innerText()).includes('0 of 0'));
   await tab('War Room');
-  await startButtons.first().waitFor();
-  check('only the user-published drill is playable after clearing the demo', await startButtons.count() === 1);
-  await startButtons.first().click();
-  const publishedScore = await playClean(source);
+  await page.locator('.wr-log-line').first().waitFor();
+  check('clearing the demo preserves an active user-created drill',
+    (await page.locator('.wr-shell').innerText()).includes(draftId) &&
+    await page.locator('.wr-log-line').count() === 1);
+  await choose('Ask: who knows');
+  await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
+  const publishedScore = await debriefScore();
   check('published drill still scores 100 without demo data', publishedScore === 100, `got ${publishedScore}`);
   check('no demo responders in the debrief after clearing the demo', !(await page.locator('main').innerText()).includes('(demo)'));
+  await page.getByRole('button', { name: 'Choose another drill' }).click();
+  await startButtons.first().waitFor();
+  check('only the user-published drill is playable after clearing the demo', await startButtons.count() === 1);
   await tab('Settings');
   for (let i = 0; i < 2; i++) {
     await page.getByRole('button', { name: 'Load Demo Drills' }).click();
@@ -236,6 +286,13 @@ try {
   await replacementCard.getByText('Published', { exact: true }).waitFor();
   check('publishing in the Library clears the prompt to publish',
     !await page.getByText(/Preview it, then publish/).isVisible());
+
+  await replacementCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  check('a replacement drill is playable', (await playClean(source)) === 100);
+  await page.getByRole('button', { name: 'Choose another drill' }).click();
+  await startButtons.first().waitFor();
+  check('Choose another drill returns to the picker', await startButtons.count() > 0);
 
   // 5. The standalone panel starts without any Jira issues.
   await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);

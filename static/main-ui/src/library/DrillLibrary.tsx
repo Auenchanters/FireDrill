@@ -12,6 +12,7 @@ interface DrillLibraryProps {
   error?: string | null;
   demoMode: boolean;
   demoBusy?: boolean;
+  activeDrillId?: string;
   onPlayDrill: (drill: DrillScenario) => void;
   onRefresh: () => Promise<void>;
   onLoadDemo: () => Promise<void>;
@@ -50,11 +51,13 @@ export function DrillLibrary({
   error: loadError,
   demoMode,
   demoBusy = false,
+  activeDrillId,
   onPlayDrill,
   onRefresh,
   onLoadDemo,
   onClearDemo,
 }: DrillLibraryProps) {
+  const [switchTo, setSwitchTo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -197,21 +200,27 @@ export function DrillLibrary({
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {incidentOptions.map((item) => (
-                <div className="fd-incident-row" key={item.key}>
-                  <div>
-                    <strong>{item.key}</strong> · {item.summary}
+              {incidentOptions.map((item) => {
+                const existing = drills.find((drill) =>
+                  drill.status === 'draft' && drill.sourceIncidentId === item.key,
+                );
+                return (
+                  <div className="fd-incident-row" key={item.key}>
+                    <div>
+                      <strong>{item.key}</strong> · {item.summary}
+                      {existing && <p className="fd-status-ok">Existing draft: {existing.drillId}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      className={existing ? 'fd-btn' : 'fd-btn fd-btn-primary'}
+                      disabled={busy}
+                      onClick={() => void handleTurnIntoDrill(item.key)}
+                    >
+                      {draftingKey === item.key ? 'Drafting…' : existing ? 'Create another draft' : 'Turn into drill'}
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    className="fd-btn fd-btn-primary"
-                    disabled={busy}
-                    onClick={() => void handleTurnIntoDrill(item.key)}
-                  >
-                    {draftingKey === item.key ? 'Drafting…' : 'Turn into drill'}
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -238,6 +247,7 @@ export function DrillLibrary({
         <div className="fd-drills">
           {drills.map((drill) => {
             const isDraft = drill.status === 'draft';
+            const resume = activeDrillId === drill.drillId;
             const validation = isDraft ? validateScenario(drill) : { ok: true, errors: [] };
             const ticks = isDraft ? summarizeDraftTicks(drill) : [];
 
@@ -255,37 +265,41 @@ export function DrillLibrary({
                     <p>{drill.serviceName} · Source {drill.sourceIncidentId} · Target MTTR {drill.targetMttrMinutes} min</p>
                   </div>
                   <div className="fd-actions">
-                    {isDraft ? (
-                      <>
-                        <button
-                          type="button"
-                          className="fd-btn"
-                          disabled={busy}
-                          onClick={() => onPlayDrill(drill)}
-                        >
-                          Preview
-                        </button>
-                        <button
-                          type="button"
-                          className="fd-btn fd-btn-primary"
-                          disabled={!validation.ok || busy}
-                          onClick={() => void handlePublish(drill.drillId)}
-                        >
-                          {busyId === drill.drillId ? 'Publishing…' : 'Publish'}
-                        </button>
-                      </>
-                    ) : (
+                    <button
+                      type="button"
+                      className={isDraft ? 'fd-btn' : 'fd-btn fd-btn-primary'}
+                      disabled={busy}
+                      onClick={() => {
+                        if (activeDrillId && !resume) setSwitchTo(drill.drillId);
+                        else onPlayDrill(drill);
+                      }}
+                    >
+                      <Icon name="play" /> {resume ? 'Resume' : isDraft ? 'Preview' : 'Play'}
+                    </button>
+                    {isDraft && (
                       <button
                         type="button"
                         className="fd-btn fd-btn-primary"
-                        disabled={busy}
-                        onClick={() => onPlayDrill(drill)}
+                        disabled={!validation.ok || busy}
+                        onClick={() => void handlePublish(drill.drillId)}
                       >
-                        <Icon name="play" /> Play
+                        {busyId === drill.drillId ? 'Publishing…' : 'Publish'}
                       </button>
                     )}
                   </div>
                 </div>
+
+                {switchTo === drill.drillId && activeDrillId && !resume && (
+                  <div className="fd-confirm" role="group" aria-label="Change drill">
+                    <p>Starting {drill.drillId} will discard your attempt on {activeDrillId}.</p>
+                    <div className="fd-actions">
+                      <button type="button" className="fd-btn" onClick={() => setSwitchTo(null)} autoFocus>Cancel</button>
+                      <button type="button" className="fd-btn fd-btn-danger" disabled={busy} onClick={() => onPlayDrill(drill)}>
+                        Switch drill
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {isDraft && (
                   <ul className={`fd-checks ${validation.ok ? 'fd-status-ok' : 'fd-status-err'}`}>

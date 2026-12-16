@@ -26,6 +26,7 @@ interface WarRoomProps {
   onLoadDemo: () => Promise<void>;
   onRetry?: () => Promise<void>;
   onAttemptFinished?: () => void;
+  onProgressChange: (active: boolean) => void;
 }
 
 function formatClock(minutes: number): string {
@@ -43,6 +44,7 @@ export function WarRoom({
   onLoadDemo,
   onRetry,
   onAttemptFinished,
+  onProgressChange,
 }: WarRoomProps) {
   const [playState, setPlayState] = useState<PlayState | null>(null);
   const [debrief, setDebrief] = useState<Debrief | null>(null);
@@ -64,6 +66,12 @@ export function WarRoom({
   );
 
   const logEntries = playState?.log ?? [];
+  const inProgress = logEntries.length > 0 && !debrief;
+
+  useEffect(() => {
+    onProgressChange(inProgress);
+    return () => onProgressChange(false);
+  }, [inProgress, onProgressChange]);
 
   /** Metric chips per log line, with the running series for each metric. */
   const logMetrics = useMemo(
@@ -242,7 +250,7 @@ export function WarRoom({
               <div className="wr-picker-card" key={drill.drillId}>
                 <div>
                   <div className="wr-kicker">
-                    {drill.drillId} · {drill.serviceName} · {drill.alert.severity}
+                    {drill.drillId} · {drill.serviceName} · <span className="fd-nowrap">{drill.alert.severity}</span>
                   </div>
                   <h3>{drill.title}</h3>
                   <p>{drill.alert.text}</p>
@@ -512,7 +520,6 @@ export function WarRoom({
           />
         </div>
       </div>
-
     </div>
   );
 }
