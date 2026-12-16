@@ -5,6 +5,12 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 **Milestones:** 13 Dec contracts working · 16 Dec minimum winning version on team site · 18 Dec Marketplace submitted + feature freeze · 20 Dec clean-site test + early Devpost submission · 22 Dec 8 PM IST final submission.
 
+## Release review
+
+| Ticket | Work | Status |
+|---|---|---|
+| FD-060 | Six-phase review from e53e883, including access control, drill quality, edition builds and independent QA | doing (Codex) |
+
 ## P1 Captain & integrator
 
 | Ticket | Task | Due | Status | Notes |
