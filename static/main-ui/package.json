@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite build --mode preview --outDir dist-preview && vite preview --outDir dist-preview"
   },
   "dependencies": {
     "@forge/bridge": "^7.5.0",

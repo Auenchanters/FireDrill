@@ -143,6 +143,18 @@ try {
   await shot('05-debrief-100');
   check('DRILL-101 clean path scores 100', cleanScore === 100, `got ${cleanScore}`);
 
+  await page.getByRole('button', { name: 'Replay drill' }).click();
+  await choose(label(drill101, 'c1d'));
+  await page.getByText('Decision 2').waitFor();
+  await shot('05a-branch');
+  await choose(label(drill101, 'c4b'));
+  await choose(label(drill101, 'c2c'));
+  await choose(label(drill101, 'c3b'));
+  await choose(label(drill101, 'c3a'));
+  await debriefScore();
+  check('branching paths show earned guidance credit', await page.getByText('+5', { exact: true }).isVisible());
+  await shot('05b-bonus');
+
   await tab('Drill Library');
   await page.locator('.fd-drill', { hasText: drill101.drillId }).getByRole('button', { name: 'Play' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
@@ -166,6 +178,7 @@ try {
   await shot('06-library-draft');
   await newDrill.click();
   const existing = page.locator('.fd-incident-row', { hasText: source.id });
+  await existing.getByRole('button', { name: 'Create another draft' }).waitFor();
   check('an existing draft is identified before making a second copy',
     await existing.getByText(draftId, { exact: false }).isVisible() &&
     await existing.getByRole('button', { name: 'Create another draft' }).isVisible());
@@ -315,6 +328,7 @@ try {
   for (let i = 0; i < samples; i++) {
     await startButtons.nth(i).click();
     for (let step = 0; step < 3; step++) await page.locator('.wr-choice-btn').first().click();
+    await page.locator('.db-score-row, .wr-choice-btn:enabled').first().waitFor();
     const completed = await page.locator('.db-score-row').isVisible();
     check(`sample ${i + 1} cannot earn 100 just by picking the first option three times`,
       !completed || (await debriefScore()) !== 100);
@@ -325,6 +339,23 @@ try {
       await page.getByRole('button', { name: 'Leave drill' }).click();
     }
   }
+
+  await page.goto(`${BASE}/?role=member&demo=1`);
+  await startButtons.first().waitFor();
+  check('a non-admin can play without managing the site', await startButtons.count() === 3);
+  await tab('Drill Library');
+  check('a non-admin cannot create or clear drills', await newDrill.count() === 0 &&
+    await page.getByRole('button', { name: 'Clear demo data' }).count() === 0);
+  await tab('Settings');
+  check('site settings are read-only for a non-admin', await page.getByRole('button', { name: 'Save settings' }).isDisabled());
+  await shot('11a-member-settings');
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.goto(`${BASE}/?role=member&demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
+  await page.getByText(/RETRY_JITTER/).first().waitFor();
+  check('a non-admin can see the match but cannot create a draft',
+    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
+  await shot('11b-member-panel');
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // 6. The standalone panel starts without any Jira issues.
   await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);
@@ -337,6 +368,7 @@ try {
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 } catch (err) {
   await shot('zz-failure').catch(() => {});
+  console.error(err);
   check('smoke run finished', false, String(err).split('\n')[0]);
 } finally {
   await browser.close();

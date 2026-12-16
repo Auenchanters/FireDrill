@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import type {
   Debrief,
   DrillScenario,
@@ -29,7 +30,10 @@ function isRunningInForge(): boolean {
 let bridgePromise: Promise<typeof import('@forge/bridge')> | null = null;
 
 function bridge(): Promise<typeof import('@forge/bridge')> {
-  if (!bridgePromise) bridgePromise = import('@forge/bridge');
+  if (!bridgePromise) bridgePromise = import('@forge/bridge').catch(err => {
+    bridgePromise = null;
+    throw err;
+  });
   return bridgePromise;
 }
 
@@ -37,8 +41,8 @@ async function callResolver<T>(
   functionKey: string,
   payload?: Record<string, unknown>,
 ): Promise<T> {
-  if (!isRunningInForge()) {
-    // The local preview and its sample data load only outside Jira, so the app Jira serves never ships them.
+  if ((import.meta.env.DEV || import.meta.env.MODE === 'preview') && !isRunningInForge()) {
+    // Compile demo fixtures only in local development and the standalone preview.
     const { localInvoke } = await import('./localPreview');
     return localInvoke<T>(functionKey, payload);
   }

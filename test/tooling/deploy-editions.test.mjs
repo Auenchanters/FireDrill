@@ -56,6 +56,8 @@ describe.each([
         expect(manifest).toContain(`id: "${config.appId}"`);
         expect(manifest.includes('read:confluence-content')).toBe(config.isJudgeEdition);
         checkToolSurface(manifest, config);
+        expect(flag.includes('requestConfluence(')).toBe(config.isJudgeEdition);
+        expect(flag.includes('/wiki/rest/api/content/search')).toBe(config.isJudgeEdition);
         expect(flag).toContain(`IS_JUDGE_EDITION = ${config.isJudgeEdition};`);
       }
     } finally {

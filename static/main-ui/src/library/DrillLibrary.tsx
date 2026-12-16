@@ -210,6 +210,7 @@ export function DrillLibrary({
                   <div className="fd-incident-row" key={item.key}>
                     <div>
                       <strong>{item.key}</strong> · {item.summary}
+                      {!item.resolved && <p className="fd-help">Move this incident to Done in Jira to create a drill.</p>}
                       {existing && <p className="fd-status-ok">Existing draft: {existing.drillId}</p>}
                     </div>
                     <button

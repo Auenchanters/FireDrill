@@ -144,13 +144,8 @@ export function WarRoom({
       setPlayState(initial);
     } catch (err) {
       if (startRequestRef.current !== reqId) return;
-      // Fallback to local engine init if server call fails
-      setPlayState(startState(drill));
-      setError(
-        err instanceof Error
-          ? `Could not sync startAttempt (${err.message}); playing locally.`
-          : null,
-      );
+      setPlayState(null);
+      setError(err instanceof Error ? err.message : 'Could not start this drill. Check your access and retry.');
     } finally {
       if (startRequestRef.current === reqId) setBusy(false);
     }
@@ -306,13 +301,12 @@ export function WarRoom({
     );
   }
 
-  const nodeIds = Object.keys(selectedDrill.nodes);
   const currentNode =
     playState && playState.currentNodeId
       ? selectedDrill.nodes[playState.currentNodeId]
       : null;
-  const currentStepIndex =
-    currentNode ? Math.max(1, nodeIds.indexOf(currentNode.nodeId) + 1) : nodeIds.length;
+  // Branches and loops mean the number of nodes isn't a player's step count.
+  const decision = (playState?.path.length ?? 0) + 1;
 
   const lastTrapEntry = playState
     ? [...playState.log].reverse().find((e) => e.outcomeType === 'cascade_trap')
@@ -323,9 +317,11 @@ export function WarRoom({
       {error && (
         <div className="fd-section-msg error" role="alert">
           <span>{error}</span>
-          <button type="button" className="fd-btn" onClick={() => setError(null)}>
-            Dismiss
-          </button>
+          {playState ? (
+            <button type="button" className="fd-btn" onClick={() => setError(null)}>Dismiss</button>
+          ) : (
+            <button type="button" className="fd-btn" disabled={busy} onClick={() => void beginDrill(selectedDrill)}>Retry</button>
+          )}
         </div>
       )}
 
@@ -427,7 +423,7 @@ export function WarRoom({
               </div>
             )}
 
-            {!playState ? (
+            {!playState && error ? null : !playState ? (
               <div style={{ marginBottom: 16 }}>
                 <div className="fd-skeleton" style={{ height: 22, width: '60%', marginBottom: 10 }} />
                 <div className="fd-skeleton" style={{ height: 42, marginBottom: 8 }} />
@@ -437,8 +433,8 @@ export function WarRoom({
             ) : currentNode && !playState.resolved ? (
               <>
                 <div className="wr-progress">
-                  <span>Step {currentStepIndex} of {nodeIds.length}</span>
-                  {nodeIds.map((id, i) => <i key={id} className={i < currentStepIndex ? 'filled' : ''} />)}
+                  <span>Decision {decision}</span>
+                  {Array.from({ length: Math.min(decision, 8) }, (_, i) => <i key={i} className="filled" />)}
                 </div>
                 <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
                 <div className="wr-choices">

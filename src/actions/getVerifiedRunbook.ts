@@ -54,7 +54,10 @@ export async function handler(payload: RunbookPayload): Promise<string> {
       matchingIncidents.find((i) => i.runbookRef)?.runbookRef;
 
     let confluenceExcerpt: string | undefined;
-    if (isJudgeEdition()) {
+    // Synthetic service names and runbook labels must not launch a real site search.
+    const onlyDemo = matchingIncidents.length > 0 && matchingIncidents.every(i => i.isDemo)
+      && matchingDrills.every(d => d.createdBy === 'demo');
+    if (isJudgeEdition() && !onlyDemo) {
       const page = await findConfluencePage(
         runbookRef ?? `Runbook ${serviceName}`,
         'asUser',

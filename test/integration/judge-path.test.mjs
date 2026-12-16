@@ -335,6 +335,21 @@ describe('judge walkthrough, end to end', () => {
       alert: { text: 'Promo cache lag' },
       verifiedFixSummary: 'Restore the index.', doNotRepeatWarning: expect.stringContaining('Clear every cache.'),
     });
+    expect(await call('publishDrill', result)).toEqual({ ok: true });
+    world.confluence.mockResolvedValue({ ok: false, status: 403 });
+    expect(await call('listDrills')).toEqual([]);
+    await expect(call('getDrill', result)).rejects.toThrow('not found');
+    expect(await getRunbook({ serviceName: 'promo-api' })).not.toContain('Restore the index.');
+  });
+
+  it('keeps a user-authored draft from a sample incident after clearing fixtures', async () => {
+    await call('loadDemoDrills');
+    const { drillId } = await call('draftDrillFromIncident', { issueKey: 'INC-204' });
+    expect(world.confluence).not.toHaveBeenCalled();
+    await call('clearDemo');
+    expect(await call('listDrills')).toMatchObject([{ drillId, status: 'draft', createdBy: 'template' }]);
+    expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
+    expect(await call('getDrill', { drillId })).toMatchObject({ status: 'published' });
   });
 
   it('filters drafts, published drills and cached Jira sources per user (FD-025 / FD-033)', async () => {

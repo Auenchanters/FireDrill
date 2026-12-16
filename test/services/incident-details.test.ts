@@ -25,6 +25,11 @@ vi.mock('@forge/api', () => ({
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(), getIncident: vi.fn(), listDrills: vi.fn(), listIncidents: vi.fn(),
 }));
+// Exercise the shared parser with synthetic Judge responses even in the Marketplace matrix job.
+// The integration suite and deploy-editions tests use the actual edition transport.
+vi.mock('../../src/services/edition.generated', () => ({
+  requestPageSearch: (cql: string) => userConfluence(`/search?cql=${encodeURIComponent(cql)}`),
+}));
 vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
 
 const settings = {

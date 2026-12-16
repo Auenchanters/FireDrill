@@ -35,7 +35,7 @@ jobs:
           npm ci
           npm run build:judge
           npm run typecheck
-          npm test 2>&1 | tee /tmp/test.log
+          NO_COLOR=1 npm test 2>&1 | tee /tmp/test.log
           echo "summary=$(grep -Eo 'Tests +[0-9]+ passed[^)]*\)?' /tmp/test.log | tail -1)" >> "$GITHUB_OUTPUT"
 
       - name: Update HANDOFF.md

@@ -14,6 +14,7 @@ interface MatchPayload {
 export async function handler(payload: MatchPayload): Promise<string> {
   try {
     const symptom = (payload?.symptom ?? payload?.inputs?.symptom ?? '').trim();
+    if (symptom.length > 16000) return 'Shorten the symptom to at most 16,000 characters.';
     if (!symptom) {
       return "FireDrill couldn't match past incidents because no error or symptom was provided. Try passing a symptom like an error name or service name.";
     }

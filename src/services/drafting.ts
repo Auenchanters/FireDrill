@@ -3,6 +3,7 @@
 import { buildDraftScenario } from '../shared/draft';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
 import { validateScenario } from '../shared/validate';
+import { readablePages, sampleSource } from './access';
 import { findPostmortemPage } from './confluence';
 import {
   getAllSettings,
@@ -24,6 +25,7 @@ export interface IncidentDetails {
   postmortem: string;
   /** The incident's service and the services of published drills. Never those of unpublished drafts. */
   services: string[];
+  sourcePageId?: string;
 }
 
 export type DraftOutcome =
@@ -53,32 +55,35 @@ export async function loadIncidentDetails(
   }
   if (!source) return null;
 
-  const [drills, saved] = await Promise.all([
+  const [allDrills, saved] = await Promise.all([
     listDrills({ status: 'published' }),
     source.isDemo || purpose === 'draft' ? null : getIncident(source.id),
   ]);
+  const drills = await readablePages(allDrills.filter(d =>
+    d.sourceIncidentId === source.id && sampleSource(d) === source.isDemo));
   // A replacement must read the current source. The previous publication can supply
   // advice for display, but must never fill missing fields or override a new Services line.
   const incident = purpose === 'draft'
     ? source
     : enrichVisibleIncident(source, saved, publishedDrillsBySource(drills));
   // The Jira text says what people reported; the Confluence page usually says why it happened.
+  let sourcePageId: string | undefined;
   let postmortem = incident.postmortem ?? '';
   if (jiraIssue && isJudgeEdition()) {
     const linkedUrls = await getLinkedUrls(source.id, 'asUser');
     const page = await findPostmortemPage(source.id, linkedUrls);
     if (page) {
+      sourcePageId = page.id;
       postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
     }
   }
 
   // A draft from an unrelated issue can contain service names from its report.
   const services = Array.from(
-    new Set([incident.service, ...drills.filter(d => d.sourceIncidentId === source.id && (d.createdBy === 'demo') === source.isDemo)
-      .flatMap(d => d.services.map(s => s.name))]),
+    new Set([incident.service, ...drills.flatMap(d => d.services.map(s => s.name))]),
   ).filter(Boolean);
 
-  return { incident, postmortem, services };
+  return { incident, postmortem, services, sourcePageId };
 }
 
 /**
@@ -89,11 +94,15 @@ export async function saveDraftScenario(
   issueKey: string,
   draft: Record<string, unknown>,
   createdBy: DrillScenario['createdBy'],
+  origin?: Pick<IncidentDetails, 'incident' | 'sourcePageId'>,
 ): Promise<DraftOutcome> {
   // A published drill attaches its advice to this source for everyone, so the source must be
   // an issue this person can open or an enabled demo incident.
   const jiraIssue = await getJiraIssue(issueKey, 'asUser');
   const saved = await getIncident(issueKey);
+  if (origin && origin.incident.isDemo !== !jiraIssue) {
+    return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
+  }
   if (!jiraIssue && !(saved?.isDemo && saved.id === issueKey && (await getAllSettings()).demoMode)) {
     return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
   }
@@ -103,7 +112,9 @@ export async function saveDraftScenario(
     drillId: await nextDrillId(),
     sourceIncidentId: issueKey,
     status: 'draft' as const,
-    createdBy: jiraIssue ? createdBy : 'demo',
+    createdBy,
+    sampleSource: !jiraIssue,
+    sourcePageId: jiraIssue ? origin?.sourcePageId : undefined,
     createdAt: typeof draft.createdAt === 'string' ? draft.createdAt : new Date().toISOString(),
   };
   const validation = validateScenario(candidate);
@@ -137,5 +148,5 @@ export async function draftDrillFromIncident(issueKey: string): Promise<DraftOut
     { drillId: 'DRILL-000', createdAt: new Date().toISOString() },
   );
   if (!built.ok) return built;
-  return saveDraftScenario(key, built.scenario as unknown as Record<string, unknown>, 'template');
+  return saveDraftScenario(key, built.scenario as unknown as Record<string, unknown>, 'template', details);
 }

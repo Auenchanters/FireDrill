@@ -193,7 +193,16 @@ describe('read-only MCP actions (FD-035)', () => {
     });
   });
 
+  it('keeps demo queries out of real Confluence', async () => {
+    vi.mocked(isJudgeEdition).mockReturnValue(true);
+    await getRunbook({ serviceName: 'checkout-api' });
+    expect(findConfluencePage).not.toHaveBeenCalled();
+  });
+
   it('adds the Confluence excerpt as the user in the judge edition', async () => {
+    vi.mocked(getAllSettings).mockResolvedValue({ ...settings, demoMode: false });
+    vi.mocked(listDrills).mockResolvedValue([{ ...checkout as DrillScenario,
+      sourceIncidentId: 'OPS-7', createdBy: 'template' }]);
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     vi.mocked(findConfluencePage).mockResolvedValue({
       id: '42', title: 'Runbook RB-checkout', excerpt: 'Check retries.', lastUpdated: null,

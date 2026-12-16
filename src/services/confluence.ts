@@ -1,4 +1,4 @@
-import api, { route } from '@forge/api';
+import { requestPageSearch } from './edition.generated';
 import { isJudgeEdition } from './editionFlags';
 import type { AuthMode } from './jira';
 
@@ -38,12 +38,8 @@ async function searchPages(
   if (!isJudgeEdition()) return none;
 
   try {
-    const client = mode === 'asApp' ? api.asApp() : api.asUser();
-    const res = await client.requestConfluence(
-      route`/wiki/rest/api/content/search?cql=${cql}&limit=${String(limit)}&expand=body.storage,version`,
-      { headers: { Accept: 'application/json' } },
-    );
-    if (!res.ok) return none;
+    const res = await requestPageSearch(cql, limit, mode);
+    if (!res?.ok) return none;
 
     const data = (await res.json()) as {
       results?: {
@@ -72,6 +68,17 @@ async function searchPages(
   }
 }
 
+export async function visiblePageIds(ids: string[]): Promise<Set<string>> {
+  const allowed = new Set<string>();
+  const valid = ids.filter(id => /^\d+$/.test(id));
+  for (let i = 0; i < valid.length; i += 25) {
+    const batch = valid.slice(i, i + 25);
+    const { pages } = await searchPages(`type = page AND id in (${batch.join(', ')})`, batch.length, 0, 'asUser');
+    for (const page of pages) if (batch.includes(page.id)) allowed.add(page.id);
+  }
+  return allowed;
+}
+
 export async function findConfluencePage(
   query: string,
   mode: AuthMode = 'asUser',
@@ -79,7 +86,8 @@ export async function findConfluencePage(
   const trimmed = query.trim();
   if (!trimmed) return null;
   const text = escapeCql(trimmed);
-  const { pages } = await searchPages(`type = page AND (title ~ "${text}" OR text ~ "${text}")`, 1, 1500, mode);
+  const queryText = /^\d+$/.test(text) ? `id = ${text}` : `(title ~ "${text}" OR text ~ "${text}")`;
+  const { pages } = await searchPages(`type = page AND ${queryText}`, 1, 1500, mode);
   return pages[0] ?? null;
 }
 
@@ -115,7 +123,7 @@ export async function findPostmortemPage(
     );
     // A link can point to another site, where the same number is a different page.
     const here = /^https?:\/\/([^/]+)/.exec(siteUrl)?.[1].toLowerCase();
-    const local = linked.filter((l) => !here || l.host === here).map((l) => l.id);
+    const local = linked.filter((l) => here && l.host === here).map((l) => l.id);
     const page = pick(local.flatMap((id) => pages.find((p) => p.id === id) ?? []));
     if (page) return page;
   }

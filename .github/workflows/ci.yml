@@ -24,6 +24,12 @@ jobs:
       - run: npm run build:${{ matrix.edition }}
       - run: npm run typecheck
       - run: npm test
+      - run: npm ci --prefix static/main-ui
+      - run: npm run ui:build
+      - name: Lint all shipped Forge files
+        run: |
+          npm install --prefix "$RUNNER_TEMP/forge" --no-audit --no-fund @forge/lint@6.4.2
+          NODE_PATH="$RUNNER_TEMP/forge/node_modules" npm run lint:forge
 
   ui:
     runs-on: ubuntu-latest
@@ -42,3 +48,14 @@ jobs:
       - run: npm run build:judge
       - run: npm run ui:build
       - run: node scripts/check-listing.mjs
+      - name: Walk through the browser UI and check accessibility
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --no-audit --no-fund playwright@1.66.0 axe-core@4.14.1
+          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/ui/node_modules"
+          npm --prefix static/main-ui run dev -- --host 127.0.0.1 --port 5173 --strictPort &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 15 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:5173/ >/dev/null
+          node scripts/ui-smoke.mjs --base http://127.0.0.1:5173 --shots "$RUNNER_TEMP/screens"
+          node scripts/a11y-scan.mjs --base http://127.0.0.1:5173

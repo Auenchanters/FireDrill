@@ -1,3 +1,4 @@
+import { readablePages, sampleSource } from './access';
 import { draftWarning } from '../shared/draft';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
 import { type SettingsMap, getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
@@ -38,7 +39,7 @@ export function enrichVisibleIncident(
   const key = current.jiraIssueKey ?? current.id;
   const drill = published.get(key.toUpperCase());
   const { drillId: _cachedLink, ...source } = current;
-  if (!drill || current.isDemo !== (drill.createdBy === 'demo')) return source;
+  if (!drill || current.isDemo !== sampleSource(drill)) return source;
 
   // Jira owns the current description and assignee. A saved snapshot can only
   // tell us to suppress a line that someone has since removed from Jira.
@@ -77,7 +78,9 @@ export async function listMergedIncidents(
     listDbIncidents(),
     publishedDrills ?? listDrills({ status: 'published' }),
   ]);
-  const published = publishedDrillsBySource(drills);
+  const published = publishedDrillsBySource(publishedDrills
+    ? drills
+    : await readablePages(drills, mode === 'asUser'));
   const visible = new Map(jiraIncidents.map((incident) => [incident.id, incident]));
   const previous = new Map<string, IncidentMemory>();
   for (const saved of snapshots) {
@@ -111,8 +114,8 @@ export async function getRespondersForService(
   // enrichVisibleIncident. Search again only when such a drill could add someone.
   const found = new Set(withComponent.map((issue) => issue.key.toUpperCase()));
   const sources = new Set(
-    Array.from(publishedDrillsBySource(drills).values())
-      .filter((d) => d.createdBy !== 'demo' && d.serviceName.toLowerCase() === service.toLowerCase())
+    Array.from(publishedDrillsBySource(await readablePages(drills, mode === 'asUser')).values())
+      .filter((d) => !sampleSource(d) && d.serviceName.toLowerCase() === service.toLowerCase())
       .map((d) => d.sourceIncidentId.trim().toUpperCase())
       .filter((key) => !found.has(key)),
   );
@@ -164,7 +167,7 @@ function collectPeople(service: string, settings: SettingsMap, issues: JiraIssue
 export async function readinessResponders(services: string[], settings: SettingsMap,
   drills: DrillScenario[], cloudId?: string) {
   const groups = new Map(services.map(s => [s.toLowerCase(), [] as JiraIssueLike[]]));
-  const sources = publishedDrillsBySource(drills.filter(d => d.createdBy !== 'demo'));
+  const sources = publishedDrillsBySource(drills.filter(d => !sampleSource(d)));
   const issues = await searchReadinessIssues(settings);
   const relevant = issues.filter(issue => {
     const components = issue.fields?.components ?? [];

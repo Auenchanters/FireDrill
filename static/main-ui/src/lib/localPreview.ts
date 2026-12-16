@@ -99,6 +99,9 @@ export async function localInvoke<T>(
   resolver: string,
   payload?: Record<string, unknown>,
 ): Promise<T> {
+  if (!store.settings.canManage && ['saveSettings', 'loadDemoDrills', 'clearDemo', 'publishDrill', 'draftDrillFromIncident'].includes(resolver)) {
+    throw new Error('A Jira administrator is required for this action.');
+  }
   switch (resolver) {
     case 'getContextInfo': {
       const params = new URLSearchParams(window.location.search);
@@ -231,7 +234,10 @@ export async function localInvoke<T>(
 
     case 'getIssueMatch': {
       const issue = store.incidents.find((i) => (i.jiraIssueKey ?? i.id) === payload?.issueKey);
-      const matches = issue
+      const previewSymptom = new URLSearchParams(window.location.search).get('symptom');
+      const matches = previewSymptom
+        ? matchIncidents(previewSymptom, store.incidents, { limit: 3 })
+        : issue
         ? matchIncidents(
             `${issue.title} ${issue.symptoms}`,
             store.incidents.filter((i) => i !== issue),
@@ -240,7 +246,7 @@ export async function localInvoke<T>(
         : [];
       const res: IssueMatchResponse = {
         matches,
-        isIncident: Boolean(issue),
+        isIncident: Boolean(issue || previewSymptom),
       };
       return res as T;
     }
@@ -282,10 +288,8 @@ export async function localInvoke<T>(
     }
 
     case 'saveSettings': {
-      store.settings = {
-        ...store.settings,
-        ...(payload as Partial<FireDrillSettings>),
-      };
+      const changes = payload as Partial<FireDrillSettings>;
+      store.settings = { ...store.settings, ...changes, demoMode: store.settings.demoMode, canManage: true };
       return { ok: true } as T;
     }
 
@@ -299,7 +303,7 @@ export async function localInvoke<T>(
         .map((d) => Number(/DRILL-(\d+)/.exec(d.drillId)?.[1] ?? 0))
         .reduce((a, b) => Math.max(a, b), 100);
       const drillId = `DRILL-${highest + 1}`;
-      const published = store.drills.filter((d) => d.status === 'published');
+      const published = store.drills.filter(d => d.status === 'published' && d.sourceIncidentId === key);
       const services = Array.from(new Set([incident.service, ...published.flatMap((d) => d.services.map((s) => s.name))]));
       const built = buildDraftScenario(
         { incident, postmortem: incident.postmortem, knownServices: services },
@@ -327,4 +331,11 @@ export async function localInvoke<T>(
     default:
       throw new Error(`Unknown resolver '${resolver}'.`);
   }
+}
+
+// Deterministic browser fixtures, compiled out of the deployable UI.
+const preview = new URLSearchParams(window.location.search);
+if (preview.get('demo') === '1') void localInvoke('loadDemoDrills');
+if (preview.get('role') === 'member') {
+  store.settings = { ...store.settings, canManage: false };
 }
