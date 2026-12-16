@@ -140,8 +140,8 @@ describe('live-mode trigger (FD-036)', () => {
   it('uses the Settings threshold: a 30-59 match is silent at 60 and posts once at 40', async () => {
     const fields = {
       labels: ['incident'],
-      summary: 'Checkout latency spike',
-      description: 'lots of Redis timeouts',
+      summary: 'Redis latency',
+      description: 'reported at edge by monitoring region east',
       components: [{ name: 'checkout-api' }],
     };
     // The same text and service hint Live Mode uses, so the case really sits between the two thresholds.

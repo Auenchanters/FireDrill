@@ -79,7 +79,7 @@ describe('draft drills without AI (FD-059)', () => {
 
     const choices = Object.values(drill.nodes).flatMap((n) => n.choices);
     const label = (id: string) => choices.find((c) => c.id === id)!.label;
-    expect(label('c1b')).toBe('Restarted search-api twice');
+    expect(label('c1b')).toBe('Restart search-api twice');
     expect(label('c3a')).toBe('Point the search alias back to the previous index (products_v41)');
     // The incident's wrong move was a restart, so the filler choice is not "Restart search-api".
     expect(label('c2c')).toBe('Wait for search-api to recover on its own');
@@ -283,10 +283,10 @@ describe('draft drills without AI (FD-059)', () => {
 describe('draft text helpers', () => {
   it('turns a wrong move into a button label', () => {
     expect(actionFromTrap('Restarting the primary DB dropped in-flight orders and took down orders-api.'))
-      .toBe('Restarting the primary DB');
-    expect(actionFromTrap('Flushing all user sessions logged out every user.')).toBe('Flushing all user sessions');
+      .toBe('Restart the primary DB');
+    expect(actionFromTrap('Flushing all user sessions logged out every user.')).toBe('Flush all user sessions');
     expect(actionFromTrap('On-call restarted search-api twice; the index was still empty.'))
-      .toBe('Restarted search-api twice');
+      .toBe('Restart search-api twice');
   });
 
   it('keeps the first step of a long fix', () => {
@@ -311,5 +311,35 @@ describe('draft text helpers', () => {
   it('clips at a word boundary', () => {
     expect(clip('one two three four', 12)).toBe('one two…');
     expect(clip('short', 12)).toBe('short');
+  });
+});
+
+describe('incident formatting and draft safety', () => {
+  const source = (symptoms: string) => ({ incident: { ...judgeIncident, symptoms, trap: '', verifiedFix: '' } });
+  it.each([
+    '## Wrong move\nRestarted DB\n## Verified fix\nSet flag',
+    '**Wrong move:** Restarted DB\n**Verified fix:** Set flag',
+    '- Wrong move: Restarted DB\n- Verified fix: Set flag',
+    'Mistake: Do not restart DB\nResolution: Set flag',
+  ])('reads Jira or Markdown guidance from %s', text => {
+    const scenario = build(source(text));
+    expect(scenario.nodes.n1.choices.find(c => c.id === 'c1b')?.label).toBe('Restart DB');
+    expect(scenario.verifiedFixSummary).toBe('Set flag');
+    expect(JSON.stringify(scenario.nodes.n1)).not.toContain('Set flag');
+  });
+  it('keeps inline colons, skips empty fields and ignores TODOs', () => {
+    const fix = 'Restart service: redis-cache and verify traffic.';
+    const scenario = build({ ...source('Wrong move: Verified fix: ' + fix), postmortem: 'Wrong move: Rebooted DB.' });
+    expect(scenario.verifiedFixSummary).toBe(fix);
+    expect(scenario.serviceName).not.toBe('redis-cache');
+    expect(buildDraftScenario(source('Wrong move: Flush it.\nTODO fix: maybe later'), OPTS).ok).toBe(false);
+    expect(buildDraftScenario(source('Wrong move: Flush it.\nFix: ' + 'x'.repeat(100000)), OPTS).ok).toBe(false);
+  });
+  it('keeps the stated dependency direction and avoids negated severity signals', () => {
+    const data = source('Service was not down, minor glitch.\nServices: search-api depends on db.\nMistake: Reboot.\nResolution: Roll back.');
+    data.incident.service = 'orders';
+    const scenario = build(data);
+    expect(scenario.alert.severity).toBe('Sev-3');
+    expect(scenario.services).toContainEqual({ name: 'search-api', dependsOn: ['db'] });
   });
 });

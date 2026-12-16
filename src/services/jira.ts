@@ -1,3 +1,4 @@
+import { guidanceFromText } from '../shared/draft';
 import api, { getAppContext, route } from '@forge/api';
 import type { IncidentMemory } from '../shared/types';
 import type { SettingsMap } from './db';
@@ -58,6 +59,8 @@ export function adfToText(node: unknown): string {
     const parts = rec.content.map(adfToText).filter((p) => p.length > 0);
     const sep =
       typeof rec.type === 'string' && BLOCK_NODE_TYPES.has(rec.type) ? '' : '\n';
+    if (rec.type === 'tableRow') return parts.join(': ');
+    if (rec.type === 'listItem' || rec.type === 'blockquote') return parts.join('\n');
     return parts.join(sep);
   }
   return '';
@@ -117,22 +120,7 @@ export function extractTrapAndFix(text: string): {
   trap: string;
   verifiedFix: string;
 } {
-  let trap = '';
-  let verifiedFix = '';
-
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!trap) {
-      const trapMatch = /^(?:trap|wrong move|do not)(?:\s*\/\s*(?:trap|wrong move|do not|mistake))?\s*:\s*(.+)$/i.exec(line);
-      if (trapMatch) trap = trapMatch[1].trim();
-    }
-    if (!verifiedFix) {
-      const fixMatch = /^(?:verified fix|fix)(?:\s*\/\s*(?:verified fix|fix|resolution))?\s*:\s*(.+)$/i.exec(line);
-      if (fixMatch) verifiedFix = fixMatch[1].trim();
-    }
-  }
-
-  return { trap, verifiedFix };
+  return guidanceFromText(text);
 }
 
 function escapeJqlString(value: string): string {

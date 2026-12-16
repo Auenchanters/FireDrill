@@ -32,9 +32,20 @@ const ISO_TS_RE =
   /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/gi;
 const CLOCK_TS_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
 const PURE_NUMBER_RE = /^\d+$/;
-const HEX_6_PLUS_RE = /^[0-9a-f]{6,}$/i;
+const HEX_6_PLUS_RE = /^[0-9a-f]{8,}$/i;
 const THREE_DIGITS_RE = /(?:\D*\d){3,}/;
-const ERROR_TOKEN_RE = /\b\w+(?:Error|Exception)\b/g;
+const ERROR_TOKEN_RE = /\b(?:\w+(?:error|exception)|oomkilled|crashloopbackoff|econnrefused|etimedout)\b/gi;
+const GENERIC = new Set(['error', 'errors', 'after', 'before', 'failed', 'api', 'service', 'http', 'during', 'normal', 'new', 'when', 'all', 'user', 'users', 'getting', 'partner']);
+
+// Normalize common operational inflections without rewriting arbitrary identifiers.
+const forms: Record<string, string> = {
+  retries: 'retry', retrying: 'retry', timeouts: 'timeout', keys: 'key', rotated: 'rotation',
+  rotate: 'rotation', rotating: 'rotation', tokens: 'token', workers: 'worker', webhooks: 'webhook',
+  databases: 'db', database: 'db', connections: 'connection', conn: 'connection', errors: 'error',
+  failures: 'failure', fails: 'failure', failed: 'failure', clients: 'client', rejected: 'reject',
+  stalled: 'delayed', hanging: 'timeout', hook: 'webhook', exhausted: 'exhaust', exhausting: 'exhaust',
+};
+const canonical = (term: string) => Object.hasOwn(forms, term) ? forms[term] : term;
 
 function splitCamelCase(token: string): string[] {
   return token
@@ -47,6 +58,7 @@ function splitCamelCase(token: string): string[] {
 function shouldKeepToken(token: string): boolean {
   if (token.length < 2) return false;
   if (STOP_WORDS.has(token)) return false;
+  if (/^(?:[45]\d{2}|\d{4,5}|x509|sha256|p999)$/.test(token)) return true;
   if (PURE_NUMBER_RE.test(token)) return false;
   if (HEX_6_PLUS_RE.test(token)) return false;
   if (THREE_DIGITS_RE.test(token)) return false;
@@ -59,17 +71,20 @@ export function normalise(text: string): string[] {
   const cleaned = text
     .replace(UUID_RE, ' ')
     .replace(ISO_TS_RE, ' ')
-    .replace(CLOCK_TS_RE, ' ');
+    .replace(CLOCK_TS_RE, ' ')
+    .replace(/\btimed?\s+out\b/gi, 'timeout')
+    .replace(/\b([45]\d{2})s\b/gi, '$1')
+    .replace(/\b(?!ORA-)([A-Z]+)-\d+\b/g, '$1');
 
   const rawChunks = cleaned.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
   const tokens: string[] = [];
 
   for (const chunk of rawChunks) {
-    const lowerChunk = chunk.toLowerCase();
+    const lowerChunk = chunk.toLowerCase().replace(/_/g, '-');
     const hasJoiner = chunk.includes('-') || chunk.includes('_');
 
     if (hasJoiner) {
-      if (chunk.includes('-') && shouldKeepToken(lowerChunk)) {
+      if (shouldKeepToken(lowerChunk)) {
         tokens.push(lowerChunk);
       }
       const parts = chunk.split(/[-_]+/).filter(Boolean);
@@ -97,7 +112,8 @@ export function normalise(text: string): string[] {
 function termFrequencies(tokens: string[]): Map<string, number> {
   const tf = new Map<string, number>();
   for (const t of tokens) {
-    tf.set(t, (tf.get(t) ?? 0) + 1);
+    const key = canonical(t);
+    tf.set(key, (tf.get(key) ?? 0) + 1);
   }
   return tf;
 }
@@ -130,7 +146,7 @@ export function matchIncidents(
   const queryTf = termFrequencies(queryTokens);
 
   const docTokenLists = memory.map((inc) =>
-    normalise(`${inc.title} ${inc.symptoms} ${inc.service}`),
+    normalise(`${inc.symptoms.startsWith(inc.title) ? '' : inc.title} ${inc.symptoms} ${inc.service}`).map(canonical),
   );
 
   const df = new Map<string, number>();
@@ -145,9 +161,9 @@ export function matchIncidents(
     Math.log((N + 1) / ((df.get(term) ?? 0) + 1)) + 1;
 
   const queryVec = buildTfIdfVector(queryTf, idf);
-  const symptomLower = symptom.toLowerCase();
-  const optServiceLower = opts?.service?.toLowerCase();
-  const errorTokens = symptom.match(ERROR_TOKEN_RE) ?? [];
+  const queryWords = new Set(symptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
+  const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
+  const errorTokens = new Set(symptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
 
   const results: MatchResult[] = [];
 
@@ -171,21 +187,18 @@ export function matchIncidents(
         ? dot / (queryVec.norm * docVec.norm)
         : 0;
 
-    const incServiceLower = inc.service.toLowerCase();
-    const svc =
-      (optServiceLower !== undefined && optServiceLower === incServiceLower) ||
-      symptomLower.includes(incServiceLower)
-        ? 1
-        : 0;
-
-    const incSymptomsLower = inc.symptoms.toLowerCase();
-    const err = errorTokens.some((tok) =>
-      incSymptomsLower.includes(tok.toLowerCase()),
-    )
-      ? 1
-      : 0;
-
-    const score = Math.round(100 * (0.6 * textSim + 0.3 * svc + 0.1 * err));
+    const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
+    const svc = !!service && (optServiceLower === service || queryWords.has(service));
+    const err = errorTokens.size > 0 && ((inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
+      .some(tok => errorTokens.has(tok));
+    // Component names identify where a problem occurred, not what failed. Count
+    // independent symptom terms before boosting a match into the panel or Live Mode.
+    const serviceTerms = new Set([service, ...service.split(/[-.]/).map(canonical)]);
+    const clues = matchedWithWeight.filter(({ term }) =>
+      !serviceTerms.has(term) && !GENERIC.has(term) && !term.includes('-')).length;
+    const evidence = Math.min(1, textSim + Math.min(0.36, 0.14 * Math.max(0, clues - 1)));
+    let score = Math.round(60 * evidence + (svc ? 30 : 0) + (err ? 10 : 0));
+    if (!err && (clues === 0 || (clues === 1 && textSim < 0.18))) score = Math.min(29, score);
     if (score <= 0) continue;
 
     matchedWithWeight.sort((a, b) => b.weight - a.weight);
@@ -204,6 +217,6 @@ export function matchIncidents(
     });
   }
 
-  results.sort((a, b) => b.score - a.score);
+  results.sort((a, b) => b.score - a.score || a.incidentId.localeCompare(b.incidentId));
   return results.slice(0, limit);
 }

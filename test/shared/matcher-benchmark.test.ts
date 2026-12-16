@@ -50,8 +50,8 @@ const unrelated = [
   'The coffee machine on floor 3 is broken',
 ];
 
-// A new outage on a known service that is NOT a repeat: the component alone adds 30 points, so these
-// test whether Live Mode would post the wrong trap and fix.
+// A new outage on a known service that is NOT a repeat: these
+// test both the panel and Live Mode.
 const sameServiceNew: { text: string; service: string }[] = [
   { text: 'payment provider returns 503 for card authorisations', service: 'checkout-api' },
   { text: 'checkout page shows wrong currency for EU customers', service: 'checkout-api' },
@@ -120,7 +120,7 @@ function evaluate(pool: IncidentMemory[]) {
     top1: top1 / queries.length,
     mrr: reciprocal / queries.length,
     sweep,
-    falsePanel: unrelatedScores.slice(0, unrelated.length).filter((s) => s >= 30).length,
+    falsePanel: unrelatedScores.filter((s) => s >= 30).length,
     misses,
   };
 }
@@ -135,7 +135,7 @@ describe('matcher benchmark (FD-020)', () => {
     console.log(
       `matcher benchmark (${memory.length + extra} incidents, ${queries.length} queries): ` +
         `top-1 ${(result.top1 * 100).toFixed(0)}%, MRR ${result.mrr.toFixed(2)}, ` +
-        `false panel matches ${result.falsePanel}/${unrelated.length}\n  Live Mode by threshold: ` +
+        `false panel matches ${result.falsePanel}/${unrelated.length + sameServiceNew.length}\n  Live Mode by threshold: ` +
         result.sweep.map((s) => `${s.threshold}: ${(s.reach * 100).toFixed(0)}% reach, ${s.falseComments} false`).join(' · ') +
         (result.misses.length ? `\n  misses: ${result.misses.join('\n          ')}` : ''),
     );
@@ -143,7 +143,7 @@ describe('matcher benchmark (FD-020)', () => {
     expect(result.mrr).toBeGreaterThanOrEqual(0.9);
     expect(result.falsePanel).toBe(0);
     // Regression floors, not goals: Live Mode is deliberately cautious at the default of 60.
-    expect(at(60).reach).toBeGreaterThanOrEqual(0.35);
+    expect(at(60).reach).toBeGreaterThanOrEqual(0.8);
     expect(at(60).falseComments).toBe(0);
   });
 
@@ -159,4 +159,29 @@ describe('matcher benchmark (FD-020)', () => {
     // Forge functions time out after 25 s by default; the panel should feel instant.
     expect(perCall).toBeLessThan(250);
   });
+});
+
+// Separate challenge set from the December review. Keep recognition and the
+// decision to post a comment separate, including on ambiguous paraphrases.
+it('reports ranking and reach on the independent review examples', () => {
+  const cases = [
+      { text: 'redis timed out on checkout', expected: 'INC-204', service: 'checkout-api' },
+      { text: 'ReddisTimeoutError checkout-api', expected: 'INC-204', service: 'checkout-api' },
+      { text: 'high tail latency talking to redis, retries piling up', expected: 'INC-204', service: 'checkout-api' },
+      { text: 'cache conn pool exhausted on checkout', expected: 'INC-204', service: 'checkout-api' },
+      { text: 'HTTP 401 after JWT cert rotated', expected: 'INC-188', service: 'auth-service' },
+      { text: 'users getting 401s because token verification fails on rotated key', expected: 'INC-188', service: 'auth-service' },
+      { text: 'signing keys swapped, mobile clients rejected', expected: 'INC-188', service: 'auth-service' },
+      { text: 'outbound hook delivery stalled, third-party endpoint hanging', expected: 'INC-231', service: 'webhook-worker' },
+      { text: 'HTTP 500s on checkout after TTL flipped to 0', expected: 'INC-251', service: 'checkout-api' },
+      { text: 'database read load surged 9x after redis TTL changed', expected: 'INC-251', service: 'checkout-api' },
+      { text: 'checkout_api RedisTimeoutError', expected: 'INC-204', service: undefined },
+  ];
+  const scores = cases.map(({ text, service, expected }) => {
+    const top = matchIncidents(text, memory, { service, limit: 1 })[0];
+    return top?.incidentId === expected ? top.score : 0;
+  });
+  console.log('Review cases, correct top match scores:', scores.join(', '));
+  expect(scores.filter(s => s > 0).length).toBeGreaterThanOrEqual(10);
+  expect(scores.filter(s => s >= 60).length).toBeGreaterThanOrEqual(5);
 });

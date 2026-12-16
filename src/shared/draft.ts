@@ -40,7 +40,9 @@ const alt = (words: readonly string[]) => words.map((w) => w.replace(/[.*+?^${}(
 const ALL_LABEL_ALT = alt(ALL_LABELS);
 const SLASH_TAIL = `(?:\\s*\\/\\s*(?:${ALL_LABEL_ALT}))*`;
 const ANY_LABEL = /^[a-z' ]{2,24}(?:\s*\/\s*[a-z' ]{2,24})?:\s/i;
-const NEXT_LABEL = new RegExp(`(?:^|\\s)(?:${ALL_LABEL_ALT})${SLASH_TAIL}\\s*:`, 'i');
+// Only a clause boundary may start a singular "service:" or a generic "fix:".
+const inlineLabels = ALL_LABELS.filter(word => !['service', 'fix', 'why', 'owner', 'cause', 'impact', 'summary'].includes(word));
+const NEXT_LABEL = new RegExp(`(?:^|(?<=[.;:])\\s+)(?:${ALL_LABEL_ALT})${SLASH_TAIL}\\s*:|\\s(?:${alt(inlineLabels)})${SLASH_TAIL}\\s*:`, 'i');
 
 // A flattened page can put several fields on one line, including an empty one.
 function fieldValue(rest: string): string {
@@ -48,7 +50,9 @@ function fieldValue(rest: string): string {
 }
 
 function lines(text: string): string[] {
-  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  return text.split(/\r?\n/).map(l => l.trim()
+    .replace(/^(?:#{1,6}\s+|[-*+]\s+|\d+\.\s+)/, '')
+    .replace(/^\*\*([^*]+)\*\*/, '$1').trim()).filter(Boolean);
 }
 
 /**
@@ -57,14 +61,30 @@ function lines(text: string): string[] {
  */
 function firstLabeled(text: string, kind: LabelKind): string {
   const words = alt(LABELS[kind]);
-  const atStart = new RegExp(`^(?:${words})${SLASH_TAIL}\\s*:\\s*(.+)$`, 'i');
-  for (const line of lines(text)) {
+  const atStart = new RegExp(`^(?:${words})${SLASH_TAIL}\\s*(?::\\s*(.*))?$`, 'i');
+  const rows = lines(text);
+  for (const [index, line] of rows.entries()) {
     const m = atStart.exec(line);
-    if (m) return fieldValue(m[1]);
+    if (!m) continue;
+    const next = rows[index + 1] ?? '';
+    const value = fieldValue(m[1] || (ANY_LABEL.test(next) || ALL_LABELS.includes(next.toLowerCase()) ? '' : next));
+    if (value) return value;
   }
-  const inline = new RegExp(`(?:^|[\\s.;])(?:${words})${SLASH_TAIL}\\s*:\\s*(.+)`, 'i');
-  const m = inline.exec(text.replace(/\s+/g, ' '));
-  return m ? fieldValue(m[1]) : '';
+  const inline = new RegExp(`(?:^|[.;:]\\s+|${kind === 'fix' ? '\\s(?=resolution:|verified fix:)' : '(?!)'})(?:${words})${SLASH_TAIL}\\s*:\\s*(.+)`, 'i');
+  for (const row of rows) {
+    const m = inline.exec(row);
+    if (m && fieldValue(m[1])) return fieldValue(m[1]);
+  }
+  return '';
+}
+
+// Reuse the same extraction for matching and drafting. Only unambiguous incident
+// statements count as evidence. A TODO or a person's name never verifies a fix.
+export function guidanceFromText(text: string): { trap: string; verifiedFix: string } {
+  return {
+    trap: firstLabeled(text, 'trap') || /(?:^|[.\n]\s*)(?:we|the team) mistakenly ([^\n.]+)/i.exec(text)?.[1]?.trim() || '',
+    verifiedFix: firstLabeled(text, 'fix') || /(?:^|[.\n]\s*)(?:actually )?(?:fixed|resolved|solved) by ([^\n.]+)/i.exec(text)?.[1]?.trim() || '',
+  };
 }
 
 /** Cuts text to max characters at a word boundary, adding an ellipsis when it had to cut. */
@@ -93,6 +113,8 @@ function stripEnd(text: string): string {
 export function actionFromTrap(trap: string): string {
   let action = stripEnd(firstSentence(trap).split(/;|\s[-–—]\s/)[0]);
   action = action.replace(/^(?:on-?call|we|the team|someone|an engineer|the engineer)\s+/i, '');
+  action = action.replace(/^(?:do not|don't|never|avoid)\s+/i, '')
+    .replace(/^(restart|reboot|flush|clear|deploy|revert)(?:ed|ing)\b/i, '$1');
   const consequence = /\s(?:dropped|took|broke|caused|logged|hit|made|left|crashed|killed|knocked|overloaded|exhausted|lost|wiped|triggered|which|so|but)\s/i.exec(action);
   if (consequence && consequence.index > 8) action = action.slice(0, consequence.index);
   return capitalise(stripEnd(action));
@@ -100,7 +122,7 @@ export function actionFromTrap(trap: string): string {
 
 /** A fix label short enough for a button: the first step when the fix has several. */
 export function actionFromFix(fix: string): string {
-  const first = stripEnd(firstSentence(fix));
+  const first = stripEnd(firstSentence(fix)).replace(/^(restart|reboot|flush|clear|deploy|revert)(?:ed|ing)\b/i, '$1');
   if (first.length <= LABEL_MAX) return capitalise(first);
   const step = stripEnd(first.split(/,\s*then\s|;\s|\sthen\s/i)[0]);
   return capitalise(clip(step, LABEL_MAX));
@@ -158,6 +180,7 @@ function alertTime(iso: string): string {
 }
 
 function severity(text: string): 'Sev-1' | 'Sev-2' | 'Sev-3' {
+  text = text.replace(/\b(?:not|never|no)\s+(?:an?\s+)?(?:down|outage)\b/gi, '');
   if (/\bsev-?1\b|\boutage\b|\bdown\b|\b0 results\b|\b100%|\ball users\b|\bevery user\b/i.test(text)) return 'Sev-1';
   if (/\bsev-?3\b|\bminor\b/i.test(text)) return 'Sev-3';
   return 'Sev-2';
@@ -166,9 +189,10 @@ function severity(text: string): 'Sev-1' | 'Sev-2' | 'Sev-3' {
 /** The guidance an incident gives, from its own fields or labelled lines in its text. */
 export function extractGuidance(source: DraftSource): { trap: string; fix: string } {
   const text = [source.incident.symptoms, source.postmortem ?? ''].join('\n');
+  const extracted = guidanceFromText(text);
   return {
-    trap: fieldValue(source.incident.trap) || firstLabeled(text, 'trap'),
-    fix: fieldValue(source.incident.verifiedFix) || firstLabeled(text, 'fix'),
+    trap: fieldValue(source.incident.trap) || extracted.trap,
+    fix: fieldValue(source.incident.verifiedFix) || extracted.verifiedFix,
   };
 }
 
@@ -223,9 +247,10 @@ function buildServices(source: DraftSource, text: string, trap: string): {
 
   add(primary, []);
   // Dependencies named on the "Services:" line. Without a "depends on", treat the others as callers.
-  if (listed.dependsOn.length > 0 && key(listed.primary ?? '') === key(primary)) {
+  if (listed.dependsOn.length > 0 && listed.primary) {
+    add(listed.primary, []);
     for (const dep of listed.dependsOn) add(dep, []);
-    add(primary, listed.dependsOn.filter((d) => services.has(key(d))));
+    add(listed.primary, listed.dependsOn.filter((d) => services.has(key(d))));
   } else {
     for (const other of listed.all.filter((s) => key(s) !== key(primary))) add(other, [primary]);
   }
@@ -253,6 +278,9 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
   const { trap, fix } = extractGuidance(source);
 
   const errors: string[] = [];
+  if (trap.length > 7900 || fix.length > 8000) {
+    errors.push('Shorten the wrong move and verified fix before creating a drill.');
+  }
   if (!trap) {
     errors.push(`${incident.id} does not say what made it worse. Add a line "Wrong move: …" to its description.`);
   }
@@ -296,7 +324,6 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     if (!sourceLabels.has(labelKey(button))) return button;
     return sourceLabels.has(labelKey(alternative)) ? 'Review the incident timeline' : alternative;
   };
-  const restartInSource = /\brestart/i.test(trap) || /\brestart/i.test(fix);
   const runbook = incident.runbookRef?.trim();
 
   const alertText = clip(evidence, 200);
@@ -310,25 +337,15 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     nextNodeId,
   });
   const stall = (id: string, nextNodeId: string): DrillChoice =>
-    restartInSource
-      ? {
-          id,
-          label: generatedLabel(`Wait for ${primary} to recover on its own`, 'Collect five more minutes of metrics'),
-          outcomeType: 'diagnostic',
-          timeCostMinutes: 5,
-          clueOrBlastMessage: clip(`Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`, MESSAGE_MAX),
-          affectedServices: [],
-          nextNodeId,
-        }
-      : {
-          id,
-          label: clip(`Restart ${primary}`, LABEL_MAX),
-          outcomeType: 'diagnostic',
-          timeCostMinutes: 3,
-          clueOrBlastMessage: clip(`${primary} comes back after the restart with the same symptoms: the cause is still there.`, MESSAGE_MAX),
-          affectedServices: [],
-          nextNodeId,
-        };
+    ({
+      id,
+      label: generatedLabel(`Wait for ${primary} to recover on its own`, 'Collect five more minutes of metrics'),
+      outcomeType: 'diagnostic',
+      timeCostMinutes: 5,
+      clueOrBlastMessage: clip(`Five more minutes pass and ${primary} shows the same symptoms. Waiting did not help.`, MESSAGE_MAX),
+      affectedServices: [],
+      nextNodeId,
+    });
 
   const n1: DrillNode = {
     nodeId: 'n1',
@@ -346,12 +363,12 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
       trapChoice('c1b', 'n2'),
       {
         id: 'c1c',
-        label: generatedLabel(runbook ? `Read runbook ${runbook}` : `Read the ${incident.id} postmortem`, 'Consult the incident notes'),
+        label: generatedLabel(runbook ? `Read runbook ${runbook}` : `Review prior alerts for ${primary}`, 'Consult the incident notes'),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,
         clueOrBlastMessage: clip(
-          runbook ? `Runbook ${runbook}: ${fix}` : `The ${incident.id} postmortem warns: do not repeat "${trapLabel}". The fix that worked: ${fix}`,
+          `The incident notes warn against this action: ${trapLabel}. Check the timeline before making changes.`,
           MESSAGE_MAX,
         ),
         affectedServices: [],
@@ -379,11 +396,11 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,
-        clueOrBlastMessage: clip(`The people who resolved ${incident.id} say: ${fix}`, MESSAGE_MAX),
+        clueOrBlastMessage: clip(`The on-call team points to the timeline: ${cause}`, MESSAGE_MAX),
         affectedServices: [],
         nextNodeId: 'n3',
       },
-      stall('c2c', 'n3'),
+      stall('c2c', 'n2'),
     ], `${incident.id}:n2`),
   };
 

@@ -65,6 +65,9 @@ export function scoreAttempt(
     });
   }
 
+  if (bonus && (trapPenalty || overPenalty)) {
+    deductions.push({ points: bonus, reason: 'Consulted guidance before the first trap or fix' });
+  }
   return {
     score,
     band: band(score),

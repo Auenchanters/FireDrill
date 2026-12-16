@@ -110,20 +110,18 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
   }
 
   if (
-    input.status !== undefined &&
     (typeof input.status !== 'string' || !VALID_STATUSES.has(input.status))
   ) {
-    errors.push("Field 'status' must be 'draft' or 'published' when provided.");
+    errors.push("Field 'status' must be 'draft' or 'published'.");
     shapeOk = false;
   }
 
   if (
-    input.createdBy !== undefined &&
     (typeof input.createdBy !== 'string' ||
       !VALID_CREATED_BY.has(input.createdBy))
   ) {
     errors.push(
-      "Field 'createdBy' must be 'demo', 'template', 'human' or 'rovo' when provided.",
+      "Field 'createdBy' must be 'demo', 'template', 'human' or 'rovo'.",
     );
     shapeOk = false;
   }
@@ -398,7 +396,18 @@ export function validateScenario(input: unknown): ValidationResult {
     );
   }
 
+  if (!Number.isInteger(scenario.targetMttrMinutes)) errors.push('targetMttrMinutes must be a whole number.');
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(scenario.createdAt) || !Number.isFinite(Date.parse(scenario.createdAt))) {
+    errors.push('createdAt must be an ISO timestamp.');
+  }
+  for (const key of ['verifiedFixSummary', 'doNotRepeatWarning'] as const) {
+    if (scenario[key].length > 8000) errors.push(`${key} exceeds 8000 characters.`);
+  }
   const serviceNames = new Set(scenario.services.map((s) => s.name));
+  if (!serviceNames.has(scenario.serviceName)) errors.push('serviceName must name a service in services.');
+  if (new Set(scenario.services.map(s => s.name.trim().toLowerCase())).size !== scenario.services.length) {
+    errors.push('Duplicate service names are not allowed.');
+  }
   for (const svcName of scenario.initialDegraded) {
     if (!serviceNames.has(svcName)) {
       errors.push(`initialDegraded service '${svcName}' is not in services.`);
@@ -406,6 +415,7 @@ export function validateScenario(input: unknown): ValidationResult {
   }
   for (const svc of scenario.services) {
     for (const dep of svc.dependsOn) {
+      if (dep === svc.name) errors.push(`Service '${svc.name}' cannot depend on itself.`);
       if (!serviceNames.has(dep)) {
         errors.push(`Service '${svc.name}' dependsOn '${dep}', which is not in services.`);
       }
@@ -421,6 +431,8 @@ export function validateScenario(input: unknown): ValidationResult {
         `Node key '${key}' does not match node.nodeId '${node.nodeId}'.`,
       );
     }
+    const labels = new Set(node.choices.map(c => c.label.trim().toLowerCase().replace(/\s+/g, ' ')));
+    if (labels.size !== node.choices.length) errors.push(`Node ${key}: duplicate choice labels.`);
     if (node.prompt.length > 240) {
       errors.push(
         `Node ${key}: prompt exceeds 240 characters (${node.prompt.length}).`,
@@ -432,6 +444,11 @@ export function validateScenario(input: unknown): ValidationResult {
       );
     }
     for (const choice of node.choices) {
+      if (!choice.clueOrBlastMessage.trim()) errors.push(`Choice ${choice.id} must explain its outcome.`);
+      if (!Number.isInteger(choice.timeCostMinutes)) errors.push(`Choice ${choice.id} must use whole minutes.`);
+      if (choice.outcomeType !== 'cascade_trap' && choice.affectedServices.length) {
+        errors.push(`Only traps can affect services (choice ${choice.id}).`);
+      }
       validateChoiceRules(
         key,
         choice,

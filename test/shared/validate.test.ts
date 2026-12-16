@@ -13,12 +13,12 @@ describe('validateScenario (FD-014)', () => {
     expect(res).toEqual({ ok: true, errors: [] });
   });
 
-  // Rule 1: Shape (status/createdBy optional)
-  it('rule 1 pass: accepts scenario missing optional status and createdBy', () => {
-    const d = cloneDrill() as Partial<DrillScenario>;
-    delete d.status;
-    delete d.createdBy;
-    expect(validateScenario(d).ok).toBe(true);
+  it('requires status and createdBy before persisting a scenario', () => {
+    for (const key of ['status', 'createdBy'] as const) {
+      const d = cloneDrill() as Partial<DrillScenario>;
+      delete d[key];
+      expect(validateScenario(d).ok).toBe(false);
+    }
   });
 
   it('rule 1 fail: rejects non-object or missing required fields', () => {
@@ -348,6 +348,16 @@ describe('validateScenario shape messages (audit 15 Dec)', () => {
   type Mutate = (d: Record<string, any>) => void;
   const choice = (d: Record<string, any>) => d.nodes.n1.choices[0];
   const cases: Array<[string, Mutate, string]> = [
+    ['invalid timestamp', d => { d.createdAt = 'invalid'; }, 'ISO timestamp'],
+    ['fractional minutes', d => { choice(d).timeCostMinutes = 1.5; }, 'whole minutes'],
+    ['blank trap feedback', d => { d.nodes.n1.choices[1].clueOrBlastMessage = ''; }, 'explain its outcome'],
+    ['wrong service', d => { d.serviceName = 'missing'; }, 'serviceName must'],
+    ['no services', d => { d.services = []; }, 'serviceName must'],
+    ['duplicate service', d => { d.services.push(d.services[0]); }, 'Duplicate service'],
+    ['self-dependency', d => { d.services[0].dependsOn.push(d.services[0].name); }, 'depend on itself'],
+    ['unexpected blast', d => { choice(d).affectedServices = ['checkout-api']; }, 'Only traps'],
+    ['same labels', d => { choice(d).label = d.nodes.n1.choices[1].label; }, 'duplicate choice labels'],
+    ['oversized fix', d => { d.verifiedFixSummary = 'a'.repeat(100_000); }, '8000 characters'],
     ['blank title', (d) => { d.title = '  '; }, "Field 'title' is required"],
     ['target time as text', (d) => { d.targetMttrMinutes = '30'; }, "'targetMttrMinutes' must be a finite number"],
     ['infinite target time', (d) => { d.targetMttrMinutes = Infinity; }, "'targetMttrMinutes' must be a finite number"],

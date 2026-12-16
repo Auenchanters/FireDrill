@@ -60,9 +60,10 @@ export function DebriefPanel({
           {deductions.length === 0 && <p>No penalties for traps or time.</p>}
           {deductions.map((d, idx) => (
             <div className="db-deduction-row" key={idx}>
-              <span>{d.reason}</span><strong>{d.points}</strong>
+              <span>{d.reason}</span><strong>{d.points > 0 ? '+' : ''}{d.points}</strong>
             </div>
           ))}
+          {attempt.score === 0 && <p>Scores stop at zero.</p>}
           {skippedKnowledge && <p>You skipped: {skippedKnowledge}</p>}
         </div>
       </div>

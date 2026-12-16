@@ -10,6 +10,7 @@ describe('incident matcher (FD-020)', () => {
     expect(normalise('RedisTimeoutError')).toEqual(['redis', 'timeout', 'error']);
     expect(normalise('checkout-api')).toEqual(['checkout-api', 'checkout', 'api']);
     expect(normalise('retry_jitter_enabled')).toEqual([
+      'retry-jitter-enabled',
       'retry',
       'jitter',
       'enabled',
@@ -18,7 +19,7 @@ describe('incident matcher (FD-020)', () => {
       normalise(
         'The 401 error on 550e8400-e29b-41d4-a716-446655440000 at 2026-10-14T02:07:00Z with deadbeef and a1b2c and x',
       ),
-    ).toEqual(['error', 'a1b2c']);
+    ).toEqual(['401', 'error', 'a1b2c']);
   });
 
   it('must-pass 1: "RedisTimeoutError checkout-api" -> INC-204 first, score >= 60', () => {
@@ -64,4 +65,16 @@ describe('incident matcher (FD-020)', () => {
     expect(matches[0].service).toBe('checkout-api');
     expect(matches[0].matchedTerms.length).toBeLessThanOrEqual(6);
   });
+});
+
+it('preserves operational codes and distinguishes service words from substrings', () => {
+  expect(normalise('HTTP 503 ORA-01555 SQLSTATE 40001 port 6379 x509 sha256 p999 facade INC-204'))
+    .toEqual(expect.arrayContaining(['503', '01555', '40001', '6379', 'x509', 'sha256', 'p999', 'facade']));
+  for (const service of ['', 'api', 'auth']) {
+    expect(matchIncidents('rapid author update', [{ ...incidents[0], service }])).toEqual([]);
+  }
+  expect(matchIncidents('checkout_api RedisTimeoutError', incidents))
+    .toEqual(matchIncidents('checkout-api RedisTimeoutError', incidents));
+  const issue = { ...incidents[0], title: 'CrashLoopBackOff', symptoms: 'Pod restart' };
+  expect(matchIncidents('CrashLoopBackOff', [issue])[0].score).toBeGreaterThanOrEqual(30);
 });

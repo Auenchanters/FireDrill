@@ -69,6 +69,7 @@ describe('scoring (FD-013)', () => {
     // clock: 2 + 2 + 15 + 3 = 22 -> over = 12 -> overPenalty = 20; trapPenalty = 25; bonus = +5 -> 60
     const result = scoreAttempt(drill101, state);
     expect(result.score).toBe(60);
+    expect(result.deductions.reduce((n, row) => n + row.points, 100)).toBe(result.score);
     expect(result.band).toBe('practice');
 
     expect(band(100)).toBe('ready');
