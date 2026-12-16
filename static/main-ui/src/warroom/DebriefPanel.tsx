@@ -43,7 +43,9 @@ export function DebriefPanel({
           <button type="button" className="fd-btn fd-btn-primary" onClick={onReplay}>
             <Icon name="replay" />Replay drill
           </button>
-          <button type="button" className="fd-btn" onClick={onPickAnother}>Choose another drill</button>
+          <button type="button" className="fd-btn" onClick={onPickAnother}>
+            {drill.status === 'draft' ? 'Return to Library' : 'Choose another drill'}
+          </button>
         </div>
       </div>
       <div className="db-review">

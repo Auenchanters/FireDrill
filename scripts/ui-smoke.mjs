@@ -184,8 +184,13 @@ try {
   await page.locator('.fd-table').waitFor();
   check('a draft is absent from readiness', !(await page.locator('.fd-table').innerText()).includes(draftId));
   await tab('Drill Library');
+  await page.setViewportSize({ width: 320, height: 640 });
   await card.getByRole('button', { name: 'Preview' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
+  const previewBanner = await page.locator('.wr-preview-banner').boundingBox();
+  check('preview of a lower Library row starts with its banner in view',
+    previewBanner && previewBanner.y >= 0 && previewBanner.y + previewBanner.height <= 640);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await shot('07-draft-preview');
   check('Preview identifies the unpublished drill', (await page.locator('.wr-preview-banner').innerText()).includes(draftId));
   await page.getByRole('button', { name: 'Exit preview' }).click();
@@ -193,6 +198,8 @@ try {
   await card.getByRole('button', { name: 'Preview' }).click();
   const draftScore = await playClean(source);
   await shot('08-draft-debrief');
+  check('a finished preview offers a route back to the Library',
+    await page.getByRole('button', { name: 'Return to Library', exact: true }).isVisible());
   check('generated draft is winnable: clean path scores 100', draftScore === 100, `got ${draftScore}`);
 
   await tab('Drill Library');
@@ -294,7 +301,32 @@ try {
   await startButtons.first().waitFor();
   check('Choose another drill returns to the picker', await startButtons.count() > 0);
 
-  // 5. The standalone panel starts without any Jira issues.
+  // 5. Check keyboard entry and actual choice positions without depending on choice IDs.
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Skip' }).press('Enter');
+  await page.locator('.wr-title').waitFor();
+  check('Skip transfers keyboard focus to the picker heading',
+    await page.locator('.wr-title').evaluate((el) => el === document.activeElement));
+  await page.getByRole('button', { name: 'Load Demo Drills' }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  await page.getByRole('button', { name: 'Change drill' }).click();
+  await startButtons.first().waitFor();
+  const samples = await startButtons.count();
+  for (let i = 0; i < samples; i++) {
+    await startButtons.nth(i).click();
+    for (let step = 0; step < 3; step++) await page.locator('.wr-choice-btn').first().click();
+    const completed = await page.locator('.db-score-row').isVisible();
+    check(`sample ${i + 1} cannot earn 100 just by picking the first option three times`,
+      !completed || (await debriefScore()) !== 100);
+    if (completed) {
+      await page.getByRole('button', { name: 'Choose another drill' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Change drill' }).click();
+      await page.getByRole('button', { name: 'Leave drill' }).click();
+    }
+  }
+
+  // 6. The standalone panel starts without any Jira issues.
   await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);
   await page.getByText(/FireDrill shows matches on incidents/).waitFor();
   await shot('12-issue-panel-empty');

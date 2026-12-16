@@ -34,6 +34,19 @@ function formatClock(minutes: number): string {
   return `${mm}:00`;
 }
 
+// Demo choices are authored in a predictable order. Rotate only the display
+// order, keeping IDs (and positions on retries of the same node) stable.
+function displayChoices(drill: DrillScenario, nodeId: string) {
+  const choices = drill.nodes[nodeId].choices;
+  if (drill.createdBy !== 'demo' || choices.length < 2) return choices;
+  let seed = 0;
+  for (const char of `${drill.drillId}:${nodeId}`) {
+    seed = (seed * 31 + char.charCodeAt(0)) >>> 0;
+  }
+  const offset = seed % choices.length;
+  return [...choices.slice(offset), ...choices.slice(0, offset)];
+}
+
 export function WarRoom({
   drills,
   selectedDrill,
@@ -55,6 +68,7 @@ export function WarRoom({
   const [trapJolt, setTrapJolt] = useState(false);
 
   const [confirmExit, setConfirmExit] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const promptRef = useRef<HTMLHeadingElement>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const trapCountRef = useRef(0);
@@ -85,12 +99,21 @@ export function WarRoom({
     if (el) el.scrollTop = el.scrollHeight;
   }, [logEntries.length]);
 
+  // Opening a drill from a scrolled Library must show its title, timer and preview banner.
+  const atStart = logEntries.length === 0;
+  useEffect(() => {
+    const title = headingRef.current;
+    if (loading || !atStart || !title?.getClientRects().length) return;
+    if (document.activeElement === document.body) title.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [loading, atStart, selectedDrill?.drillId]);
+
   // Return keyboard users to the current decision after an action removes its button.
   useEffect(() => {
-    if (playState && !busy && !confirmExit && !debriefError && document.activeElement === document.body) {
+    if (!atStart && !busy && !confirmExit && !debriefError && document.activeElement === document.body) {
       promptRef.current?.focus();
     }
-  }, [playState, busy, confirmExit, debriefError]);
+  }, [atStart, playState, busy, confirmExit, debriefError]);
 
   // One short jolt the moment a trap fires; the blast map pulses at the same time.
   useEffect(() => {
@@ -209,7 +232,7 @@ export function WarRoom({
         <div className="wr-header">
           <div>
             <div className="wr-kicker">War Room</div>
-            <h2 className="wr-title">Choose a drill</h2>
+            <h2 className="wr-title" ref={headingRef} tabIndex={-1}>Choose a drill</h2>
           </div>
         </div>
 
@@ -319,7 +342,7 @@ export function WarRoom({
             <div className="wr-kicker">
               {selectedDrill.drillId} · {selectedDrill.serviceName} · Source {selectedDrill.sourceIncidentId}
             </div>
-            <h2 className="wr-title">
+            <h2 className="wr-title" ref={headingRef} tabIndex={-1}>
               {selectedDrill.title}
             </h2>
           </div>
@@ -411,7 +434,7 @@ export function WarRoom({
                 </div>
                 <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
                 <div className="wr-choices">
-                  {currentNode.choices.map((choice, index) => {
+                  {displayChoices(selectedDrill, currentNode.nodeId).map((choice, index) => {
                     // A cost shown up front for diagnostics only would mark every trap with "?".
                     const showCost = Boolean(revealedChoiceIds[choice.id]);
                     const costLabel = showCost
