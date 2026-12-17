@@ -1,13 +1,19 @@
 # HANDOFF
 
 ## 1. Status
-17 Dec 2026, ~22:36 IST · Pratun (Antigravity) · **Judge `development` `v3.10.0` deployed (`589b73a` / `FD-060` at `2604566`).** Both editions (`marketplace` and `judge`) passed 314/314 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), 13/13 listing checks and authenticated `forge lint -e development` (0 issues; Judge restored locally). All 4 dev sites (`one-atlas-lyot`, `firedrill-au`, `pravardhan26`, `one-atlas-snol`) are `Up-to-date` on v3 (`v3.10.0`, `Runs on Atlassian` eligible). Production stays on Judge `v3.0.0` and Marketplace `v2.0.0` until live dev checks pass and the team approves promotion. Live Jira verification on `v3.10.0` remains open.
+17 Dec 2026, ~22:45 IST · Pravardhan · **Judge `development` `v3.9.0` → `v3.10.0` (`589b73a` / `FD-060` at `2604566`) deployed & single-admin live-verified on Jira Cloud (`pravardhan26.atlassian.net` and `one-atlas-lyot.atlassian.net`).** Both editions passed 314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks and authenticated `forge lint -e development` (0 issues). All 4 dev sites (`one-atlas-lyot`, `firedrill-au`, `pravardhan26`, `one-atlas-snol`) are `Up-to-date` on v3 (`v3.10.0`, `Runs on Atlassian` eligible). Production stays on Judge `v3.0.0` and Marketplace `v2.0.0` until remaining two-user checks and team approval.
 
 ## 2. Goal right now
-Verify the release candidate on a free Jira developer site before production or recording.
+Complete the remaining two-user access check (Satwik), v3.10.0 external MCP + Confluence linked-page access check, and refreshed live issue-panel listing screenshot before team-approved production promotion.
 The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limitations.
 
 ## 3. Done this session
+- **17 Dec · Pravardhan (Antigravity):** deployed `589b73a` as Judge `development` `v3.9.0` (314/314 tests, `tsc --noEmit`, `ui:build`, `forge lint -e development` 0 issues) and ran full live Jira Cloud verification across `v3.9.0`→`v3.10.0` (`0` FireDrill console errors, `0` `forge logs -e development` runtime errors):
+  - `pravardhan26.atlassian.net` (`MP`, Jira dark theme): re-seeded branching demo drills (`Clear demo data` → `Load Demo Drills`, `DRILL-101..103`); verified keyboard `ArrowRight`/`ArrowLeft` tabs inside Jira iframe; played `DRILL-101` directed Blast Map arrows (0 overlap) on trap route (**`55`**, `-25` trap, `-20` MTTR, sparkline `812 -> 130`) and clean replay (**`100 · On-call ready`**, `7 min`); verified **Readiness** (`checkout-api` updated to `Dec 17`, blame-free) and **Settings** (Admin controls unlocked, `Settings saved.`).
+  - **Issue Panel height & eligibility (`MP-1`, `To Do`):** clean `551×585` iframe fit with no cut-off/excess whitespace, matched `INC-204 (92%)` + `RB-checkout step 4` + 5 responders, and withheld drafting while unresolved.
+  - **Reopened-source publish block & FD-060 Live Mode (`MP-2` → `DRILL-104` → `MP-3`):** drafted `DRILL-104` from resolved `MP-2` (`catalog-api`); reopening `MP-2` to `To Do` blocked Publish (`"The source must still be a resolved incident. Check it in Jira before publishing."`); moving `MP-2` back to `Done` allowed Publish; creating `MP-3` fired the privacy-safe Live Mode comment (zero source detail leakage) and `MP-3` Issue Panel matched `MP-2 (90%)` + `DRILL-104`.
+  - `one-atlas-lyot.atlassian.net` (`PLAT-33510`, Jira light theme): self-match excluded, `Turn PLAT-33510 into drill` shown for resolved incident, Readiness showed live Teamwork Graph responder on `search-api` (`forge logs`: `{ issues: 2, responders: 1, errors: 0 }`).
+  - Minor cosmetic UI note: initial War Room load programmatically focuses `<h2>Choose a drill</h2>` (`tabIndex=-1`), drawing a full-width focus ring in Chrome.
 - **17 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings in root + UI), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint -e development` 0 issues), restored Judge locally, and deployed Judge `development` **`v3.10.0`** (`Runs on Atlassian` eligible; all 4 dev sites `Up-to-date` on v3).
 - **16–17 Dec · Utkarsh / Codex (`FD-060`):**
   - `c887a1e` restricted management and real-source access, bounded replay and removed details from Jira comments.
@@ -18,14 +24,13 @@ The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limi
   - `2604566` addressed their findings on eligibility, panel resilience, setup and matcher speed.
 
 ## 4. In progress
-Judge `development` **`v3.10.0`** is live and ready for authenticated Jira checks. Live click-through verification on `v3.10.0` (two-user permissions, reopened-source publish block, panel height, keyboard tabs, Graph, linked-page access, MCP tools, refreshed live panel capture) remains open. Older screenshots and logs are historical.
+Single-admin live Jira verification on Judge `development` **`v3.10.0`** (`589b73a`) passed with 0 console and 0 Forge runtime errors (panel height, keyboard tabs, branching drills, directed Blast Map, Readiness + live Graph, Settings, reopened-source publish block, privacy-safe Live Mode). Remaining pre-release items: two-user permissions/concurrent-draft checks (Satwik), Confluence linked-page denial check + four MCP tools re-check on `v3.10.0`, and refreshed live panel listing capture.
 
 ## 5. Next steps, in order
-1. On upgraded Judge `development` **`v3.10.0`**, run the [two-user checks](docs/qa/INCIDENT_ACCESS.md) with synthetic incidents and verify a reopened source cannot publish.
-2. Check the panel height and keyboard tabs in Jira, then test Graph, linked-page access and the four MCP tools.
-   Refresh the live issue-panel listing image and MCP example. Review legacy records without stored page IDs.
+1. On Judge `development` **`v3.10.0`**, run the [two-user checks](docs/qa/INCIDENT_ACCESS.md) (Satwik: non-admin member can play but cannot manage; restricted-project source hidden; concurrent draft save).
+2. Re-verify Confluence linked-page access and the four MCP tools on `v3.10.0`, and refresh the live issue-panel listing image (`highlight-2-issue-panel*.png`) and MCP example. Review legacy records without stored page IDs.
 3. With team approval, promote the editions separately. Keep Marketplace off install links. Restore Judge locally.
-4. Test a fresh installation using the Judge distribution link. Record a public YouTube walkthrough of the same build.
+4. Test a fresh installation using the Judge distribution link. Record/publish the public YouTube walkthrough of the same build.
    Complete [the Devpost form](docs/DEVPOST.md) and include Marketplace evidence only if entering that bonus.
 
 ## 6. Decisions and facts learned
