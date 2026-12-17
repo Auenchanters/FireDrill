@@ -1,12 +1,14 @@
 import { ClearDemoButton } from '../ClearDemoButton';
 import { Icon } from '../Icon';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DrillScenario } from '@shared/types';
 import { validateScenario } from '@shared/validate';
 import { draftDrillFromIncident, listIncidentIssues, publishDrill } from '../lib/api';
 import type { IncidentIssueOption } from '../lib/types';
 
 interface DrillLibraryProps {
+  openPicker: boolean;
+  onPickerOpened: () => void;
   drills: DrillScenario[];
   loading: boolean;
   error?: string | null;
@@ -47,6 +49,8 @@ function summarizeDraftTicks(drill: DrillScenario): string[] {
 }
 
 export function DrillLibrary({
+  openPicker,
+  onPickerOpened,
   drills,
   loading,
   error: loadError,
@@ -110,6 +114,13 @@ export function DrillLibrary({
       setLoadingIssues(false);
     }
   }
+
+  useEffect(() => {
+    if (!openPicker || !canManage) return;
+    setPickerOpen(true);
+    void loadIncidentOptions();
+    onPickerOpened();
+  }, [openPicker, canManage]);
 
   function toggleIncidentPicker() {
     setPickerOpen(!pickerOpen);

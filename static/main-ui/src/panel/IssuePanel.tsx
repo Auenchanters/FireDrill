@@ -15,6 +15,9 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
+  const [isResolved, setIsResolved] = useState(false);
+  const [readinessError, setReadinessError] = useState(false);
+  const [readinessRequest, setReadinessRequest] = useState(0);
   const [canManage, setCanManage] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
   // How this site marks incidents, so the hint names the right label (Settings can change it).
@@ -26,6 +29,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     try {
       const [res, settings] = await Promise.all([getIssueMatch({ issueKey }), getSettings().catch(() => null)]);
       setCanManage(settings?.canManage === true);
+      setIsResolved(res.isResolved === true);
       setIsIncident(res.isIncident);
       const usable = usableMatches(res.matches);
       setMatches(usable);
@@ -36,12 +40,6 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
             issueType: settings.issueTypeExists ? settings.incidentIssueType : '',
           });
         }
-      }
-      if (res.isIncident && usable[0]?.service) {
-        const svcRows = await getReadiness({ service: usable[0].service });
-        setReadiness(svcRows[0] ?? null);
-      } else {
-        setReadiness(null);
       }
     } catch (err) {
       setError(
@@ -55,6 +53,22 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   useEffect(() => {
     void load();
   }, [issueKey]);
+
+  // Responder information is secondary. A slow lookup must not delay the verified fix.
+  const service = !loading && !error && isIncident ? matches[0]?.service : undefined;
+  useEffect(() => {
+    let current = true;
+    setReadiness(null);
+    setReadinessError(false);
+    if (service) {
+      void getReadiness({ service }).then(rows => {
+        if (current) setReadiness(rows[0] ?? null);
+      }).catch(() => {
+        if (current) setReadinessError(true);
+      });
+    }
+    return () => { current = false; };
+  }, [service, readinessRequest]);
 
   async function handleTurnIntoDrill() {
     setDraftBusy(true);
@@ -149,13 +163,14 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
         )}
 
         <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {canManage && <button
+          {canManage && !isResolved && <p className="fd-help">Move {issueKey} to Done in Jira before drafting, or choose a resolved incident in the Drill Library.</p>}
+          {canManage && isResolved && <button
             type="button"
             className="fd-btn fd-btn-primary"
             disabled={draftBusy}
             onClick={() => void handleTurnIntoDrill()}
           >
-            {draftBusy ? 'Drafting…' : 'Turn into drill'}
+            {draftBusy ? 'Drafting…' : `Turn ${issueKey} into drill`}
           </button>}
           <button type="button" className="fd-btn" disabled={draftBusy} onClick={() => void load()}>
             <Icon name="refresh" /> Refresh
@@ -163,6 +178,13 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
         </div>
       </div>
 
+      {readinessError && (
+        <div className="fd-section-msg error" role="alert">
+          <span>Could not load responders.</span>
+          <button type="button" className="fd-btn" onClick={() => setReadinessRequest(n => n + 1)}>Retry responders</button>
+        </div>
+      )}
+      {service && !readiness && !readinessError && <p role="status">Loading responders…</p>}
       {readiness && (
         <div className="fd-card">
           <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>

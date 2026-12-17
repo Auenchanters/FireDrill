@@ -215,6 +215,10 @@ export async function localInvoke<T>(
     }
 
     case 'getReadiness': {
+      if (readinessFault) {
+        readinessFault = false;
+        throw new Error('Simulated responder lookup failure.');
+      }
       const requestedService = payload?.service as string | undefined;
       const published = store.drills.filter((d) => d.status === 'published');
       const names = new Map<string, string>();
@@ -236,7 +240,7 @@ export async function localInvoke<T>(
       const issue = store.incidents.find((i) => (i.jiraIssueKey ?? i.id) === payload?.issueKey);
       const previewSymptom = new URLSearchParams(window.location.search).get('symptom');
       const matches = previewSymptom
-        ? matchIncidents(previewSymptom, store.incidents, { limit: 3 })
+        ? matchIncidents(previewSymptom, store.incidents.filter(i => i !== issue), { limit: 3 })
         : issue
         ? matchIncidents(
             `${issue.title} ${issue.symptoms}`,
@@ -247,6 +251,7 @@ export async function localInvoke<T>(
       const res: IssueMatchResponse = {
         matches,
         isIncident: Boolean(issue || previewSymptom),
+        isResolved: Boolean(issue),
       };
       return res as T;
     }
@@ -335,6 +340,7 @@ export async function localInvoke<T>(
 
 // Deterministic browser fixtures, compiled out of the deployable UI.
 const preview = new URLSearchParams(window.location.search);
+let readinessFault = preview.get('readinessFault') === 'once';
 if (preview.get('demo') === '1') void localInvoke('loadDemoDrills');
 if (preview.get('role') === 'member') {
   store.settings = { ...store.settings, canManage: false };

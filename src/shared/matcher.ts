@@ -48,6 +48,7 @@ const forms: Record<string, string> = {
 const canonical = (term: string) => Object.hasOwn(forms, term) ? forms[term] : term;
 
 function splitCamelCase(token: string): string[] {
+  if (!/[A-Z]/.test(token)) return [token];
   return token
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
@@ -145,20 +146,34 @@ export function matchIncidents(
   const queryTokens = normalise(symptom);
   const queryTf = termFrequencies(queryTokens);
 
-  const docTokenLists = memory.map((inc) =>
-    normalise(`${inc.symptoms.startsWith(inc.title) ? '' : inc.title} ${inc.symptoms} ${inc.service}`).map(canonical),
-  );
-
-  const df = new Map<string, number>();
-  for (const docTokens of docTokenLists) {
-    for (const term of new Set(docTokens)) {
-      df.set(term, (df.get(term) ?? 0) + 1);
+  // Alerts repeat service names, titles and boilerplate. Reuse work only inside
+  // this call, so no Jira text or caller permissions survive across requests.
+  const parsed = new Map<string, string[]>();
+  function tokens(text: string) {
+    let value = parsed.get(text);
+    if (!value) {
+      value = normalise(text).map(canonical);
+      parsed.set(text, value);
     }
+    return value;
   }
-
+  const df = new Map<string, number>();
+  const documents = memory.map(inc => {
+    const counts = new Map<string, number>();
+    const add = (terms: string[]) => {
+      for (const term of terms) counts.set(term, (counts.get(term) ?? 0) + 1);
+    };
+    if (inc.symptoms !== inc.title && !inc.symptoms.startsWith(inc.title + '\n')) add(tokens(inc.title));
+    add(tokens(inc.symptoms));
+    add(tokens(inc.service));
+    for (const term of counts.keys()) df.set(term, (df.get(term) ?? 0) + 1);
+    return counts;
+  });
   const N = memory.length;
-  const idf = (term: string): number =>
-    Math.log((N + 1) / ((df.get(term) ?? 0) + 1)) + 1;
+  const weights = new Map<string, number>();
+  for (const [term, count] of df) weights.set(term, Math.log((N + 1) / (count + 1)) + 1);
+  const unknownWeight = Math.log(N + 1) + 1;
+  const idf = (term: string) => weights.get(term) ?? unknownWeight;
 
   const queryVec = buildTfIdfVector(queryTf, idf);
   const queryWords = new Set(symptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
@@ -169,28 +184,35 @@ export function matchIncidents(
 
   for (let i = 0; i < memory.length; i++) {
     const inc = memory[i];
-    const docTf = termFrequencies(docTokenLists[i]);
-    const docVec = buildTfIdfVector(docTf, idf);
-
+    const docTf = documents[i];
     let dot = 0;
     const matchedWithWeight: { term: string; weight: number }[] = [];
-    for (const [term, qWeight] of queryVec.vec.entries()) {
-      const dWeight = docVec.vec.get(term);
-      if (dWeight !== undefined) {
-        dot += qWeight * dWeight;
-        matchedWithWeight.push({ term, weight: dWeight });
+    for (const [term, qWeight] of queryVec.vec) {
+      const count = docTf.get(term);
+      if (count) {
+        const weight = count * idf(term);
+        dot += qWeight * weight;
+        matchedWithWeight.push({ term, weight });
       }
     }
-
+    let sumSq = 0;
+    if (dot) {
+      for (const [term, count] of docTf) {
+        const weight = count * idf(term);
+        sumSq += weight * weight;
+      }
+    }
+    const docNorm = Math.sqrt(sumSq);
     const textSim =
-      queryVec.norm > 0 && docVec.norm > 0
-        ? dot / (queryVec.norm * docVec.norm)
+      queryVec.norm > 0 && docNorm > 0
+        ? dot / (queryVec.norm * docNorm)
         : 0;
 
     const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
     const svc = !!service && (optServiceLower === service || queryWords.has(service));
     const err = errorTokens.size > 0 && ((inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
       .some(tok => errorTokens.has(tok));
+    if (!svc && !err && dot === 0) continue;
     // Component names identify where a problem occurred, not what failed. Count
     // independent symptom terms before boosting a match into the panel or Live Mode.
     const serviceTerms = new Set([service, ...service.split(/[-.]/).map(canonical)]);

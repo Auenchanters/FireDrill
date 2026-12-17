@@ -5,6 +5,7 @@ import { saveSettings } from '../lib/api';
 import type { FireDrillSettings } from '../lib/types';
 
 interface SettingsTabProps {
+  onChooseIncident: () => void;
   settings: FireDrillSettings | null;
   loading: boolean;
   error?: string | null;
@@ -16,6 +17,7 @@ interface SettingsTabProps {
 }
 
 export function SettingsTab({
+  onChooseIncident,
   settings,
   loading,
   error,
@@ -116,6 +118,13 @@ export function SettingsTab({
         </div>
       </div>
       {!settings.canManage && <p className="fd-help">Only Jira administrators can change settings, manage demo data or create and publish drills.</p>}
+      {settings.canManage && !settings.demoMode && (
+        <section className="fd-card">
+          <h3>Start with a resolved incident</h3>
+          <p className="fd-help">Add <strong>Wrong move:</strong> and <strong>Verified fix:</strong> on separate lines in Jira. Move the issue to Done, then choose it to review a draft.</p>
+          <button type="button" className="fd-btn" onClick={onChooseIncident}>Choose a Jira incident</button>
+        </section>
+      )}
       <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
         <h3>Incident detection &amp; Live Mode</h3>
         <div className="fd-fields">
@@ -184,7 +193,7 @@ export function SettingsTab({
         </div>
 
         <p className="fd-help">
-          When a new issue has either the selected type or the label, Live Mode comments if a past incident matches at {threshold}% or above.
+          For a new incident, Live Mode points readers to the panel when a real incident in the same project matches at {threshold}% or above.
         </p>
         <div className="fd-actions">
           <button type="submit" className="fd-btn fd-btn-primary" disabled={!settings.canManage || saving || demoBusy}>

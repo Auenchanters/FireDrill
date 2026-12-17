@@ -1,4 +1,4 @@
-import { requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
+import { sampleSource, requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
 import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { applyChoice, startState } from '../shared/engine';
@@ -196,6 +196,14 @@ resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; erro
   const { drillId } = (payload ?? {}) as { drillId?: string };
   const drill = drillId ? await getDrill(drillId) : null;
   if (!drill) return { ok: false };
+  if (!sampleSource(drill)) {
+    const [issue, settings] = await Promise.all([
+      getJiraIssue(drill.sourceIncidentId, 'asUser'), getAllSettings(),
+    ]);
+    if (!issue || !isIncident(issue, settings) || issue.fields?.status?.statusCategory?.key !== 'done') {
+      return { ok: false, errors: ['The source must still be a resolved incident. Check it in Jira before publishing.'] };
+    }
+  }
   // The Library disables Publish for an invalid draft, but any caller can reach this resolver.
   // A published drill feeds Live Mode comments and MCP answers, so check it here too.
   const validation = validateScenario(drill);
@@ -239,10 +247,10 @@ resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceRea
 resolver.define('getIssueMatch', async ({ payload }) => {
   const { issueKey } = (payload ?? {}) as { issueKey: string };
   const settings = await getAllSettings();
-  if (!validIssueKey(issueKey)) return { matches: [], isIncident: false };
+  if (!validIssueKey(issueKey)) return { matches: [], isIncident: false, isResolved: false };
   const issue = await getJiraIssue(issueKey, 'asUser');
   if (!issue || !isIncident(issue, settings)) {
-    return { matches: [], isIncident: false };
+    return { matches: [], isIncident: false, isResolved: false };
   }
 
   const summary = issue.fields?.summary ?? '';
@@ -257,7 +265,7 @@ resolver.define('getIssueMatch', async ({ payload }) => {
     limit: 3,
   });
 
-  return { matches, isIncident: true };
+  return { matches, isIncident: true, isResolved: issue.fields?.status?.statusCategory?.key === 'done' };
 });
 
 resolver.define('loadDemoDrills', async () => {

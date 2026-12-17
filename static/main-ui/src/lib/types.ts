@@ -28,6 +28,7 @@ export interface IncidentIssueOption {
 }
 
 export interface IssueMatchResponse {
+  isResolved: boolean;
   matches: MatchResult[];
   isIncident: boolean;
 }

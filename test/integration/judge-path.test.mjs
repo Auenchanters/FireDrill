@@ -342,6 +342,33 @@ describe('judge walkthrough, end to end', () => {
     expect(await getRunbook({ serviceName: 'promo-api' })).not.toContain('Restore the index.');
   });
 
+  it('refuses unresolved and unmarked sources even when the caller can administer Jira', async () => {
+    const issueKey = createBug(92, summary, { body: description });
+    expect(await call('draftDrillFromIncident', { issueKey })).toMatchObject({ ok: false, errors: [expect.stringContaining('Done')] });
+    const fields = world.issues.get(issueKey).fields;
+    fields.status.statusCategory.key = 'done';
+    fields.labels = [];
+    expect(await call('draftDrillFromIncident', { issueKey })).toMatchObject({ ok: false });
+    expect(await call('listDrills')).toEqual([]);
+  });
+
+  it('rechecks publication eligibility after a source reopens or loses its incident label', async () => {
+    const issueKey = createBug(93, summary, { done: true, body: description });
+    const fields = world.issues.get(issueKey).fields;
+    expect(await call('getIssueMatch', { issueKey })).toMatchObject({ isIncident: true, isResolved: true });
+    const draft = await call('draftDrillFromIncident', { issueKey });
+    expect(draft.ok).toBe(true);
+    fields.status.statusCategory.key = 'new';
+    expect(await call('getIssueMatch', { issueKey })).toMatchObject({ isResolved: false });
+    expect(await call('publishDrill', draft)).toMatchObject({ ok: false });
+    fields.status.statusCategory.key = 'done';
+    fields.labels = [];
+    expect(await call('publishDrill', draft)).toMatchObject({ ok: false });
+    expect(await call('getDrill', draft)).toMatchObject({ status: 'draft' });
+    fields.labels = ['incident'];
+    expect(await call('publishDrill', draft)).toEqual({ ok: true });
+  });
+
   it('keeps a user-authored draft from a sample incident after clearing fixtures', async () => {
     await call('loadDemoDrills');
     const { drillId } = await call('draftDrillFromIncident', { issueKey: 'INC-204' });
@@ -373,7 +400,7 @@ describe('judge walkthrough, end to end', () => {
     await caller.run(other, async () => {
       expect(await call('listIncidentIssues')).toMatchObject([{ key: next }]);
       expect(await loadIncidentDetails(source)).toBeNull();
-      expect(await call('getIssueMatch', { issueKey: next })).toEqual({ isIncident: true, matches: [] });
+      expect(await call('getIssueMatch', { issueKey: next })).toEqual({ isIncident: true, isResolved: false, matches: [] });
       const result = await matchPastIncident({ symptom: followUp });
       expect(result).toContain('No past incident matches');
       for (const hidden of [source, drillId, 'products_v41', judge.displayName]) {

@@ -287,6 +287,9 @@ try {
   await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
   const publishedScore = await debriefScore();
   check('published drill still scores 100 without demo data', publishedScore === 100, `got ${publishedScore}`);
+  await page.getByRole('button', { name: 'Replay drill' }).click();
+  check('a user publication can be replayed after samples are cleared', (await playClean(source)) === 100);
+  await shot('08a-published-replay');
   check('no demo responders in the debrief after clearing the demo', !(await page.locator('main').innerText()).includes('(demo)'));
   await page.getByRole('button', { name: 'Choose another drill' }).click();
   await startButtons.first().waitFor();
@@ -340,6 +343,15 @@ try {
     }
   }
 
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Use my own incidents' }).click();
+  await page.getByRole('button', { name: 'Choose a Jira incident' }).waitFor();
+  await shot('10a-first-setup');
+  await page.getByRole('button', { name: 'Choose a Jira incident' }).click();
+  await page.getByText(/No incident issues found/).waitFor();
+  await shot('10b-first-picker');
+  check('own-incident setup reaches the empty incident picker', await page.getByRole('button', { name: 'Close incident picker' }).isVisible());
+
   await page.goto(`${BASE}/?role=member&demo=1`);
   await startButtons.first().waitFor();
   check('a non-admin can play without managing the site', await startButtons.count() === 3);
@@ -353,8 +365,25 @@ try {
   await page.goto(`${BASE}/?role=member&demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
   await page.getByText(/RETRY_JITTER/).first().waitFor();
   check('a non-admin can see the match but cannot create a draft',
-    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
+    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
   await shot('11b-member-panel');
+  await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
+  await page.getByText(/Move OPS-1 to Done/).waitFor();
+  check('an alert with no source does not offer an unusable draft button',
+    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
+  await shot('11c-preview-panel');
+  await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api&readinessFault=once`);
+  const retryPeople = page.getByRole('button', { name: 'Retry responders' });
+  await retryPeople.waitFor();
+  check('a responder error leaves the verified fix visible', await page.getByText(/RETRY_JITTER/).first().isVisible());
+  await shot('11d-panel-retry');
+  await retryPeople.click();
+  await page.getByText(/Who knows checkout-api/).waitFor();
+  check('retry restores responders without losing guidance', await page.getByText(/RETRY_JITTER/).first().isVisible());
+  await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=${drill101.sourceIncidentId}`);
+  await page.getByRole('button', { name: /Turn .* into drill/ }).click();
+  await page.getByText(/Draft DRILL-\d+ saved for/).waitFor();
+  check('a resolved issue can still produce a draft from the panel', await page.getByText(/Review and publish/).isVisible());
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // 6. The standalone panel starts without any Jira issues.
@@ -363,7 +392,7 @@ try {
   await shot('12-issue-panel-empty');
   check('issue panel explains the incident label on an unmarked issue',
     await page.getByText('incident', { exact: true }).isVisible() &&
-    await page.getByRole('button', { name: 'Turn into drill' }).count() === 0);
+    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 } catch (err) {

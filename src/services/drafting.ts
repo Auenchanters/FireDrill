@@ -15,7 +15,7 @@ import {
 } from './db';
 import { isJudgeEdition } from './editionFlags';
 import { enrichVisibleIncident, publishedDrillsBySource } from './incidents';
-import { getJiraIssue, getLinkedUrls, mapJiraIssueToIncident } from './jira';
+import { getJiraIssue, getLinkedUrls, isIncident, mapJiraIssueToIncident } from './jira';
 
 const MAX_ID_ATTEMPTS = 10;
 
@@ -96,10 +96,13 @@ export async function saveDraftScenario(
   createdBy: DrillScenario['createdBy'],
   origin?: Pick<IncidentDetails, 'incident' | 'sourcePageId'>,
 ): Promise<DraftOutcome> {
-  // A published drill attaches its advice to this source for everyone, so the source must be
-  // an issue this person can open or an enabled demo incident.
+  // The source must still be visible, resolved and of the same origin at save time.
   const jiraIssue = await getJiraIssue(issueKey, 'asUser');
   const saved = await getIncident(issueKey);
+  if (origin && jiraIssue && (!isIncident(jiraIssue, await getAllSettings()) ||
+      jiraIssue.fields?.status?.statusCategory?.key !== 'done')) {
+    return { ok: false, errors: ['Select a resolved incident. Move the issue to Done in Jira before drafting.'] };
+  }
   if (origin && origin.incident.isDemo !== !jiraIssue) {
     return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
   }

@@ -41,6 +41,7 @@ export function App() {
 
   const [settings, setSettings] = useState<FireDrillSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [openPicker, setOpenPicker] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -283,6 +284,8 @@ export function App() {
 
           {tab === 'library' && (
             <DrillLibrary
+              openPicker={openPicker}
+              onPickerOpened={() => setOpenPicker(false)}
               canManage={settings?.canManage === true}
               key={settings?.demoMode ? 'demo' : 'site'}
               drills={drills}
@@ -315,6 +318,10 @@ export function App() {
 
           {tab === 'settings' && (
             <SettingsTab
+              onChooseIncident={() => {
+                setOpenPicker(true);
+                setTab('library');
+              }}
               settings={settings}
               loading={settingsLoading}
               error={bannerError}
