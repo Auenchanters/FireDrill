@@ -9,6 +9,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Work | Status |
 |---|---|---|
+| FD-061 | Enterprise review and repairs for incident guidance, readiness, simulation, drill publication and settings | doing (Codex) |
 | FD-060 | Six-phase review from e53e883, including access control, drill quality, edition builds and independent QA | done (2604566) · [release evidence and pending live checks](qa/RELEASE_REVIEW.md) |
 
 ## P1 Captain & integrator
