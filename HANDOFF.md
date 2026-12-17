@@ -1,17 +1,17 @@
 # HANDOFF
 
 ## 1. Status
-17 Dec 2026, ~23:42 IST · Pratun & Pravardhan · **FD-060 (`589b73a` / `2604566`) live-verified on dev `v3.10.0` & prod `v3.1.0`, and both editions promoted to `production`.**
-- **Judge (`f3be7939-…`):** `development` **`v3.10.0`** (all 4 dev sites `Up-to-date`, live-verified on `pravardhan26` + `one-atlas-lyot` + `firedrill-au`) and **`production` `v3.1.0`** (`Runs on Atlassian` eligible, `Sharing with anyone` active for `Dec 17, 2026 17:16:17 UTC`, live-verified on `chowdharyapoorv26txg.atlassian.net` `KAN` with 0 Forge log errors).
+18 Dec 2026, ~00:36 IST · Pratun & Pravardhan · **FD-060 (`589b73a` / `2604566`) live-verified on dev `v3.10.0` & prod `v3.1.0`, both editions in `production`, live issue-panel screenshots refreshed (`b60cc39`), and `FD-007` clean-site Distribution link verified.**
+- **Judge (`f3be7939-…`):** `development` **`v3.10.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`) and **`production` `v3.1.0`** (`Runs on Atlassian` eligible, `Sharing with anyone` active for `Dec 17, 2026 17:16:17 UTC`, verified live on `chowdharyapoorv26txg` `KAN` AND via clean-site Distribution link install on `firedrill-au` Jira + Confluence `5157055e-…` with 0 `forge logs -e production` errors; live install link added to `docs/DEVPOST.md`).
 - **Marketplace (`8fba85a1-…`):** **`production` `v2.1.0`** (`Runs on Atlassian` eligible, `Dec 17, 2026 17:19:38 UTC`, 0 installs, confirmed `Not sharing` / off install links).
 - Both editions passed 314/314 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), 13/13 listing checks and authenticated `forge lint` (0 issues, dev & prod). Judge restored locally.
 
 ## 2. Goal right now
-Complete the remaining two-user access check (Satwik), v3.10.0/v3.1.0 external MCP + Confluence linked-page access check, refreshed live issue-panel listing capture, Partner Portal submission (`FD-006`, Marketplace `v2.1.0`), fresh-site distribution-link test (`FD-007`, Judge `v3.1.0`), and demo video (`FD-056`).
+Complete the remaining two-user access & Confluence-denial checks (Satwik), `v3.1.0` external MCP re-check, Partner Portal submission (`FD-006`, Marketplace `v2.1.0`), demo video (`FD-056`), and Devpost submission (`FD-008` / `FD-009`).
 The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limitations.
 
 ## 3. Done this session
-- **17 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings in root + UI), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint` 0 issues on both dev and prod), deployed Judge `development` **`v3.10.0`**, promoted Judge **`production` `v3.1.0`** and Marketplace **`production` `v2.1.0`** (`Runs on Atlassian` eligible), restored Judge locally, confirmed Distribution states in Developer Console (Judge `Sharing with anyone` at `17:16:17 UTC`; Marketplace `Not sharing` at `17:19:38 UTC`), and verified Judge `production` `v3.1.0` live on `chowdharyapoorv26txg.atlassian.net` (`KAN`: War Room `DRILL-101` directed Blast Map + `?` costs → `100 · On-call ready`, `7 min`, `Runbook: RB-checkout step 4`; Drill Library 3 published; Readiness updated `checkout-api` to `17 Dec`; Settings updated FD-060 Live Mode copy + re-seeded demo drills; 0 `forge logs -e production` errors) plus `firedrill-au.atlassian.net` (`v3.10.0` loaded `DRILL-104`).
+- **17–18 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint` 0 issues on dev & prod), deployed Judge `development` **`v3.10.0`**, promoted Judge **`production` `v3.1.0`** and Marketplace **`production` `v2.1.0`** (`Runs on Atlassian` eligible), restored Judge locally, confirmed Distribution states (Judge `Sharing with anyone` at `17:16:17 UTC`; Marketplace `Not sharing` at `17:19:38 UTC`), verified Judge `production` `v3.1.0` live on `chowdharyapoorv26txg.atlassian.net` (`KAN`: `DRILL-101` → `100 · On-call ready`, all 4 tabs, demo drills re-seeded), refreshed live issue-panel listing screenshots (`b60cc39`: `highlight-2-issue-panel.png` 1840×900 + `-crop.png` 580×330 from `KAN-14`), and completed **FD-007** clean-site Distribution link install & first-run walkthrough on `firedrill-au.atlassian.net` (Jira + Confluence, `5157055e-…`, 0 `forge logs -e production` errors; live install link saved in `docs/DEVPOST.md`).
 - **17 Dec · Pravardhan (Antigravity):** deployed `589b73a` as Judge `development` `v3.9.0` (314/314 tests, `tsc --noEmit`, `ui:build`, `forge lint -e development` 0 issues) and ran full live Jira Cloud verification across `v3.9.0`→`v3.10.0` (`0` FireDrill console errors, `0` `forge logs -e development` runtime errors):
   - `pravardhan26.atlassian.net` (`MP`, Jira dark theme): re-seeded branching demo drills (`Clear demo data` → `Load Demo Drills`, `DRILL-101..103`); verified keyboard `ArrowRight`/`ArrowLeft` tabs inside Jira iframe; played `DRILL-101` directed Blast Map arrows (0 overlap) on trap route (**`55`**, `-25` trap, `-20` MTTR, sparkline `812 -> 130`) and clean replay (**`100 · On-call ready`**, `7 min`); verified **Readiness** (`checkout-api` updated to `Dec 17`, blame-free) and **Settings** (Admin controls unlocked, `Settings saved.`).
   - **Issue Panel height & eligibility (`MP-1`, `To Do`):** clean `551×585` iframe fit with no cut-off/excess whitespace, matched `INC-204 (92%)` + `RB-checkout step 4` + 5 responders, and withheld drafting while unresolved.
@@ -27,14 +27,13 @@ The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limi
   - `2604566` addressed their findings on eligibility, panel resilience, setup and matcher speed.
 
 ## 4. In progress
-Single-admin live Jira verification on Judge `development` **`v3.10.0`** (`589b73a`) passed with 0 console and 0 Forge runtime errors (panel height, keyboard tabs, branching drills, directed Blast Map, Readiness + live Graph, Settings, reopened-source publish block, privacy-safe Live Mode), and both editions are promoted to `production` (**Judge `v3.1.0`**, **Marketplace `v2.1.0`**). Remaining items: two-user permissions/concurrent-draft checks (Satwik), Confluence linked-page denial check + four MCP tools re-check, refreshed live panel listing capture, Partner Portal submission (`FD-006`), and clean-site distribution-link walkthrough (`FD-007`).
+Both editions are promoted to `production` (**Judge `v3.1.0`**, **Marketplace `v2.1.0`**), live issue-panel screenshots are refreshed (`b60cc39`), and **FD-007** clean-site Distribution link install & walkthrough passed on `firedrill-au.atlassian.net` (`5157055e-…`, Jira + Confluence, 0 production errors). Remaining items: two-user permissions/concurrent-draft & Confluence linked-page denial checks (Satwik), four MCP tools re-check on `v3.1.0`, Partner Portal submission (`FD-006`), demo video (`FD-056`), and Devpost submission (`FD-008` / `FD-009`).
 
 ## 5. Next steps, in order
-1. On Judge `development` **`v3.10.0`**, run the [two-user checks](docs/qa/INCIDENT_ACCESS.md) (Satwik: non-admin member can play but cannot manage; restricted-project source hidden; concurrent draft save).
-2. Re-verify Confluence linked-page access and the four MCP tools on `v3.10.0` / `v3.1.0`, and refresh the live issue-panel listing image (`highlight-2-issue-panel*.png`) and MCP example. Review legacy records without stored page IDs.
+1. On Judge `development` **`v3.10.0`**, run the [two-user checks](docs/qa/INCIDENT_ACCESS.md) (Satwik: non-admin member can play but cannot manage; restricted-project source & Confluence linked-page access hidden; concurrent draft save).
+2. Re-verify the four MCP tools on `v3.1.0` / `v3.10.0` and review legacy records without stored page IDs.
 3. Complete the Marketplace Partner Portal listing & submission (`FD-006`, Marketplace **`v2.1.0`**, keep Marketplace off install links) and save the review-ticket link.
-4. Test a fresh installation using the Judge **`v3.1.0`** distribution link (`FD-007`). Record/publish the public YouTube walkthrough of the same build (`FD-056`).
-   Complete [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`) and include Marketplace evidence only if entering that bonus.
+4. Record/publish the public YouTube walkthrough of Judge **`v3.1.0`** (`FD-056`) and complete [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`, install link already filled in; include Marketplace evidence only if entering that bonus).
 
 ## 6. Decisions and facts learned
 - Administrator checks are mandatory on management operations. Do not merge the older optional admin branch.
@@ -43,13 +42,13 @@ Single-admin live Jira verification on Judge `development` **`v3.10.0`** (`589b7
 - The local preview is separate from the deployed bundle. Use `npm --prefix static/main-ui run dev` for local QA.
 
 ## 7. Waiting on a human
-- Pravardhan or Pratun for authenticated live-site verification, live captures, `FD-006` Marketplace Partner Portal submission (save review-ticket link) and `FD-007` clean-site install-link test.
-- Satwik for the two-account Jira permissions and concurrent draft checks.
-- Aayush for team details, install link, video and Devpost submission.
+- Pravardhan for `FD-006` Marketplace Partner Portal listing & submission (Marketplace `v2.1.0`, save review-ticket link) and `v3.1.0` MCP re-check.
+- Satwik for the two-account Jira permissions, Confluence denial and concurrent draft checks.
+- Aayush for team details, video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`).
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords in this file or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` **`v3.10.0`** on `one-atlas-lyot`, `firedrill-au`, `one-atlas-snol`, `pravardhan26` (FD-060, Rovo-free; external MCP enabled in Admin); **`production` `v3.1.0`** on `chowdharyapoorv26txg`. MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` **`production` `v2.1.0`**, 0 installs (off install links).
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` **`v3.10.0`** on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` (FD-060, Rovo-free; external MCP enabled in Admin); **`production` `v3.1.0`** on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence, clean Distribution link install `5157055e-…`). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` **`production` `v2.1.0`**, 0 installs (off install links).
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge and deploy scripts in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` and `node scripts/a11y-scan.mjs` (need Playwright 1.66 and axe-core 4.14.1, where Node finds them). `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2. Benchmark output: `npx vitest run test/shared/matcher-benchmark.test.ts --silent=false`.
