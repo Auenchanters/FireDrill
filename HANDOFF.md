@@ -1,9 +1,9 @@
 # HANDOFF
 
 ## 1. Status
-17 Dec 2026, ~22:55 IST · Pratun & Pravardhan · **FD-060 (`589b73a` / `2604566`) single-admin live-verified on dev `v3.9.0`→`v3.10.0` AND promoted to `production` (per team approval).**
-- **Judge (`f3be7939-…`):** `development` **`v3.10.0`** (all 4 dev sites `Up-to-date`, live-verified on `pravardhan26` + `one-atlas-lyot` with 0 errors) and **`production` `v3.1.0`** (`Runs on Atlassian` eligible, `chowdharyapoorv26txg` `Up-to-date` on v3).
-- **Marketplace (`8fba85a1-…`):** **`production` `v2.1.0`** (`Runs on Atlassian` eligible, 0 installs, kept off install links).
+17 Dec 2026, ~23:42 IST · Pratun & Pravardhan · **FD-060 (`589b73a` / `2604566`) live-verified on dev `v3.10.0` & prod `v3.1.0`, and both editions promoted to `production`.**
+- **Judge (`f3be7939-…`):** `development` **`v3.10.0`** (all 4 dev sites `Up-to-date`, live-verified on `pravardhan26` + `one-atlas-lyot` + `firedrill-au`) and **`production` `v3.1.0`** (`Runs on Atlassian` eligible, `Sharing with anyone` active for `Dec 17, 2026 17:16:17 UTC`, live-verified on `chowdharyapoorv26txg.atlassian.net` `KAN` with 0 Forge log errors).
+- **Marketplace (`8fba85a1-…`):** **`production` `v2.1.0`** (`Runs on Atlassian` eligible, `Dec 17, 2026 17:19:38 UTC`, 0 installs, confirmed `Not sharing` / off install links).
 - Both editions passed 314/314 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), 13/13 listing checks and authenticated `forge lint` (0 issues, dev & prod). Judge restored locally.
 
 ## 2. Goal right now
@@ -11,7 +11,7 @@ Complete the remaining two-user access check (Satwik), v3.10.0/v3.1.0 external M
 The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limitations.
 
 ## 3. Done this session
-- **17 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings in root + UI), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint` 0 issues on both dev and prod), deployed Judge `development` **`v3.10.0`**, promoted Judge **`production` `v3.1.0`** and Marketplace **`production` `v2.1.0`** (`Runs on Atlassian` eligible; Marketplace kept off install links), and restored Judge locally.
+- **17 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings in root + UI), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint` 0 issues on both dev and prod), deployed Judge `development` **`v3.10.0`**, promoted Judge **`production` `v3.1.0`** and Marketplace **`production` `v2.1.0`** (`Runs on Atlassian` eligible), restored Judge locally, confirmed Distribution states in Developer Console (Judge `Sharing with anyone` at `17:16:17 UTC`; Marketplace `Not sharing` at `17:19:38 UTC`), and verified Judge `production` `v3.1.0` live on `chowdharyapoorv26txg.atlassian.net` (`KAN`: War Room `DRILL-101` directed Blast Map + `?` costs → `100 · On-call ready`, `7 min`, `Runbook: RB-checkout step 4`; Drill Library 3 published; Readiness updated `checkout-api` to `17 Dec`; Settings updated FD-060 Live Mode copy + re-seeded demo drills; 0 `forge logs -e production` errors) plus `firedrill-au.atlassian.net` (`v3.10.0` loaded `DRILL-104`).
 - **17 Dec · Pravardhan (Antigravity):** deployed `589b73a` as Judge `development` `v3.9.0` (314/314 tests, `tsc --noEmit`, `ui:build`, `forge lint -e development` 0 issues) and ran full live Jira Cloud verification across `v3.9.0`→`v3.10.0` (`0` FireDrill console errors, `0` `forge logs -e development` runtime errors):
   - `pravardhan26.atlassian.net` (`MP`, Jira dark theme): re-seeded branching demo drills (`Clear demo data` → `Load Demo Drills`, `DRILL-101..103`); verified keyboard `ArrowRight`/`ArrowLeft` tabs inside Jira iframe; played `DRILL-101` directed Blast Map arrows (0 overlap) on trap route (**`55`**, `-25` trap, `-20` MTTR, sparkline `812 -> 130`) and clean replay (**`100 · On-call ready`**, `7 min`); verified **Readiness** (`checkout-api` updated to `Dec 17`, blame-free) and **Settings** (Admin controls unlocked, `Settings saved.`).
   - **Issue Panel height & eligibility (`MP-1`, `To Do`):** clean `551×585` iframe fit with no cut-off/excess whitespace, matched `INC-204 (92%)` + `RB-checkout step 4` + 5 responders, and withheld drafting while unresolved.
