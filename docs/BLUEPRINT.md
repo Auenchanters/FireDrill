@@ -24,7 +24,7 @@
 11. [Readiness spec](#11-readiness-spec)
 12. [Data layer: Forge SQL](#12-data-layer-forge-sql)
 13. [Actions (MCP)](#13-actions-mcp)
-14. [Resolvers (screens → backend)](#14-resolvers-screens--backend)
+14. [Resolvers (screens → backend)](#14-resolvers-for-jira-screens)
 15. [Live mode (Jira trigger)](#15-live-mode-jira-trigger)
 16. [Teamwork Graph, Jira and Confluence access](#16-teamwork-graph-jira-and-confluence-access)
 17. [UI spec](#17-ui-spec)
@@ -52,7 +52,7 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 > **FD-060 release update.** Jira administrators manage settings, demos, drafting and publication.
 > `getSettings` returns a read-only `canManage` flag. Every mutation checks the administrator permission
-> independently. Real drafts, publications and plays require source access. Check the [release review](qa/RELEASE_REVIEW.md)
+> independently. Drafting and publishing require a Done incident. The issue panel uses `isResolved` to show when drafting is available. Real drafts, publications and plays require source access. Check the [release review](qa/RELEASE_REVIEW.md)
 > before using any historical walkthrough below.
 
 > **FD-059 · 14 Dec 2026.** The paid Rovo agent, skill and two agent-only actions have been removed from source.
@@ -282,7 +282,7 @@ The two editions use one codebase and separate app IDs. The [architecture diagra
 **Principles**
 - `src/shared` contains pure TypeScript. Keep Forge calls in the resolvers, triggers, actions and services.
 - Teamwork Graph runs as the user. Judge can read linked Confluence pages. Marketplace is Jira-only.
-- The Library shares drafts and publications across the installation. Only published drills contribute drill guidance to matches and readiness.
+- The Library filters real drafts and publications by source access. Only published drills contribute drill guidance to matches and readiness.
 - Demo mode makes everything work on a fresh, single-user site.
 
 ---
@@ -544,7 +544,7 @@ Labels: `ready` = "On-call ready", `practice` = "Needs practice", `gap` = "Runbo
 
 ## 9. Validator spec
 
-File `src/shared/validate.ts` (P2). `validateScenario(input: unknown): ValidationResult`. Must accept **unknown JSON** from saved and newly built scenarios. Each error is one short, specific English sentence that Rovo can act on, e.g. `"Node n2 choice c2b: nextNodeId 'n9' does not exist."`
+File `src/shared/validate.ts` (P2). `validateScenario(input: unknown): ValidationResult`. Must accept **unknown JSON** from saved and newly built scenarios. Each error is one short, specific sentence that tells a reviewer what to fix, e.g. `"Node n2 choice c2b: nextNodeId 'n9' does not exist."`
 
 Rules (each one = one unit test pass + one fail):
 1. Shape: all required fields of `DrillScenario` have the correct types. The draft service sets the source, status, authorship and allocated ID before validation.
@@ -727,7 +727,7 @@ No match ≥ 30: `No past incident matches "<symptom>". FireDrill has <N> incide
 
 ---
 
-## 14. Resolvers (screens → backend)
+## 14. Resolvers for Jira screens
 
 All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through typed wrappers in `static/main-ui/src/lib/api.ts`.
 
@@ -742,10 +742,10 @@ All in `src/resolvers/index.ts` with `@forge/resolver`. UI calls them through ty
 | `draftDrillFromIncident` | `{ issueKey }` | `{ ok: true, drillId, title, serviceName }` or `{ ok: false, errors[] }` | FD-059 |
 | `publishDrill` | `{ drillId }` | `{ ok, errors? }` (validates on the server first) | P6 |
 | `getReadiness` | `{ service? }` | `ServiceReadiness[]` (all services if none given) | P6 |
-| `getIssueMatch` | `{ issueKey }` | `{ matches: MatchResult[], isIncident }` | P6 |
+| `getIssueMatch` | `{ issueKey }` | `{ matches: MatchResult[], isIncident, isResolved }` | P6 |
 | `loadDemoDrills` | – | `{ drills, incidents }` counts | P6 (calls P2's seeder) |
 | `clearDemo` | – | `{ ok }` | P6 |
-| `getSettings` | – | `{ demoMode, matchThreshold, incidentIssueType, incidentLabel, onboarded, issueTypeExists }` | P6 |
+| `getSettings` | – | `{ demoMode, matchThreshold, incidentIssueType, incidentLabel, onboarded, issueTypeExists, canManage }` | P6 |
 | `saveSettings` | partial settings | `{ ok }` | P6 |
 | `listIncidentIssues` | – | recent incident issues `{ key, summary, resolved }[]` for the "New drill from incident" picker | P6 |
 
@@ -901,7 +901,7 @@ A local build, a git push and a Forge deployment are separate steps.
 5. Recheck source access before saving. Allocate the next drill ID, set `createdBy: 'template'` and `status: 'draft'`,
    validate and insert. Retry a taken ID without replacing another draft. Return errors to the Library or issue panel.
 6. Preview plays the draft with a full debrief but saves no attempt. A person checks the source, warnings and fix before publishing.
-   Team members can read the draft and source key in the shared Library. Only published drills appear in the
+   Team members with access to the source can read the draft and source key in the Library. Only published drills appear in the
    War Room picker or contribute to readiness and incident guidance. Current Jira text remains available independently.
    Older drills retain their original authorship.
 
@@ -1238,7 +1238,7 @@ Follow the relay on `main`. Daily smoke testing is tracked in FD-005.
 
 1. Choose **Use my own incidents**, create a Bug with the section 21 sample and move it to Done.
 2. Generate a draft in the Drill Library, refresh, preview, publish and play to the end.
-3. Create a second Bug with summary `search-api: Search results empty after index rebuild (EmptyIndexError)` and an empty description. Expect one Live Mode comment naming the first Bug, its fix and the new drill.
+3. Create a second Bug with summary `search-api: Search results empty after index rebuild (EmptyIndexError)` and an empty description. Expect one Live Mode prompt. Open the panel to see the first Bug, its fix and the new drill.
 
 **Draft and access checks (FD-025 / FD-033 / FD-059).** Use the [two-user checklist](qa/INCIDENT_ACCESS.md)
 and [replacement procedure](SETUP_NOTES.md#7-two-user-checks-on-a-developer-site-fd-025-and-fd-033).
@@ -1268,8 +1268,8 @@ with verified evidence. Keep the previous build’s results dated.
 **Judge steps** for the upgraded Judge edition
 1. As site admin, install from the Judge link and open FireDrill War Room in a Jira project. Use synthetic issues.
 2. Try the demo drills. Play the 55 and 100 routes in section 25.
-3. Create a Bug labelled `incident` at creation with summary `RedisTimeoutError on checkout-api` and an empty description. Look for one Live Mode comment and open the issue panel.
-4. Use the [Search sample](../README.md#turn-your-own-incident-into-a-drill), mark it Done, then use **Turn into drill**. Check the draft, preview it, publish it and play. Try the follow-up in the same project.
+3. Create a Bug labelled `incident` at creation with summary `RedisTimeoutError on checkout-api` and an empty description. Open the issue panel to see the demo match. Samples alone do not trigger comments.
+4. Use the [Search sample](../README.md#turn-your-own-incident-into-a-drill), mark it Done, then use **Turn into drill**. Check the draft, preview it, publish it and play. Try the follow-up in the same project. Confirm the comment directs readers to the panel.
 5. Open Readiness and inspect checkout-api. Check that responders are grouped by service.
 6. Optional MCP test with an enabled installation and a connected client. See [the four calls](MCP.md#verify-the-calls).
 

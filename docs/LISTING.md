@@ -1,7 +1,7 @@
 # Marketplace listing copy (FD-055)
 
 For the **free, Jira-only Marketplace edition** (App ID #2, BLUEPRINT section 26). Paste each block into the
-matching field in the Create app form. Copy, the support email and every image are final (see "Open items" at the bottom).
+matching field in the Create app form. Check the open items below before submitting.
 
 **Field limits** (verified 11 Dec 2026 against
 <https://developer.atlassian.com/platform/marketplace/building-your-presence-on-marketplace/>): app name ≤60,
@@ -196,7 +196,7 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `logo-144.png` | 144×144 | Done — from `static/icons/firedrill.svg` |
 | `banner-1120x548.png` | 1120×548 | Done — app name, partner, one line; graphic follows DRILL-101's real topology |
 | `highlight-1-war-room.png` / `-crop.png` | 1840×900 / 580×330 | Done |
-| `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Done — live site, 13 Dec (`capture-live.mjs`) |
+| `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Historical live capture from 13 Dec. Retake using `capture-live.mjs`. |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
 | ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec; on 14 Dec the team removed Rovo from the app (FD-059). File names keep their numbers. |
@@ -208,4 +208,5 @@ if time allows; the specs and captions above apply unchanged.
 
 ## Open items
 
-- None. Every image in the table is done; paste them into the listing form with the captions above.
+- Recapture the panel in Jira after checking its iframe height. The [current preview](qa/shots/11b-member-panel.png) shows the member view.
+- Record current MCP output on the candidate installation. Verify the listing copy and images in Partner Portal before submitting.

@@ -11,9 +11,9 @@ node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-sm
 
 ## FD-060 release review
 
-54/54 checks passed locally. Coverage includes the longer branch, guidance credit, a non-administrator
+60/60 checks passed locally. Coverage includes the longer branch, guidance credit, a non-administrator
 playing a published scenario, restricted controls in Settings and the Library, and an issue panel match
-at 400 px. The separate accessibility script checks seven screens in each theme. CI runs both scripts.
+at 400 px. Further checks exercise the setup shortcut, preserve guidance during a responder failure, retry the lookup, draft from a resolved issue and replay a user publication after clearing demo data. The separate accessibility script checks seven screens in each theme. CI runs both scripts.
 The browser fixtures are local simulations. Two-user Jira checks remain in [INCIDENT_ACCESS.md](INCIDENT_ACCESS.md).
 
 ## 15 Dec 2026 · Aayush / Claude Code · after the audit merge

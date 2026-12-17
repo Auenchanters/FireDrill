@@ -76,14 +76,14 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 312 automated tests,
+draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 314 automated tests,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into
 
-- **Drafts can be unplayable.** A drill with a trap you can't escape, or no reachable fix, is broken. Our validator applies
-  14 rules to every draft, and a fuzz test feeds the draft builder thousands of random incidents to prove it never produces
-  one the validator rejects. When an incident doesn't say what went wrong or what fixed it, FireDrill says which line to add
+- **Drafts can be unplayable.** A drill with a trap you can't escape, or no reachable fix, is broken. Our validator checks
+  reachability and each choice's target. We tested 1,500 generated inputs for valid results or an explicit refusal.
+  When an incident omits the mistake or fix, FireDrill says which line to add
   instead of guessing.
 - **Not every Jira site has an Incident issue type.** FireDrill also accepts any issue labelled `incident`, so it works on a
   new site without setup.
