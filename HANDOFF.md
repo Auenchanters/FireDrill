@@ -58,6 +58,7 @@ Session usage percentages are unavailable.
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  314 passed (314)).
 <!-- HANDOFF-BOT:START -->
+- `4010240` · 17 Dec, 10:52 pm IST · Pravardhan · FD-005: record live Jira verification on Judge dev v3.9.0/v3.10.0 (FD-060) · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `2908ba1` · 17 Dec, 10:41 pm IST · Pratun · FD-005: deploy FD-060 candidate to Judge development v3.10.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `c3fd5fc` · 17 Dec, 08:29 am IST · Utkarsh Singh Yadav · FD-060: record independent QA, verified repairs and remaining Jira checks · 13 file(s): `HANDOFF.md`, `README.md`, `docs/APPROVALS.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`, `docs/LISTING.md`
 - `2604566` · 17 Dec, 08:28 am IST · Utkarsh Singh Yadav · FD-060: close independent QA findings on incident eligibility, responder recovery and matcher latency · 11 file(s): `scripts/ui-smoke.mjs`, `src/resolvers`, `src/services`, `src/shared`, `static/main-ui`, `test/integration`
@@ -97,5 +98,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `bf2cb86` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-030: name the runbook in the verified fix line · 3 file(s): `src/shared`, `static/main-ui`, `test/shared`
 - `edf0f21` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-036: Live Mode comment says "Practise it" once, in the footer · 2 file(s): `src/shared`, `test/shared`
 - `23c62ad` · 15 Dec, 07:59 pm IST · Pravardhan · FD-059: handoff, Rovo-free pravardhan26 MCP enabled in Admin on dev v3.7.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `3e09fab` · 15 Dec, 07:33 pm IST · Apoorv  Chowdhary · Rename update-handoff.js to update-handoff.mjs · 1 file(s): `scripts/update-handoff.mjs`
 <!-- HANDOFF-BOT:END -->
