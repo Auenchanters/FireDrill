@@ -1,29 +1,27 @@
 # HANDOFF
 
 ## 1. Status
-17 Dec 2026 · Codex · FD-060 at `2604566`. Both editions passed 314/314 tests, type checks, UI build
-and all 16 local Forge linters. Browser checks 60/60 and axe scans 14/14 passed. No deployment this session.
-Last recorded live builds remain Judge development v3.8.0, Judge production v3.0.0, Marketplace production v2.0.0.
+17 Dec 2026, ~22:36 IST · Pratun (Antigravity) · **Judge `development` `v3.10.0` deployed (`589b73a` / `FD-060` at `2604566`).** Both editions (`marketplace` and `judge`) passed 314/314 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), 13/13 listing checks and authenticated `forge lint -e development` (0 issues; Judge restored locally). All 4 dev sites (`one-atlas-lyot`, `firedrill-au`, `pravardhan26`, `one-atlas-snol`) are `Up-to-date` on v3 (`v3.10.0`, `Runs on Atlassian` eligible). Production stays on Judge `v3.0.0` and Marketplace `v2.0.0` until live dev checks pass and the team approves promotion. Live Jira verification on `v3.10.0` remains open.
 
 ## 2. Goal right now
 Verify the release candidate on a free Jira developer site before production or recording.
 The [release review](docs/qa/RELEASE_REVIEW.md) contains evidence and known limitations.
 
 ## 3. Done this session
-- `c887a1e` restricted management and real-source access, bounded replay and removed details from Jira comments.
-- `4420846` improved matching, validation, drafting and score accounting.
-- `68df059` added branches, dependency arrows, unit-aware charts, batched responder lookup and local decisions.
-- `0ad292a` removed the Marketplace Confluence transport, checked page access and separated preview assets.
-- `44359bb` refreshed submission materials and listing captures. A fresh reviewer tested this candidate.
-- `2604566` addressed their findings on eligibility, panel resilience, setup and matcher speed.
+- **17 Dec · Pratun (Antigravity):** installed updated lockfiles (0 npm audit warnings in root + UI), verified both Marketplace and Judge editions (314/314 tests, `typecheck`, `ui:build`, 13/13 listing checks, authenticated `forge lint -e development` 0 issues), restored Judge locally, and deployed Judge `development` **`v3.10.0`** (`Runs on Atlassian` eligible; all 4 dev sites `Up-to-date` on v3).
+- **16–17 Dec · Utkarsh / Codex (`FD-060`):**
+  - `c887a1e` restricted management and real-source access, bounded replay and removed details from Jira comments.
+  - `4420846` improved matching, validation, drafting and score accounting.
+  - `68df059` added branches, dependency arrows, unit-aware charts, batched responder lookup and local decisions.
+  - `0ad292a` removed the Marketplace Confluence transport, checked page access and separated preview assets.
+  - `44359bb` refreshed submission materials and listing captures. A fresh reviewer tested this candidate.
+  - `2604566` addressed their findings on eligibility, panel resilience, setup and matcher speed.
 
 ## 4. In progress
-Local repair work is complete. Jira, Confluence, Forge SQL and Graph integration checks here used fixtures.
-Authenticated testing on the new revision remains open. Older screenshots and logs are historical.
+Judge `development` **`v3.10.0`** is live and ready for authenticated Jira checks. Live click-through verification on `v3.10.0` (two-user permissions, reopened-source publish block, panel height, keyboard tabs, Graph, linked-page access, MCP tools, refreshed live panel capture) remains open. Older screenshots and logs are historical.
 
 ## 5. Next steps, in order
-1. On an authenticated developer account, deploy the approved Judge build to development. Run the
-   [two-user checks](docs/qa/INCIDENT_ACCESS.md) with synthetic incidents. Verify a reopened source cannot publish.
+1. On upgraded Judge `development` **`v3.10.0`**, run the [two-user checks](docs/qa/INCIDENT_ACCESS.md) with synthetic incidents and verify a reopened source cannot publish.
 2. Check the panel height and keyboard tabs in Jira, then test Graph, linked-page access and the four MCP tools.
    Refresh the live issue-panel listing image and MCP example. Review legacy records without stored page IDs.
 3. With team approval, promote the editions separately. Keep Marketplace off install links. Restore Judge locally.
@@ -43,7 +41,7 @@ Authenticated testing on the new revision remains open. Older screenshots and lo
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords in this file or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` **`v3.8.0`** on `one-atlas-lyot`, `firedrill-au`, `one-atlas-snol`, `pravardhan26` (Rovo-free; demo drills; external MCP enabled in Admin); `production` `v3.0.0` on `chowdharyapoorv26txg`. MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.0.0`, 0 installs.
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` **`v3.10.0`** on `one-atlas-lyot`, `firedrill-au`, `one-atlas-snol`, `pravardhan26` (FD-060 candidate, Rovo-free; external MCP enabled in Admin); `production` `v3.0.0` on `chowdharyapoorv26txg`. MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.0.0`, 0 installs.
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge and deploy scripts in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` and `node scripts/a11y-scan.mjs` (need Playwright 1.66 and axe-core 4.14.1, where Node finds them). `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2. Benchmark output: `npx vitest run test/shared/matcher-benchmark.test.ts --silent=false`.
