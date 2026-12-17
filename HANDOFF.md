@@ -61,6 +61,7 @@ Session usage percentages are unavailable.
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  314 passed (314)).
 <!-- HANDOFF-BOT:START -->
+- `d0fa9ea` · 17 Dec, 11:49 pm IST · Pratun · FD-007: verify Judge production v3.1.0 and Distribution links live · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `bad995b` · 17 Dec, 10:53 pm IST · Pratun · FD-006 / FD-007: promote Judge production v3.1.0 and Marketplace production v2.1.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `4010240` · 17 Dec, 10:52 pm IST · Pravardhan · FD-005: record live Jira verification on Judge dev v3.9.0/v3.10.0 (FD-060) · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `2908ba1` · 17 Dec, 10:41 pm IST · Pratun · FD-005: deploy FD-060 candidate to Judge development v3.10.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
@@ -100,5 +101,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `1438ddc` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: tabs work with the keyboard and label their panel · 2 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 - `b066cda` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-053: issue panel hint names the label and issue type set in Settings · 1 file(s): `static/main-ui`
 - `bf2cb86` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-030: name the runbook in the verified fix line · 3 file(s): `src/shared`, `static/main-ui`, `test/shared`
-- `edf0f21` · 15 Dec, 07:15 pm IST · Aayush Singh · FD-036: Live Mode comment says "Practise it" once, in the footer · 2 file(s): `src/shared`, `test/shared`
 <!-- HANDOFF-BOT:END -->
