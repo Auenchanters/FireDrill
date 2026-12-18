@@ -86,9 +86,12 @@ export async function findConfluencePage(
   const trimmed = query.trim();
   if (!trimmed) return null;
   const text = escapeCql(trimmed);
-  const queryText = /^\d+$/.test(text) ? `id = ${text}` : `(title ~ "${text}" OR text ~ "${text}")`;
-  const { pages } = await searchPages(`type = page AND ${queryText}`, 1, 1500, mode);
-  return pages[0] ?? null;
+  const numeric = /^\d+$/.test(trimmed);
+  const queryText = numeric ? `id = ${text}` : `title = "${text}"`;
+  const { pages } = await searchPages(`type = page AND ${queryText}`, 2, 1500, mode);
+  // Names can be shared by pages in different spaces. Never guess a destination.
+  const exact = pages.filter(p => numeric ? p.id === trimmed : p.title.trim() === trimmed);
+  return exact.length === 1 ? exact[0] : null;
 }
 
 // Confluence Cloud page addresses: /wiki/spaces/OPS/pages/123/Title, or ?pageId=123 from older links.

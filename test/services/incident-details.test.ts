@@ -93,7 +93,12 @@ describe('incident details for drafting: visibility (FD-033)', () => {
     appJira.mockClear();
     userJira.mockResolvedValue({ ok: false, status });
     expect(await details({ issueKey: issue.key })).toContain("couldn't find incident");
-    expect(await match({ symptom: 'Visible issue search-api' })).toContain('0 incidents in memory');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failed = await match({ symptom: 'Visible issue search-api' });
+    expect(failed).toContain("couldn't search past incidents");
+    expect(failed).not.toMatch(/0 incidents in memory|Stored|DRILL-407|FOUND/);
+    expect(failed).not.toContain(issue.key);
+    expect(log).toHaveBeenCalledWith('match-past-incident failed:', expect.any(Error));
     expect(appJira).not.toHaveBeenCalled();
 
     userJira.mockImplementation(allowed);

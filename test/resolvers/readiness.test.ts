@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { handler as mcpReadiness } from '../../src/actions/getServiceReadiness';
+import { handler as mcpResponders } from '../../src/actions/findServiceResponders';
 import checkout from '../../src/demo/drills/DRILL-101.json';
 import { handler } from '../../src/resolvers/index';
 import { getAllSettings, listAttempts, listDrills } from '../../src/services/db';
@@ -33,7 +35,7 @@ describe('Readiness tab services (FD-032)', () => {
     vi.mocked(listDrills).mockResolvedValue([
       visible,
       { ...visible, drillId: 'DRILL-404', serviceName: 'Checkout-API' },
-      { ...visible, drillId: 'DRILL-405', serviceName: 'auth-service' },
+      { ...visible, drillId: 'DRILL-405', sourceIncidentId: 'OPS-17', serviceName: 'auth-service' },
     ]);
   });
 
@@ -48,6 +50,26 @@ describe('Readiness tab services (FD-032)', () => {
     ]);
     expect(searchReadinessIssues).toHaveBeenCalledTimes(1);
     expect(listDrills).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps both MCP tools and the table aligned at the incident cap, including issues without components', async () => {
+    const recent = Array.from({ length: 51 }, (_, n) => ({
+      key: 'OPS-' + (n + 100),
+      fields: { components: [{ name: 'auth-service' }],
+        assignee: { accountId: String(n), displayName: 'Operator ' + n } },
+    }));
+    vi.mocked(searchReadinessIssues).mockResolvedValue([
+      ...recent, { key: 'OPS-16', fields: { assignee: { accountId: 'own', displayName: 'Owner' } } },
+    ]);
+    const rows = await getReadiness();
+    expect(rows.map(r => r.responderCount)).toEqual([50, 1]);
+    for (const row of rows) {
+      for (const tool of [mcpReadiness, mcpResponders]) {
+        const answer = await tool({ serviceName: row.service });
+        expect(answer).toContain('500');
+        expect(JSON.parse(answer.split('```json\n')[1].split('\n```')[0])).toEqual(row);
+      }
+    }
   });
 
   it('lists a service once when its drills differ only in letter case', async () => {

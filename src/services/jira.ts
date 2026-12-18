@@ -1,3 +1,4 @@
+import { SITE_INCIDENT_LIMIT } from '../shared/readiness';
 import { guidanceFromText } from '../shared/draft';
 import api, { getAppContext, route } from '@forge/api';
 import type { IncidentMemory } from '../shared/types';
@@ -281,21 +282,19 @@ async function runJqlSearch(
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         body: JSON.stringify({ jql, maxResults: maxResults - issues.length, fields, nextPageToken }),
       });
-      if (!res.ok) {
-        console.warn(`JQL search returned ${res.status}`);
-        return [];
-      }
+      if (!res.ok) throw new Error(`Jira search returned ${res.status}`);
       const data = (await res.json()) as { issues?: JiraIssueLike[]; nextPageToken?: string };
-      if (!Array.isArray(data.issues)) return [];
+      if (!Array.isArray(data.issues)) throw new Error('Incomplete Jira search response.');
       issues.push(...data.issues);
       nextPageToken = data.nextPageToken;
-      if (!nextPageToken || seen.has(nextPageToken)) break;
+      if (!nextPageToken) break;
+      if (seen.has(nextPageToken)) throw new Error('Jira search repeated a page.');
       seen.add(nextPageToken);
     } while (issues.length < maxResults && seen.size < 10);
     return issues.slice(0, maxResults);
   } catch (err) {
-    console.warn('runJqlSearch failed:', err);
-    return [];
+    console.warn('FireDrill: Jira search unavailable.');
+    throw new Error('Jira search is unavailable. Try again or check your project access.');
   }
 }
 
@@ -360,7 +359,7 @@ export async function listRecentIncidentIssues(
 // descriptions and postmortems for a view that only needs people and components.
 export async function searchReadinessIssues(settings: SettingsMap): Promise<JiraIssueLike[]> {
   const jql = buildIncidentJql(settings, await getSiteIssueTypes('asUser'), { onlyResolved: true });
-  return runJqlSearch(jql, 500, 'asUser', ['assignee', 'components']);
+  return runJqlSearch(jql, SITE_INCIDENT_LIMIT, 'asUser', ['assignee', 'components']);
 }
 
 export async function searchResolvedServiceIssues(

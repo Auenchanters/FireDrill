@@ -110,7 +110,7 @@ describe('Jira visibility in incident memory (FD-025)', () => {
     vi.mocked(searchResolvedIncidents).mockResolvedValue([visible]);
     vi.mocked(listDrills).mockResolvedValue([{ ...reviewed, sourceIncidentId: 'OTHER-1' }]);
     expect(await listMergedIncidents(mode)).toEqual([visible]);
-    expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
+    expect(listDrills).toHaveBeenCalledWith({ status: 'published', includeRetired: true });
   });
 
   it('chooses the highest numbered published drill for the visible source, even with a newer draft in memory', async () => {

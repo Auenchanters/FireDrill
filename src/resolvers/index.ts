@@ -3,7 +3,7 @@ import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { applyChoice, startState } from '../shared/engine';
 import { matchIncidents } from '../shared/matcher';
-import { readiness } from '../shared/readiness';
+import { loadReadiness } from '../services/readiness';
 import { scoreAttempt, skippedGuidance } from '../shared/score';
 import { validateScenario } from '../shared/validate';
 import type {
@@ -16,16 +16,15 @@ import type {
 import {
   getAllSettings,
   insertAttempt,
-  listAttempts,
-  publishDrill,
+  changeDrillStatus,
   setSetting,
 } from '../services/db';
-import { clearDemo, getAllDemoServices, loadDemo } from '../services/demo';
+import { clearDemo, loadDemo } from '../services/demo';
 import { draftDrillFromIncident } from '../services/drafting';
+import { findConfluencePage } from '../services/confluence';
 import { isJudgeEdition } from '../services/editionFlags';
 import {
   getRespondersForService,
-  readinessResponders,
   listMergedIncidents,
 } from '../services/incidents';
 import {
@@ -79,8 +78,9 @@ resolver.define('getContextInfo', async ({ context }) => {
 });
 
 resolver.define('listDrills', async ({ payload }) => {
-  const p = (payload ?? {}) as { status?: 'draft' | 'published'; service?: string };
-  if (p.status !== undefined && !['draft', 'published'].includes(p.status)) throw new Error('Invalid drill status.');
+  const p = (payload ?? {}) as { status?: DrillScenario['status']; service?: string };
+  if (p.status === 'retired') await requireAdmin();
+  if (p.status !== undefined && !['draft', 'published', 'retired'].includes(p.status)) throw new Error('Invalid drill status.');
   if (p.service !== undefined && (typeof p.service !== 'string' || p.service.length > 255)) throw new Error('Invalid service.');
   return listDrills({ status: p.status, service: p.service });
 });
@@ -92,6 +92,27 @@ resolver.define('getDrill', async ({ payload }) => {
     throw new Error(`Drill '${drillId}' not found.`);
   }
   return drill;
+});
+
+// Return identifiers, never caller-supplied URLs. Recheck visibility at click time.
+resolver.define('resolveSource', async ({ payload }) => {
+  const p = (payload ?? {}) as { kind?: string; issueKey?: string; drillId?: string };
+  if (p.kind === 'issue' && validIssueKey(p.issueKey)) {
+    const issue = await getJiraIssue(p.issueKey, 'asUser');
+    if (!issue || issue.key.toUpperCase() !== p.issueKey.toUpperCase() ||
+        !isIncident(issue, await getAllSettings())) return null;
+    return { kind: 'issue', id: issue.key };
+  }
+  if (!isJudgeEdition() || (p.kind !== 'runbook' && p.kind !== 'postmortem')) return null;
+  const drill = await getDrill(p.drillId);
+  if (!drill || sampleSource(drill)) return null;
+  // visibleDrill already verified the originating page using the caller's permissions.
+  if (p.kind === 'postmortem') return drill.sourcePageId ? { kind: 'page', id: drill.sourcePageId } : null;
+  const ref = drill.runbookRef?.trim();
+  if (!ref) return null;
+  const page = await findConfluencePage(ref);
+  if (!page || !/^\d+$/.test(page.id) || (page.id !== ref && page.title.trim() !== ref)) return null;
+  return { kind: 'page', id: page.id };
 });
 
 resolver.define('startAttempt', async ({ payload }) => {
@@ -118,7 +139,8 @@ resolver.define('choose', async ({ payload }) => {
 });
 
 resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
-  const { drillId, state } = (payload ?? {}) as {
+  const { drillId, state, preview } = (payload ?? {}) as {
+    preview?: boolean;
     drillId: string;
     state: PlayState;
   };
@@ -153,21 +175,28 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
   };
   // A draft preview is a review, not practice: once the draft is published under the same ID,
   // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
-  if (drill.status === 'published') await insertAttempt(attempt);
+  // A draft may have been published in a different tab during the preview.
+  // This flag can only suppress a write, never authorize one.
+  if (drill.status === 'published' && preview !== true) await insertAttempt(attempt);
 
   const skippedKnowledge = skippedGuidance(drill, replayed);
 
   const responders = await getRespondersForService(drill.serviceName, {
     allowGraph: true,
     cloudId: context.cloudId,
+  }).catch(() => {
+    // Retrying a saved attempt solely to look up contacts would record it twice.
+    console.warn('FireDrill: incident contacts unavailable for the drill results.');
+    return null;
   });
-  const whoToAsk = responders
+  const whoToAsk = (responders ?? [])
     .filter(r => r.isDemo === sampleSource(drill))
     .map((r) => r.displayName)
     .sort((a, b) => a.localeCompare(b));
 
   return {
     attempt,
+    ...(responders === null ? { contactsUnavailable: true } : {}),
     deductions: scored.deductions,
     skippedKnowledge,
     whoToAsk,
@@ -188,6 +217,7 @@ resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; erro
   const { drillId } = (payload ?? {}) as { drillId?: string };
   const drill = drillId ? await getDrill(drillId) : null;
   if (!drill) return { ok: false };
+  if (drill.status !== 'draft') return { ok: false, errors: ['Only a current draft can be published.'] };
   if (!sampleSource(drill)) {
     const [issue, settings] = await Promise.all([
       getJiraIssue(drill.sourceIncidentId, 'asUser'), getAllSettings(),
@@ -200,40 +230,21 @@ resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; erro
   // A published drill feeds Live Mode comments and MCP answers, so check it here too.
   const validation = validateScenario(drill);
   if (!validation.ok) return { ok: false, errors: validation.errors };
-  const ok = await publishDrill(drill.drillId);
+  const ok = await changeDrillStatus(drill, 'publish');
   return { ok };
+});
+
+resolver.define('retireDrill', async ({ payload }) => {
+  await requireAdmin();
+  const drill = await getDrill((payload as { drillId?: string } | undefined)?.drillId);
+  if (!drill || drill.status !== 'published' || drill.createdBy === 'demo') return { ok: false };
+  return { ok: await changeDrillStatus(drill, 'retire') };
 });
 
 resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
   const { service } = (payload ?? {}) as { service?: string };
   if (service !== undefined && (typeof service !== 'string' || service.length > 255)) throw new Error('Invalid service.');
-  const [settings, drills] = await Promise.all([
-    getAllSettings(),
-    listDrills({ status: 'published' }),
-  ]);
-
-  // readiness() ignores letter case, so list each service once under its first spelling.
-  const byName = new Map<string, string>();
-  for (const name of [
-    ...drills.map((d) => d.serviceName),
-    ...(settings.demoMode ? getAllDemoServices() : []),
-  ]) {
-    const key = name.toLowerCase();
-    if (!byName.has(key)) byName.set(key, name);
-  }
-  const serviceList = service
-    ? [service]
-    : Array.from(byName.values()).sort((a, b) => a.localeCompare(b));
-
-  if (serviceList.length === 0) return [];
-
-  const publishedIds = drills.map((d) => d.drillId);
-  const [attempts, teams] = await Promise.all([
-    publishedIds.length ? listAttempts({ drillIds: publishedIds }) : [],
-    readinessResponders(serviceList, settings, drills, context.cloudId),
-  ]);
-  const now = new Date();
-  return serviceList.map((svc, index) => readiness(svc, teams[index], attempts, drills, now));
+  return loadReadiness(service, context.cloudId);
 });
 
 resolver.define('getIssueMatch', async ({ payload }) => {

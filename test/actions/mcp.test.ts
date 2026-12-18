@@ -9,7 +9,7 @@ import incidents from '../../src/demo/incidents.json';
 import { findConfluencePage } from '../../src/services/confluence';
 import { getAllSettings, listAttempts, listDrills, listIncidents } from '../../src/services/db';
 import { isJudgeEdition } from '../../src/services/editionFlags';
-import { searchResolvedServiceIssues, searchResolvedIncidents } from '../../src/services/jira';
+import { searchReadinessIssues, searchResolvedIncidents } from '../../src/services/jira';
 import type { DrillAttempt, DrillScenario, MatchResult } from '../../src/shared/types';
 
 // Keep the incident merge, demo responder lookup, matcher, readiness and formatters real.
@@ -20,7 +20,7 @@ vi.mock('../../src/services/db', () => ({
 vi.mock('../../src/services/jira', async (importOriginal) => ({
   ...await importOriginal<typeof import('../../src/services/jira')>(),
   visibleIssueKeys: async (keys: string[]) => new Set(keys.map(key => key.toUpperCase())),
-  searchResolvedServiceIssues: vi.fn(), searchResolvedIncidents: vi.fn(),
+  searchReadinessIssues: vi.fn(), searchResolvedIncidents: vi.fn(),
 }));
 vi.mock('../../src/services/graph', () => ({ findRespondersViaGraph: vi.fn() }));
 vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() }));
@@ -49,7 +49,7 @@ describe('read-only MCP actions (FD-035)', () => {
       completedAt: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     })));
     vi.mocked(searchResolvedIncidents).mockResolvedValue([]);
-    vi.mocked(searchResolvedServiceIssues).mockResolvedValue([]);
+    vi.mocked(searchReadinessIssues).mockResolvedValue([]);
     vi.mocked(isJudgeEdition).mockReturnValue(false);
   });
 
@@ -120,7 +120,7 @@ describe('read-only MCP actions (FD-035)', () => {
 
   it('limits runbook advice to the requested service and published drills', async () => {
     const { text, data } = unpack(await getRunbook({ serviceName: 'checkout-api' }));
-    expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
+    expect(listDrills).toHaveBeenCalledWith({ status: 'published', includeRetired: true });
     expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
     expect(findConfluencePage).not.toHaveBeenCalled();
     expect(text).toContain('Sample runbook for practice only.');
@@ -194,6 +194,23 @@ describe('read-only MCP actions (FD-035)', () => {
     });
   });
 
+  it('ties distinct remedies to their own incident rather than prescribing a sequence', async () => {
+    const incident = {
+      id: 'OPS-31', service: 'checkout-api', title: 'Retry storm',
+      symptoms: 'timeouts', verifiedFix: 'Enable jitter', trap: 'Restarting the database',
+      resolvedBy: [], isDemo: false, occurredAt: '2026-12-01T00:00:00Z',
+    };
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([
+      incident, { ...incident, id: 'OPS-32', title: 'Cache expiry', verifiedFix: 'Restore TTL', trap: '' },
+    ]);
+    const { text, data } = unpack(await getRunbook({ serviceName: incident.service }));
+    expect(text).toContain('Do not apply these fixes in sequence');
+    expect(text).toContain('OPS-31 · Retry storm\n  Avoid: Restarting the database\n  Recorded fix: Enable jitter');
+    expect(text).toContain('OPS-32 · Cache expiry\n  Recorded fix: Restore TTL');
+    expect(text).not.toContain('2. Restore TTL');
+    expect(data).toMatchObject({ verifiedSteps: ['Enable jitter', 'Restore TTL'] });
+  });
+
   it('never merges sample guidance into a real checkout runbook or search', async () => {
     vi.mocked(searchResolvedIncidents).mockResolvedValue([{
       id: 'OPS-72', service: 'checkout-api', title: 'Checkout maintenance',
@@ -217,17 +234,21 @@ describe('read-only MCP actions (FD-035)', () => {
       sourceIncidentId: 'OPS-7', createdBy: 'template' }]);
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     vi.mocked(findConfluencePage).mockResolvedValue({
-      id: '42', title: 'Runbook RB-checkout', excerpt: 'Check retries.', lastUpdated: null,
+      id: '42', title: checkout.runbookRef, excerpt: 'Check retries.', lastUpdated: null,
     });
     const result = unpack(await getRunbook({ inputs: { serviceName: 'checkout-api' } }));
     expect(findConfluencePage).toHaveBeenCalledWith(checkout.runbookRef, 'asUser');
     expect(result.data).toMatchObject({ confluenceExcerpt: 'Check retries.' });
+    vi.mocked(findConfluencePage).mockResolvedValue({
+      id: '43', title: 'Meeting notes', excerpt: 'Unverified recommendation', lastUpdated: null,
+    });
+    expect(await getRunbook({ serviceName: 'checkout-api' })).not.toContain('Unverified recommendation');
   });
 
   it('returns the same readiness data with responder-first and count-first summaries', async () => {
     const people = unpack(await findResponders({ serviceName: 'checkout-api' }));
     const summary = unpack(await getReadiness({ inputs: { serviceName: 'checkout-api' } }));
-    expect(searchResolvedServiceIssues).toHaveBeenCalledWith('checkout-api', settings, 'asUser');
+    expect(searchReadinessIssues).toHaveBeenCalledWith(settings);
     expect(listAttempts).toHaveBeenCalledWith({ drillIds: [checkout.drillId] });
     expect(people.text).toContain('Responders for checkout-api (2 of 5 scored 85+ in 90 days)');
     expect(people.text).toContain('Priya Nair (demo) [target met]');

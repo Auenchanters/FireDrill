@@ -1,4 +1,5 @@
 import { readablePages, sampleSource } from './access';
+import { SERVICE_INCIDENT_LIMIT } from '../shared/readiness';
 import { draftWarning } from '../shared/draft';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
 import { type SettingsMap, getAllSettings, listDrills, listIncidents as listDbIncidents } from './db';
@@ -65,6 +66,7 @@ export async function listMergedIncidents(
   mode: AuthMode = 'asUser',
   publishedDrills?: readonly DrillScenario[],
   project?: string,
+  withdrawnSources: readonly string[] = [],
 ): Promise<IncidentMemory[]> {
   const settings = await getAllSettings();
   // The current search defines visibility for this caller, even when it returns
@@ -76,12 +78,19 @@ export async function listMergedIncidents(
 
   const [snapshots, drills] = await Promise.all([
     listDbIncidents(),
-    publishedDrills ?? listDrills({ status: 'published' }),
+    publishedDrills ?? listDrills({ status: 'published', includeRetired: true }),
   ]);
   const published = publishedDrillsBySource(publishedDrills
     ? drills
     : await readablePages(drills, mode === 'asUser'));
-  const visible = new Map(jiraIncidents.map((incident) => [incident.id, incident]));
+  // A retired real source must not reappear through the raw Jira description.
+  // A reviewed newer publication restores eligibility for the same source.
+  const withdrawn = new Set(withdrawnSources);
+  for (const d of drills) {
+    if (d.status === 'retired' && !sampleSource(d)) withdrawn.add(d.sourceIncidentId.toUpperCase());
+  }
+  for (const d of published.values()) if (!sampleSource(d)) withdrawn.delete(d.sourceIncidentId.toUpperCase());
+  const visible = new Map(jiraIncidents.filter(i => !withdrawn.has((i.jiraIssueKey ?? i.id).toUpperCase())).map((incident) => [incident.id, incident]));
   const previous = new Map<string, IncidentMemory>();
   for (const saved of snapshots) {
     if (saved.isDemo) {
@@ -177,7 +186,7 @@ export async function readinessResponders(services: string[], settings: Settings
     let used = false;
     for (const name of new Set(names)) {
       const group = name && groups.get(name.trim().toLowerCase());
-      if (group && group.length < 50) {
+      if (group && group.length < SERVICE_INCIDENT_LIMIT) {
         group.push(issue);
         used = true;
       }

@@ -48,7 +48,11 @@ vi.mock('@forge/sql', async (importActual) => {
           bindParams(...values) { params = values; return statement; },
           async execute() {
             try {
-              return { rows: world.db.prepare(toSqlite(query)).all(...params) };
+              const statement = world.db.prepare(toSqlite(query));
+              if (/^UPDATE drills SET status/.test(query)) {
+                return { rows: { affectedRows: statement.run(...params).changes } };
+              }
+              return { rows: statement.all(...params) };
             } catch (err) {
               if (!/UNIQUE constraint/.test(err.message)) throw err;
               if (err.message.includes('drills.drill_id')) world.drillCollisions += 1;
@@ -78,6 +82,7 @@ vi.mock('@forge/api', () => {
     }
     if (path === '/rest/api/3/issuetype') return ok([{ name: 'Bug' }, { name: 'Task' }]);
     if (path === '/rest/api/3/search/jql') {
+      if (world.searchFailure) return { ok: false, status: world.searchFailure };
       const { jql } = JSON.parse(init.body);
       const keys = /^key in \((.+)\)$/.exec(jql)?.[1].split(',');
       if (keys) return ok({ issues: keys.filter(k => canRead(k) && world.issues.has(k)).map(key => ({ key })) });
@@ -161,7 +166,7 @@ describe('judge walkthrough, end to end', () => {
     site += 1;
     Object.assign(world, {
       admins: new Set([judge.accountId, 'judge-2', 'player-2']),
-      history: new Set(), failHistory: false,
+      history: new Set(), failHistory: false, searchFailure: 0,
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
       links: new Map(), confluence: vi.fn(async () => ({ ok: false, status: 403 })),
       afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
@@ -297,6 +302,11 @@ describe('judge walkthrough, end to end', () => {
     expect(await listAttempts()).toEqual([]);
     expect(await call('publishDrill', { drillId })).toEqual({ ok: true });
 
+    // A separate preview tab submitted the same draft path after publication.
+    const late = await call('finishAttempt', { drillId, state: { path: ['c1a','c2b','c3a'] }, preview: true });
+    expect(late.attempt.score).toBe(100);
+    expect(await listAttempts()).toEqual([]);
+
     const [before] = await call('getReadiness');
     expect(before.responders).toEqual([expect.objectContaining({ ...judge, drilled: false })]);
     expect(before.lastDrillAt).toBeNull();
@@ -305,6 +315,16 @@ describe('judge walkthrough, end to end', () => {
     await play(drillId, ['c1a', 'c2b', 'c3a']);
     const [after] = await call('getReadiness');
     expect(after.responders).toEqual([expect.objectContaining({ ...judge, drilled: true })]);
+  });
+
+  it('still returns the saved result when the optional contact lookup fails', async () => {
+    const source = createBug(43, summary, { done: true, body: description });
+    const draft = await call('draftDrillFromIncident', { issueKey: source });
+    await call('publishDrill', draft);
+    world.db.exec('DROP TABLE settings'); // contact lookup needs settings, direct issue access does not
+    const result = await play(draft.drillId, ['c1a', 'c2b', 'c3a']);
+    expect(result).toMatchObject({ contactsUnavailable: true, whoToAsk: [], attempt: { score: 100 } });
+    expect(await listAttempts()).toHaveLength(1);
   });
 
   it('refuses to publish a draft that fails validation, whoever calls the resolver (audit 15 Dec)', async () => {
@@ -384,10 +404,26 @@ describe('judge walkthrough, end to end', () => {
       verifiedFixSummary: 'Restore the index.', doNotRepeatWarning: expect.stringContaining('Clear every cache.'),
     });
     expect(await call('publishDrill', result)).toEqual({ ok: true });
+    const destination = { kind: 'postmortem', drillId: result.drillId };
+    expect(await call('resolveSource', destination)).toEqual({ kind: 'page', id: '875' });
     world.confluence.mockResolvedValue({ ok: false, status: 403 });
+    expect(await call('resolveSource', destination)).toBeNull();
     expect(await call('listDrills')).toEqual([]);
     await expect(call('getDrill', result)).rejects.toThrow('not found');
     expect(await getRunbook({ serviceName: 'promo-api' })).not.toContain('Restore the index.');
+  });
+
+  it('keeps retired Jira guidance out of MCP after linked page access is lost', async () => {
+    const key = createBug(110, summary, { done: true, body: description });
+    const draft = await call('draftDrillFromIncident', { issueKey: key });
+    await call('publishDrill', draft);
+    await call('retireDrill', draft);
+    const row = world.db.prepare('SELECT json FROM drills WHERE drill_id = ?').get(draft.drillId);
+    world.db.prepare('UPDATE drills SET json = ? WHERE drill_id = ?')
+      .run(JSON.stringify({ ...JSON.parse(row.json), sourcePageId: '875' }), draft.drillId);
+    world.confluence.mockResolvedValue({ ok: false, status: 403 });
+    expect(await getRunbook({ serviceName: 'search-api' })).not.toContain('products_v41');
+    expect(actionData(await matchPastIncident({ symptom: followUp }))).toEqual([]);
   });
 
   it('refuses unresolved and unmarked sources even when the caller can administer Jira', async () => {
@@ -566,6 +602,73 @@ describe('judge walkthrough, end to end', () => {
       expect((await call('getReadiness', { service: serviceName }))[0].responders).toEqual([]);
     });
     expect((await loadIncidentDetails(source)).incident.drillId).toBe(drillId);
+  });
+
+  it.each([429, 503])('reports Jira search failures without falling back to samples (%s)', async status => {
+    const key = createBug(80, followUp);
+    await call('loadDemoDrills');
+    world.searchFailure = status;
+    for (const operation of ['listIncidentIssues', 'getIssueMatch', 'getReadiness']) {
+      await expect(call(operation, { issueKey: key })).rejects.toThrow('Jira search is unavailable');
+    }
+    world.searchFailure = 0;
+    expect(await call('listIncidentIssues')).toMatchObject([{ key }]);
+  });
+
+  it('retires a live version without resurrecting guidance or erasing attempts', async () => {
+    const source = createBug(96, summary, { done: true, body: description });
+    const first = await call('draftDrillFromIncident', { issueKey: source });
+    expect(await call('publishDrill', first)).toEqual({ ok: true });
+    await play(first.drillId, ['c1a', 'c2b', 'c3a']);
+    const second = await call('draftDrillFromIncident', { issueKey: source });
+    expect(await call('retireDrill', second)).toEqual({ ok: false });
+    await expect(call('retireDrill', first, 'regular')).rejects.toThrow('administrator');
+    expect(await call('publishDrill', second)).toEqual({ ok: true });
+    await expect(call('startAttempt', first)).rejects.toThrow('not found');
+    expect((await call('listDrills')).map(d => d.drillId)).toEqual([second.drillId]);
+    const inProgress = await call('startAttempt', second);
+    const results = await Promise.all([call('retireDrill', second), call('retireDrill', second)]);
+    expect(results.filter(r => r.ok)).toHaveLength(1);
+    expect(await call('publishDrill', second)).toMatchObject({ ok: false });
+    await expect(call('finishAttempt', { ...second, state: inProgress })).rejects.toThrow('not found');
+    await expect(call('listDrills', { status: 'retired' }, 'regular')).rejects.toThrow('administrator');
+    expect(await call('listDrills', { status: 'retired' })).toMatchObject([
+      { drillId: first.drillId, superseded: true }, { drillId: second.drillId, retiredAt: expect.any(String) },
+    ]);
+    expect(await call('listDrills')).toEqual([]);
+    expect(await call('getReadiness')).toEqual([]);
+    expect(await listAttempts()).toHaveLength(1);
+    const issueKey = createBug(97, followUp);
+    expect((await call('getIssueMatch', { issueKey })).matches).toEqual([]);
+    expect(actionData(await matchPastIncident({ symptom: followUp }))).toEqual([]);
+    expect(await getRunbook({ serviceName: 'search-api' })).not.toContain('products_v41');
+    await call('saveSettings', { automaticComments: true });
+    await liveMode({ issueKey });
+    expect(world.comments).toEqual([]);
+    const third = await call('draftDrillFromIncident', { issueKey: source });
+    expect(await call('publishDrill', third)).toEqual({ ok: true });
+    expect((await call('getIssueMatch', { issueKey })).matches[0].drillId).toBe(third.drillId);
+  });
+
+  it('links a runbook only to an exact accessible page in the Judge edition', async () => {
+    const source = createBug(112, summary, { done: true, body: description });
+    const draft = await saveDraftScenario(source, { ...checkoutDrill, runbookRef: 'Database recovery' }, 'template');
+    const target = { kind: 'runbook', drillId: draft.drillId };
+    const page = title => ({ ok: true, json: async () => ({ results: [{ id: '812', title }] }) });
+    world.confluence.mockResolvedValue(page('Database recovery notes'));
+    expect(await call('resolveSource', target)).toBeNull();
+    world.confluence.mockResolvedValue(page('Database recovery'));
+    expect(await call('resolveSource', target)).toEqual(isJudgeEdition() ? { kind: 'page', id: '812' } : null);
+    if (!isJudgeEdition()) expect(world.confluence).not.toHaveBeenCalled();
+  });
+
+  it('resolves only currently visible incident destinations', async () => {
+    const issueKey = createBug(98, summary, { done: true, body: description });
+    const request = { kind: 'issue', issueKey };
+    expect(await call('resolveSource', request)).toEqual({ kind: 'issue', id: issueKey });
+    expect(await call('resolveSource', { ...request, issueKey: '/browse/OPS-1' })).toBeNull();
+    world.projectReaders.set('OPS', new Set());
+    expect(await call('resolveSource', request)).toBeNull();
   });
 
   it('switches incident guidance only when a replacement is published (FD-025 / FD-033)', async () => {

@@ -1,3 +1,4 @@
+import { READINESS_SCOPE } from './readiness';
 import { READY_SCORE } from './score';
 import type { MatchResult, ServiceReadiness } from './types';
 
@@ -85,17 +86,18 @@ export function formatReadinessSummary(r: ServiceReadiness): string {
     `${r.responders.some(p => p.isDemo) ? 'Sample data. ' : ''}Readiness for ${r.service}: ${r.drilledCount} of ${r.responderCount} responders scored ${READY_SCORE}+ in the last 90 days.`,
     `Published drills: ${drillText}. Last drill: ${r.lastDrillAt ?? 'never'}.`,
     `Responders: ${responderList}.`,
+    READINESS_SCOPE,
   ].join('\n');
 }
 
 export function formatRespondersSummary(r: ServiceReadiness): string {
   if (r.responders.length === 0) {
-    return `No responders recorded yet for ${r.service}.`;
+    return `No responders found for ${r.service}. ${READINESS_SCOPE}`;
   }
   const names = r.responders
     .map((p) => `${p.displayName}${p.drilled ? ' [target met]' : ''}`)
     .join(', ');
-  return `${r.responders.some(p => p.isDemo) ? 'Sample data. ' : ''}Responders for ${r.service} (${r.drilledCount} of ${r.responderCount} scored ${READY_SCORE}+ in 90 days): ${names}.`;
+  return `${r.responders.some(p => p.isDemo) ? 'Sample data. ' : ''}Responders for ${r.service} (${r.drilledCount} of ${r.responderCount} scored ${READY_SCORE}+ in 90 days): ${names}.\n${READINESS_SCOPE}`;
 }
 
 export function formatRunbookSummary(input: {
@@ -103,7 +105,19 @@ export function formatRunbookSummary(input: {
   verifiedSteps: string[];
   knownTraps: string[];
   runbookRef?: string;
+  cases?: { source: string; symptom: string; fix: string; trap: string; ref?: string }[];
 }): string {
+  if (input.cases && input.cases.length > 1) {
+    return [
+      `Past resolutions for ${input.service}. Match the symptoms before choosing a remedy. Do not apply these fixes in sequence.`,
+      ...input.cases.map(c => [
+        `- ${c.source} · ${c.symptom}`,
+        c.trap && `  Avoid: ${c.trap}`,
+        c.fix && `  Recorded fix: ${c.fix}`,
+        c.ref && `  Reference: ${c.ref}`,
+      ].filter(Boolean).join('\n')),
+    ].join('\n');
+  }
   const ref = input.runbookRef ? ` (${input.runbookRef})` : '';
   const steps =
     input.verifiedSteps.length > 0

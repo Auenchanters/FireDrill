@@ -12,7 +12,7 @@ const VALID_CHOICE_TYPES = new Set<ChoiceType>([
   'cascade_trap',
   'root_fix',
 ]);
-const VALID_STATUSES = new Set(['draft', 'published']);
+const VALID_STATUSES = new Set(['draft', 'published', 'retired']);
 const VALID_CREATED_BY = new Set(['demo', 'template', 'human', 'rovo']);
 // nextDrillId keeps counting past DRILL-9999; the database column holds up to 10 digits.
 const DRILL_ID_RE = /^DRILL-\d{3,10}$/;
@@ -112,7 +112,7 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
   if (
     (typeof input.status !== 'string' || !VALID_STATUSES.has(input.status))
   ) {
-    errors.push("Field 'status' must be 'draft' or 'published'.");
+    errors.push("Field 'status' must be 'draft', 'published' or 'retired'.");
     shapeOk = false;
   }
 

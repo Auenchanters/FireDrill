@@ -6,6 +6,10 @@ import type {
   ServiceReadiness,
 } from './types';
 
+export const SITE_INCIDENT_LIMIT = 500;
+export const SERVICE_INCIDENT_LIMIT = 50;
+export const READINESS_SCOPE = `Jira coverage uses up to ${SERVICE_INCIDENT_LIMIT} incidents per service from the ${SITE_INCIDENT_LIMIT} most recently resolved incidents you can view across this site. Older assignments may be missing.`;
+
 const NINETY_DAYS_MS = 90 * 24 * 60 * 60 * 1000;
 
 export function readiness(

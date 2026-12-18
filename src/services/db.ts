@@ -1,4 +1,5 @@
-import sql, { migrationRunner } from '@forge/sql';
+import { versions } from '../shared/lifecycle';
+import sql, { migrationRunner, type UpdateQueryResponse } from '@forge/sql';
 import type {
   Band,
   DrillAttempt,
@@ -176,18 +177,19 @@ async function insertNew(query: string, params: unknown[]): Promise<boolean> {
 
 export async function getDrill(id: string): Promise<DrillScenario | null> {
   await runMigrations();
-  const res = await sql
-    .prepare<DrillRow>('SELECT drill_id, json FROM drills WHERE drill_id = ?')
-    .bindParams(id)
-    .execute();
-  if (res.rows.length === 0) return null;
-  return parseDrillRow(res.rows[0]);
+  // Resolve the whole source lineage, even when newer versions changed service.
+  const res = await sql.prepare<DrillRow>(
+    'SELECT drill_id, json FROM drills WHERE source_id = (SELECT source_id FROM drills WHERE drill_id = ?)',
+  ).bindParams(id).execute();
+  return versions(res.rows.flatMap(row => parseDrillRow(row) ?? [])).find(d => d.drillId === id) ?? null;
 }
 
 // One unreadable row must not take down the Library, Readiness and MCP answers with it.
 function parseDrillRow(row: DrillRow): DrillScenario | null {
   const drill = safeJsonParse<DrillScenario | null>(row.json, null);
-  if (!drill || typeof drill !== 'object') {
+  if (!drill || typeof drill !== 'object' || drill.drillId !== row.drill_id ||
+      typeof drill.sourceIncidentId !== 'string' || typeof drill.serviceName !== 'string' ||
+      !['published', 'draft', 'retired'].includes(drill.status)) {
     console.warn(`Skipping drill ${row.drill_id}: its stored JSON cannot be read.`);
     return null;
   }
@@ -195,30 +197,20 @@ function parseDrillRow(row: DrillRow): DrillScenario | null {
 }
 
 export async function listDrills(filter?: {
-  status?: 'draft' | 'published';
+  status?: DrillScenario['status'];
   service?: string;
+  includeRetired?: boolean;
 }): Promise<DrillScenario[]> {
   await runMigrations();
-  const clauses: string[] = [];
-  const params: unknown[] = [];
-
-  if (filter?.status) {
-    clauses.push('status = ?');
-    params.push(filter.status);
-  }
-  if (filter?.service) {
-    clauses.push('service = ?');
-    params.push(filter.service);
-  }
-
-  const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-  const stmt = sql.prepare<DrillRow>(
-    `SELECT drill_id, json FROM drills ${where} ORDER BY drill_id ASC`,
-  );
-  if (params.length > 0) stmt.bindParams(...params);
-  const res = await stmt.execute();
-  return res.rows.flatMap((r) => parseDrillRow(r) ?? [])
-    .sort((a, b) => a.drillId.localeCompare(b.drillId, 'en', { numeric: true }));
+  // Apply the service and status filters after version selection. Otherwise a
+  // service rename or a retirement could bring back an obsolete publication.
+  const res = await sql.prepare<DrillRow>('SELECT drill_id, json FROM drills ORDER BY drill_id ASC').execute();
+  const rows = versions(res.rows.flatMap(row => parseDrillRow(row) ?? []));
+  return rows.filter(d =>
+    (!filter?.service || d.serviceName.toLowerCase() === filter.service.toLowerCase()) &&
+    (d.status === 'retired'
+      ? filter?.status === 'retired' || !!filter?.includeRetired
+      : !filter?.status || d.status === filter.status));
 }
 
 const INSERT_DRILL = `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
@@ -261,13 +253,18 @@ export async function upsertDrill(s: DrillScenario): Promise<void> {
     .execute();
 }
 
-export async function publishDrill(id: string): Promise<boolean> {
-  await runMigrations();
-  const existing = await getDrill(id);
-  if (!existing) return false;
-  const published: DrillScenario = { ...existing, status: 'published' };
-  await upsertDrill(published);
-  return true;
+// A single conditional write prevents stale Publish requests from reviving a
+// withdrawn drill. Keep attempts and the reviewed scenario intact for audit.
+export async function changeDrillStatus(drill: DrillScenario, action: 'publish' | 'retire'): Promise<boolean> {
+  const from = action === 'publish' ? 'draft' : 'published';
+  if (drill.status !== from || drill.createdBy === 'demo') return false;
+  const now = new Date().toISOString();
+  const status = action === 'publish' ? 'published' : 'retired';
+  const next = { ...drill, status, ...(status === 'retired' ? { retiredAt: now } : {}) };
+  const result = await sql.prepare<UpdateQueryResponse>(
+    'UPDATE drills SET status = ?, json = ?, updated_at = ? WHERE drill_id = ? AND status = ?',
+  ).bindParams(status, JSON.stringify(next), now, drill.drillId, from).execute();
+  return result.rows.affectedRows === 1;
 }
 
 // The sample drills use the lowest IDs (BLUEPRINT section 21). New drafts start above them, so loading

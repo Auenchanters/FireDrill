@@ -25,17 +25,21 @@ export async function readablePages(drills: readonly StoredDrill[], asUser = tru
 // source exactly like a missing drill, even for administrators.
 export async function visibleDrills(filter?: Parameters<typeof listDrills>[0]): Promise<DrillScenario[]> {
   const [drills, settings] = await Promise.all([listDrills(filter), getAllSettings()]);
+  return filterVisibleDrills(drills, settings.demoMode);
+}
+
+export async function filterVisibleDrills(drills: DrillScenario[], demoMode: boolean): Promise<DrillScenario[]> {
   const sources = drills.filter(d => !sampleSource(d)).map(d => d.sourceIncidentId);
   const visible = sources.length ? await visibleIssueKeys(sources) : new Set<string>();
   return readablePages(drills.filter(d => sampleSource(d)
-    ? d.createdBy !== 'demo' || settings.demoMode
+    ? d.createdBy !== 'demo' || demoMode
     : visible.has(d.sourceIncidentId.toUpperCase())));
 }
 
 export async function visibleDrill(id: unknown): Promise<DrillScenario | null> {
   if (typeof id !== 'string' || !/^DRILL-\d{3,10}$/.test(id)) return null;
   const drill = await getDrill(id);
-  if (!drill) return null;
+  if (!drill || drill.status === 'retired') return null;
   if (drill.createdBy === 'demo') return (await getAllSettings()).demoMode ? drill : null;
   if (sampleSource(drill)) return drill;
   if (!(await readablePages([drill])).length) return null;

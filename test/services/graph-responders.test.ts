@@ -62,8 +62,10 @@ describe('resolved incident responders (FD-004)', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('reaches Graph from a real action using one resolved, component-filtered user search', async () => {
-    userJira.mockImplementation(jiraWith([issue('123'), issue('124', 'b', 'Bea')]));
+  it('reaches Graph from a real action using the same resolved issues as the Readiness tab', async () => {
+    const records = [issue('123'), issue('124', 'b', 'Bea')];
+    for (const record of records) record.fields!.components = [{ name: service }];
+    userJira.mockImplementation(jiraWith([...records, issue('125', 'c', 'Unrelated')]));
     graph.mockResolvedValue(ok({
       data: {
         objects: [
@@ -81,8 +83,9 @@ describe('resolved incident responders (FD-004)', () => {
     const searches = userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql');
     expect(searches).toHaveLength(1);
     expect(JSON.parse(searches[0][1].body)).toMatchObject({
-      jql: '(labels = "incident") AND statusCategory = Done AND component = "search-api" ORDER BY resolved DESC',
-      maxResults: 50,
+      jql: '(labels = "incident") AND statusCategory = Done ORDER BY resolved DESC',
+      fields: ['assignee', 'components'],
+      maxResults: 500,
     });
     expect(appJira).not.toHaveBeenCalled();
     expect(graph).toHaveBeenCalledTimes(1);

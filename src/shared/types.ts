@@ -39,7 +39,10 @@ export interface DrillScenario {
   verifiedFixSummary: string;
   doNotRepeatWarning: string;
   runbookRef?: string;              // 'RB-checkout step 4' or a Confluence page id
-  status: 'draft' | 'published';
+  status: 'draft' | 'published' | 'retired';
+  sourcePageId?: string; // Access-checked Confluence source, separate from the runbook.
+  superseded?: boolean; // Computed on read, never a caller-controlled transition.
+  retiredAt?: string;
   createdBy: 'demo' | 'template' | 'human' | 'rovo'; // 'rovo': drafts saved before 14 Dec 2026, read only
   createdAt: string;                // ISO
 }
@@ -74,6 +77,7 @@ export interface DrillAttempt {
 }
 
 export interface Debrief {
+  contactsUnavailable?: boolean;
   attempt: DrillAttempt;
   deductions: { points: number; reason: string }[];   // e.g. { points: -25, reason: 'Trap: Restart the primary database' }
   skippedKnowledge: string | null;  // e.g. 'Runbook RB-checkout step 2: check retry pattern before restarting anything'

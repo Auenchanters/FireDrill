@@ -2,10 +2,7 @@ import {
   formatActionOutput,
   formatReadinessSummary,
 } from '../shared/format';
-import { readiness } from '../shared/readiness';
-import { visibleDrills as listDrills } from '../services/access';
-import { listAttempts } from '../services/db';
-import { getRespondersForService } from '../services/incidents';
+import { loadReadiness } from '../services/readiness';
 
 interface ServicePayload {
   serviceName?: string;
@@ -26,27 +23,7 @@ export async function handler(
       return "FireDrill couldn't compute service readiness because no serviceName was provided. Try passing a service name.";
     }
 
-    const [drills, responders] = await Promise.all([
-      listDrills({ status: 'published' }),
-      getRespondersForService(serviceName, {
-        allowGraph: true,
-        cloudId: context?.cloudId,
-      }),
-    ]);
-
-    const publishedIds = drills
-      .filter((d) => d.serviceName.toLowerCase() === serviceName.toLowerCase())
-      .map((d) => d.drillId);
-    const attempts =
-      publishedIds.length > 0 ? await listAttempts({ drillIds: publishedIds }) : [];
-
-    const result = readiness(
-      serviceName,
-      responders,
-      attempts,
-      drills,
-      new Date(),
-    );
+    const [result] = await loadReadiness(serviceName, context?.cloudId);
     const text = formatReadinessSummary(result);
     return formatActionOutput(text, result);
   } catch (err) {

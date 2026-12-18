@@ -369,7 +369,7 @@ describe('validateScenario shape messages (audit 15 Dec)', () => {
     ['alert without time', (d) => { d.alert.time = ''; }, "'alert.time' must be a non-empty string"],
     ['alert without text', (d) => { delete d.alert.text; }, "'alert.text' must be a non-empty string"],
     ['runbook not text', (d) => { d.runbookRef = 42; }, "'runbookRef' must be a string"],
-    ['unknown status', (d) => { d.status = 'live'; }, "'status' must be 'draft' or 'published'"],
+    ['unknown status', (d) => { d.status = 'live'; }, "'status' must be 'draft', 'published' or 'retired'"],
     ['unknown author', (d) => { d.createdBy = 'bot'; }, "'createdBy' must be"],
     ['nodes not an object', (d) => { d.nodes = []; }, "Field 'nodes' must be an object"],
     ['node not an object', (d) => { d.nodes.n9 = 'x'; }, "Node 'n9' must be an object"],
@@ -396,7 +396,7 @@ describe('validateScenario shape messages (audit 15 Dec)', () => {
   });
 
   it('accepts a runbook link and every known status and author', () => {
-    for (const status of ['draft', 'published'] as const) {
+    for (const status of ['draft', 'published', 'retired'] as const) {
       for (const createdBy of ['demo', 'template', 'human', 'rovo'] as const) {
         const d = cloneDrill();
         Object.assign(d, { status, createdBy, runbookRef: 'https://example.com/runbook' });

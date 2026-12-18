@@ -3,7 +3,8 @@ import {
   formatRunbookSummary,
 } from '../shared/format';
 import { findConfluencePage } from '../services/confluence';
-import { sampleSource, visibleDrills as listDrills } from '../services/access';
+import { filterVisibleDrills, sampleSource } from '../services/access';
+import { getAllSettings, listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
 import { listMergedIncidents, publishedDrillsBySource } from '../services/incidents';
 
@@ -24,8 +25,15 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     }
 
     const lower = serviceName.toLowerCase();
-    const drills = await listDrills({ status: 'published' });
-    const incidents = await listMergedIncidents('asUser', drills);
+    const [history, settings] = await Promise.all([
+      listDrills({ status: 'published', includeRetired: true }), getAllSettings(),
+    ]);
+    const drills = await filterVisibleDrills(history.filter(d => d.status === 'published'), settings.demoMode);
+    // Only use retired source keys to suppress withdrawn advice. A revoked
+    // page must not make a raw Jira remedy eligible for MCP again.
+    const withdrawn = history.filter(d => d.status === 'retired' && !sampleSource(d))
+      .map(d => d.sourceIncidentId.toUpperCase());
+    const incidents = await listMergedIncidents('asUser', drills, undefined, withdrawn);
 
     const candidates = incidents.filter(i => i.service.toLowerCase() === lower);
     // Resolve replacements before filtering by service. A newer drill can rename the service.
@@ -65,7 +73,8 @@ export async function handler(payload: RunbookPayload): Promise<string> {
         runbookRef ?? `Runbook ${serviceName}`,
         'asUser',
       );
-      if (page) {
+      const expected = (runbookRef ?? `Runbook ${serviceName}`).trim();
+      if (page && (page.id === expected || page.title.trim() === expected)) {
         confluenceExcerpt = page.excerpt;
         runbookRef = runbookRef ?? page.title;
       }
@@ -79,7 +88,19 @@ export async function handler(payload: RunbookPayload): Promise<string> {
       ...(confluenceExcerpt ? { confluenceExcerpt } : {}),
     };
 
-    const text = formatRunbookSummary(result);
+    // Keep the existing JSON fields for clients. In the human summary each
+    // remedy belongs to its own incident, even when the service is the same.
+    const cases = [
+      ...matchingIncidents.map(i => ({
+        source: i.jiraIssueKey ?? i.id, symptom: i.title || i.symptoms,
+        fix: i.verifiedFix, trap: i.trap, ref: i.runbookRef,
+      })),
+      ...matchingDrills.map(d => ({
+        source: d.sourceIncidentId + ' (' + d.drillId + ')', symptom: d.alert.text,
+        fix: d.verifiedFixSummary, trap: d.doNotRepeatWarning, ref: d.runbookRef,
+      })),
+    ].filter(c => c.fix || c.trap);
+    const text = formatRunbookSummary({ ...result, cases });
     const notice = onlyDemo ? 'Sample runbook for practice only. Do not use this guidance in production.\n' : '';
     return formatActionOutput(notice + text, result);
   } catch (err) {
