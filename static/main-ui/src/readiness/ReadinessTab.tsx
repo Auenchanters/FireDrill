@@ -1,5 +1,6 @@
 import { Icon } from '../Icon';
 import { Fragment, useState } from 'react';
+import { READINESS_SCOPE } from '@shared/readiness';
 import { READY_SCORE } from '@shared/score';
 import { sampleSource } from '@shared/provenance';
 import type { DrillScenario, ServiceReadiness } from '@shared/types';
@@ -167,7 +168,7 @@ export function ReadinessTab({ rows, drills, canManage, onOpenLibrary, loading, 
       </div>
 
       <p style={{ margin: '12px 0 0', fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
-        Responders come from assignments on resolved incidents. A check mark means the score target was met. Last attempt includes all scores, including attempts by people outside this list. Sample rows are for training only.
+        {READINESS_SCOPE} A check mark means the score target was met. Last attempt includes all scores, including attempts by people outside this list. Sample rows are for training only.
       </p>
     </div>
   );

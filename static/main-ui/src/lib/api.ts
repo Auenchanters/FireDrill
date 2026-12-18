@@ -14,7 +14,7 @@ import type {
   LoadDemoCounts,
 } from './types';
 
-function isRunningInForge(): boolean {
+export function isRunningInForge(): boolean {
   try {
     return window.self !== window.top;
   } catch {
@@ -69,7 +69,7 @@ export function getContextInfo(): Promise<ContextInfo> {
 }
 
 export function listDrills(
-  payload?: { status?: 'draft' | 'published' },
+  payload?: { status?: DrillScenario['status'] },
 ): Promise<DrillScenario[]> {
   return callResolver<DrillScenario[]>('listDrills', payload);
 }
@@ -91,6 +91,7 @@ export function choose(payload: {
 }
 
 export function finishAttempt(payload: {
+  preview: boolean;
   drillId: string;
   state: PlayState;
 }): Promise<Debrief> {
@@ -107,6 +108,25 @@ export function publishDrill(payload: {
   drillId: string;
 }): Promise<{ ok: boolean; errors?: string[] }> {
   return callResolver<{ ok: boolean; errors?: string[] }>('publishDrill', payload);
+}
+
+export function retireDrill(drillId: string): Promise<{ ok: boolean }> {
+  return callResolver('retireDrill', { drillId });
+}
+
+export type SourceTarget = { kind: 'issue'; issueKey: string } |
+  { kind: 'postmortem' | 'runbook'; drillId: string };
+
+export async function openSource(target: SourceTarget): Promise<boolean> {
+  const destination = await callResolver<{ kind: 'issue' | 'page'; id: string } | null>('resolveSource', target);
+  if (!destination || !isRunningInForge()) return false;
+  const { router } = await bridge();
+  if (destination.kind === 'issue' && /^[A-Z][A-Z0-9_]*-\d+$/i.test(destination.id)) {
+    await router.open({ target: 'issue', issueKey: destination.id });
+  } else if (destination.kind === 'page' && /^\d+$/.test(destination.id)) {
+    await router.open('/wiki/pages/viewpage.action?pageId=' + destination.id);
+  } else return false;
+  return true;
 }
 
 export function getReadiness(

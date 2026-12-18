@@ -12,6 +12,7 @@ import {
 } from './lib/api';
 import type { ContextInfo, FireDrillSettings } from './lib/types';
 import { DrillLibrary } from './library/DrillLibrary';
+import { FireflyIntro, shouldShowIntro } from './onboarding/FireflyIntro';
 import { OnboardingBanner } from './onboarding/OnboardingBanner';
 import { IssuePanel } from './panel/IssuePanel';
 import { ReadinessTab } from './readiness/ReadinessTab';
@@ -22,6 +23,8 @@ import { WarRoom } from './warroom/WarRoom';
 type TabKey = 'warroom' | 'library' | 'readiness' | 'settings';
 
 export function App() {
+  const [opening, setOpening] = useState(shouldShowIntro);
+  const finishIntro = useCallback(() => setOpening(false), []);
   const [ctx, setCtx] = useState<ContextInfo | null>(null);
   const [ctxError, setCtxError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>('warroom');
@@ -186,13 +189,18 @@ export function App() {
     );
   }
 
+  if (opening) return <FireflyIntro onFinish={finishIntro} />;
+
   const showOnboarding = !drillsLoading && settings?.canManage && !settings.onboarded && !selectedDrill && !drills.length;
 
   return (
     <div className="fd-app">
       <header className="fd-topbar">
         <div className="fd-brand-row">
-          <img className="fd-logo-mark" src={new URL('../../icons/firedrill.svg', import.meta.url).href} alt="" />
+          <button type="button" className="fd-logo-replay" aria-label="Replay FireDrill animation"
+            onClick={() => setOpening(true)} disabled={!!selectedDrill || tab !== 'warroom' || demoBusy}>
+            <img className="fd-logo-mark" src={new URL('../../icons/firedrill.svg', import.meta.url).href} alt="" />
+          </button>
           <div>
             <h1 className="fd-brand-title">FireDrill</h1>
             <div className="fd-brand-sub">
@@ -239,19 +247,19 @@ export function App() {
       {bannerError && (tab === 'library' || (tab === 'settings' && settings) ||
         (tab === 'warroom' && (showOnboarding || selectedDrill || drills.some((d) => d.status === 'published')))) && (
         <div className="fd-section-msg error" role="alert">
-          <span>{bannerError}</span>
+          <span>{bannerError} Refresh to check the current status before trying again.</span>
           <button
             type="button"
             className="fd-btn"
             onClick={() => void refreshData()}
           >
-            Retry
+            Refresh status
           </button>
         </div>
       )}
 
       <main>
-        <div id="fd-tabpanel" role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
+        <div id="fd-tabpanel" data-tab={tab} role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
           {showOnboarding && tab === 'warroom' && (
             <OnboardingBanner
               busy={demoBusy}

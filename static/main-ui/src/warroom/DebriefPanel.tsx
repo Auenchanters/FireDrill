@@ -1,8 +1,10 @@
+import { DrillSources } from '../SourceLinks';
 import { Icon } from '../Icon';
 import { BAND_LABELS, READY_SCORE } from '@shared/score';
 import type { Band, Debrief, DrillScenario } from '@shared/types';
 
 interface DebriefPanelProps {
+  embedded?: boolean;
   drill: DrillScenario;
   debrief: Debrief;
   onReplay: () => void;
@@ -16,6 +18,7 @@ const BAND_CLASS: Record<Band, string> = {
 };
 
 export function DebriefPanel({
+  embedded,
   drill,
   debrief,
   onReplay,
@@ -47,7 +50,7 @@ export function DebriefPanel({
             <Icon name="replay" />Repeat drill
           </button>
           <button type="button" className="fd-btn" onClick={onPickAnother}>
-            {drill.status === 'draft' ? 'Return to library' : 'Choose another drill'}
+            {embedded ? 'Back to incident' : drill.status === 'draft' ? 'Return to library' : 'Choose another drill'}
           </button>
         </div>
       </div>
@@ -56,6 +59,8 @@ export function DebriefPanel({
           <h4><Icon name="check" />Recorded resolution</h4>
           <p>{verifiedFixSummary}</p>
           {drill.runbookRef && <p className="db-ref">Runbook: {drill.runbookRef}</p>}
+          <DrillSources drill={drill} />
+          {debrief.contactsUnavailable && <p role="status">Incident contacts are temporarily unavailable.</p>}
           {whoToAsk.length > 0 && <p>Incident contacts: {whoToAsk.join(', ')}</p>}
         </div>
         <div>

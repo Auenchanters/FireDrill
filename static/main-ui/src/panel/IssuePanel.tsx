@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { READY_SCORE } from '@shared/score';
+import { SourceLink } from '../SourceLinks';
+import { WarRoom } from '../warroom/WarRoom';
 import { Icon } from '../Icon';
 import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
-import type { MatchResult, ServiceReadiness } from '@shared/types';
-import { draftDrillFromIncident, getIssueMatch, getReadiness, getSettings } from '../lib/api';
+import type { DrillScenario, MatchResult, ServiceReadiness } from '@shared/types';
+import { draftDrillFromIncident, getDrill, getIssueMatch, getReadiness, getSettings, isRunningInForge } from '../lib/api';
 
 function Reference({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -31,13 +33,18 @@ interface IssuePanelProps {
 }
 
 export function IssuePanel({ issueKey }: IssuePanelProps) {
+  const [exercise, setExercise] = useState<DrillScenario | null>(null);
+  const [linkedPage, setLinkedPage] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [drillError, setDrillError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isIncident, setIsIncident] = useState(false);
+  const [selectedMatch, setSelectedMatch] = useState('');
   const [matches, setMatches] = useState<MatchResult[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
-  const [savedDrill, setSavedDrill] = useState('');
+  const [savedDrill, setSavedDrill] = useState<Pick<DrillScenario, 'drillId' | 'status'> | null>(null);
   const [isResolved, setIsResolved] = useState(false);
   const [readinessError, setReadinessError] = useState(false);
   const [readinessRequest, setReadinessRequest] = useState(0);
@@ -49,13 +56,22 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   async function load() {
     setLoading(true);
     setDraftMsg(null);
+    setDrillError(false);
     setError(null);
     try {
       const [res, settings] = await Promise.all([getIssueMatch({ issueKey }), getSettings().catch(() => null)]);
+      if (savedDrill) {
+        const saved = settings?.canManage && res.isIncident
+          ? await getDrill({ drillId: savedDrill.drillId }).catch(() => null)
+          : null;
+        setSavedDrill(saved && saved.status !== 'retired' && saved.sourceIncidentId === issueKey
+          ? { drillId: saved.drillId, status: saved.status } : null);
+      }
       setCanManage(settings?.canManage === true);
       setIsResolved(res.isResolved === true);
       setIsIncident(res.isIncident);
       const usable = usableMatches(res.matches);
+      setSelectedMatch('');
       setMatches(usable);
       if (!res.isIncident) {
         if (settings) {
@@ -79,8 +95,9 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   }, [issueKey]);
 
   // Responder information is secondary. A slow lookup must not delay the verified fix.
-  const preview = import.meta.env.DEV || import.meta.env.MODE === 'preview';
-  const service = !loading && !error && isIncident ? matches[0]?.service : undefined;
+  const preview = (import.meta.env.DEV || import.meta.env.MODE === 'preview') && !isRunningInForge();
+  const best = matches.find(m => m.incidentId === selectedMatch) ?? matches[0];
+  const service = !loading && !error && isIncident ? best?.service : undefined;
   useEffect(() => {
     let current = true;
     setReadiness(null);
@@ -107,7 +124,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     setDraftMsg(null);
     try {
       const res = await draftDrillFromIncident({ issueKey });
-      if (res.ok) setSavedDrill(res.drillId);
+      if (res.ok) setSavedDrill({ drillId: res.drillId, status: 'draft' });
       setDraftMsg(
         res.ok
           ? {
@@ -121,6 +138,54 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     } finally {
       setDraftBusy(false);
     }
+  }
+
+  const relatedId = best?.drillId;
+  useEffect(() => {
+    let current = true;
+    setLinkedPage(null);
+    if (relatedId && !preview && !loading) {
+      void getDrill({ drillId: relatedId }).then(d => {
+        if (current && d.sourcePageId) setLinkedPage(d.sourcePageId);
+      }).catch(() => { /* The panel can still show the reader's Jira match. */ });
+    }
+    return () => { current = false; };
+  }, [relatedId, preview, loading]);
+
+  async function openExercise(drillId: string, expected: DrillScenario['status'] = 'published') {
+    setOpening(true);
+    setDrillError(false);
+    try {
+      const drill = await getDrill({ drillId });
+      if (drill.status === 'retired') throw new Error();
+      if (drill.status !== expected) {
+        if (drill.status === 'published' && savedDrill?.drillId === drillId) {
+          setSavedDrill({ drillId, status: 'published' });
+          setDraftMsg({ tone: 'info', text: 'This draft has been published. Start the drill to record a result.' });
+          return;
+        }
+        throw new Error();
+      }
+      setExercise(drill);
+    } catch {
+      if (savedDrill?.drillId === drillId) {
+        setSavedDrill(null);
+        setDraftMsg(null);
+      }
+      setDrillError(true);
+    } finally {
+      setOpening(false);
+    }
+  }
+
+  if (exercise) {
+    return (
+      <div className="fd-app fd-issue">
+        <WarRoom drills={[exercise]} selectedDrill={exercise} canManage={false} embedded
+          loading={false} onSelectDrill={setExercise} onLoadDemo={async () => {}}
+          onProgressChange={() => {}} onAttemptFinished={() => setReadinessRequest(n => n + 1)} />
+      </div>
+    );
   }
 
   if (loading) {
@@ -155,11 +220,12 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     );
   }
 
-  const best = matches[0];
+  const tied = matches.length > 1 && matches[0].score === matches[1].score;
 
   return (
     <div className="fd-app fd-issue">
       {preview && <div className="fd-section-msg info">Sample data · Training only. Do not apply these steps to a live incident.</div>}
+      {drillError && <p className="fd-section-msg error" role="alert">This drill is unavailable. Refresh to check for a replacement.</p>}
       {draftMsg && (
         <div className={`fd-section-msg ${draftMsg.tone}`} role={draftMsg.tone === 'error' ? 'alert' : 'status'}>
           <span style={{ whiteSpace: 'pre-wrap' }}>{draftMsg.text}</span>
@@ -170,12 +236,26 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
       )}
 
       <div className="fd-card">
+        {matches.length > 1 && (
+          <div className="fd-alternatives">
+            {tied && <p className="fd-help" role="status">Several incidents have the same top score. Compare their symptoms before using a resolution.</p>}
+            <label>Compare related incidents
+              <select className="fd-select" value={best.incidentId} disabled={opening}
+                onChange={e => { setSelectedMatch(e.target.value); setDrillError(false); }}>
+                {matches.map(m => <option key={m.incidentId} value={m.incidentId}>
+                  {m.incidentId} · {m.score}/100 · {m.title}
+                </option>)}
+              </select>
+            </label>
+          </div>
+        )}
         {best ? (
           <>
             <div className="fd-actions">
               <span className="fd-pill fd-pill-info">
                 {best.score >= STRONG_MATCH_SCORE ? 'Similar incident' : 'Possible match'} · {best.score}/100
               </span>
+              {!preview && <SourceLink target={{ kind: 'issue', issueKey: best.incidentId }} label="Open in Jira" reference={best.incidentId} />}
               <Reference key={best.incidentId} label="source issue" value={best.incidentId} />
             </div>
             <h2>{best.title}</h2>
@@ -191,13 +271,16 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
               <p>{best.verifiedFix || 'No resolution recorded for this incident.'}</p>
               {best.runbookRef && <p>Runbook <Reference label="runbook" value={best.runbookRef} /></p>}
             </div>
-            {best.drillId && <p>Find in the drill library <Reference label="drill" value={best.drillId} /></p>}
-            {matches.length > 1 && <details>
-              <summary>Other related incidents ({matches.length - 1})</summary>
-              {matches.slice(1).map(match => <p key={match.incidentId}>
-                <Reference label="source issue" value={match.incidentId} /> {match.title} · {match.score}/100
-              </p>)}
-            </details>}
+            {best.drillId && <div className="fd-actions">
+              <button type="button" className="fd-btn" disabled={opening || draftBusy} onClick={() => void openExercise(best.drillId!)}>
+                {opening ? 'Opening…' : 'Start related drill'}
+              </button>
+              <Reference label="drill" value={best.drillId} />
+              {linkedPage && <SourceLink target={{ kind: 'postmortem', drillId: best.drillId }}
+                label="Open incident review" reference={linkedPage} />}
+              {!preview && best.runbookRef && <SourceLink target={{ kind: 'runbook', drillId: best.drillId }}
+                label="Open runbook" reference={best.runbookRef} />}
+            </div>}
           </>
         ) : (
           <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
@@ -207,16 +290,22 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
 
         <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {canManage && !isResolved && <p className="fd-help">Move {issueKey} to Done in Jira before drafting, or choose a resolved incident in the drill library.</p>}
-          {savedDrill && <p>Saved draft <Reference label="draft" value={savedDrill} /></p>}
-          {canManage && isResolved && !savedDrill && <button
+          {canManage && savedDrill && <>
+            <button type="button" className="fd-btn" disabled={opening || draftBusy}
+              onClick={() => void openExercise(savedDrill.drillId, savedDrill.status)}>
+              {savedDrill.status === 'draft' ? 'Preview saved draft' : 'Start published drill'}
+            </button>
+            <Reference label={savedDrill.status === 'draft' ? 'draft' : 'drill'} value={savedDrill.drillId} />
+          </>}
+          {canManage && isResolved && savedDrill?.status !== 'draft' && <button
             type="button"
             className="fd-btn fd-btn-primary"
-            disabled={draftBusy}
+            disabled={draftBusy || opening}
             onClick={() => void handleTurnIntoDrill()}
           >
             {draftBusy ? 'Drafting…' : `Create draft from ${issueKey}`}
           </button>}
-          <button type="button" className="fd-btn" disabled={draftBusy} onClick={() => void load()}>
+          <button type="button" className="fd-btn" disabled={draftBusy || opening} onClick={() => void load()}>
             <Icon name="refresh" /> Refresh
           </button>
         </div>

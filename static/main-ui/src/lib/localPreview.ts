@@ -1,5 +1,6 @@
 // Standalone browser preview adapter (used ONLY when opened outside a Forge iframe).
 // Never hardcodes demo IDs: reads everything dynamically from src/demo/* and src/shared/*.
+import { versions } from '@shared/lifecycle';
 import { buildDraftScenario } from '@shared/draft';
 import { applyChoice, startState } from '@shared/engine';
 import { matchIncidents } from '@shared/matcher';
@@ -100,10 +101,20 @@ export async function localInvoke<T>(
   resolver: string,
   payload?: Record<string, unknown>,
 ): Promise<T> {
-  if (!store.settings.canManage && ['saveSettings', 'loadDemoDrills', 'clearDemo', 'publishDrill', 'draftDrillFromIncident'].includes(resolver)) {
+  if (!store.settings.canManage && ['saveSettings', 'loadDemoDrills', 'clearDemo', 'publishDrill', 'retireDrill', 'draftDrillFromIncident'].includes(resolver)) {
     throw new Error('A Jira administrator is required for this action.');
   }
+  const history = versions(store.drills);
+  const current = history.filter(d => d.status !== 'retired');
   switch (resolver) {
+    case 'resolveSource': return null as T;
+    case 'retireDrill': {
+      const target = current.find(d => d.drillId === payload?.drillId);
+      if (!target || target.status !== 'published' || target.createdBy === 'demo') return { ok: false } as T;
+      store.drills = store.drills.map(d => d.drillId === target.drillId
+        ? { ...d, status: 'retired', retiredAt: new Date().toISOString() } : d);
+      return { ok: true } as T;
+    }
     case 'getContextInfo': {
       const params = new URLSearchParams(window.location.search);
       const moduleKey = params.get('module') ?? 'firedrill-war-room';
@@ -121,22 +132,21 @@ export async function localInvoke<T>(
 
     case 'listDrills': {
       const status = payload?.status as DrillScenario['status'] | undefined;
-      const list = status
-        ? store.drills.filter((d) => d.status === status)
-        : store.drills;
+      if (status === 'retired' && !store.settings.canManage) throw new Error('Administrator access required.');
+      const list = status ? history.filter(d => d.status === status) : current;
       return [...list] as T;
     }
 
     case 'getDrill': {
       const drillId = String(payload?.drillId ?? '');
-      const found = store.drills.find((d) => d.drillId === drillId);
+      const found = current.find((d) => d.drillId === drillId);
       if (!found) throw new Error(`Drill '${drillId}' not found.`);
       return found as T;
     }
 
     case 'startAttempt': {
       const drillId = String(payload?.drillId ?? '');
-      const drill = store.drills.find((d) => d.drillId === drillId);
+      const drill = current.find((d) => d.drillId === drillId);
       if (!drill) throw new Error(`Drill '${drillId}' not found.`);
       return startState(drill) as T;
     }
@@ -145,7 +155,7 @@ export async function localInvoke<T>(
       const drillId = String(payload?.drillId ?? '');
       const state = payload?.state as PlayState;
       const choiceId = String(payload?.choiceId ?? '');
-      const drill = store.drills.find((d) => d.drillId === drillId);
+      const drill = current.find((d) => d.drillId === drillId);
       if (!drill) throw new Error(`Drill '${drillId}' not found.`);
       return applyChoice(drill, state, choiceId) as T;
     }
@@ -153,7 +163,7 @@ export async function localInvoke<T>(
     case 'finishAttempt': {
       const drillId = String(payload?.drillId ?? '');
       const rawState = payload?.state as PlayState;
-      const drill = store.drills.find((d) => d.drillId === drillId);
+      const drill = current.find((d) => d.drillId === drillId);
       if (!drill) throw new Error(`Drill '${drillId}' not found.`);
 
       // Server-authoritative replay from path
@@ -178,7 +188,7 @@ export async function localInvoke<T>(
         completedAt: new Date().toISOString(),
       };
       // Same rule as the resolver: a draft preview is not stored as practice.
-      if (drill.status === 'published') store.attempts.push(attempt);
+      if (drill.status === 'published' && payload?.preview !== true) store.attempts.push(attempt);
 
       const skippedKnowledge = skippedGuidance(drill, replayed);
 
@@ -196,8 +206,8 @@ export async function localInvoke<T>(
 
     case 'publishDrill': {
       const drillId = String(payload?.drillId ?? '');
-      const target = store.drills.find((d) => d.drillId === drillId);
-      if (!target) return { ok: false } as T;
+      const target = current.find((d) => d.drillId === drillId);
+      if (!target || target.status !== 'draft') return { ok: false } as T;
       const check = validateScenario(target);
       if (!check.ok) return { ok: false, errors: check.errors } as T;
       store.drills = store.drills.map((d) =>
@@ -212,7 +222,7 @@ export async function localInvoke<T>(
         throw new Error('Simulated responder lookup failure.');
       }
       const requestedService = payload?.service as string | undefined;
-      const published = store.drills.filter((d) => d.status === 'published');
+      const published = current.filter((d) => d.status === 'published');
       const names = new Map<string, string>();
       for (const service of [...published.map((d) => d.serviceName), ...store.incidents.map((i) => i.service)]) {
         const key = service.toLowerCase();

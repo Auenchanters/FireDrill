@@ -7,6 +7,7 @@
 //
 // Needs Playwright (`npm i -g playwright` or any global install with a Chromium). Screenshots are
 // written to --shots so a person can look at each state.
+import { testSourceNavigation } from './ui-navigation.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -43,7 +44,12 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const consoleErrors = [];
 page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
-const shot = (name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+const shot = async name => {
+  // Capture stable layouts without forcing every interaction into reduced motion.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations()
+    .filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)));
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+};
 const tab = (name) => page.getByRole('tab', { name }).click();
 const startButtons = page.getByRole('button', { name: 'Start drill' });
 const newDrill = page.getByRole('button', { name: 'Create drill from incident' });
@@ -77,10 +83,20 @@ async function debriefScore() {
 try {
   // 1. First run and both demo paths.
   await page.goto(BASE);
+  const splash = page.locator('.fd-intro video');
+  await splash.waitFor();
+  await splash.evaluate(el => { el.pause(); el.currentTime = 1.68; });
+  await page.waitForFunction(() => document.querySelector('.fd-intro video')?.readyState >= 2);
+  await shot('00-fireflies');
+  check('the local opening animation decodes', await splash.evaluate(el => el.videoWidth === 640 && !el.error));
+  await page.getByRole('button', { name: 'Skip animation' }).click();
   await page.getByRole('heading', { name: 'FireDrill', exact: true }).waitFor();
   check('header logo loads without an emoji font', await page.locator('img.fd-logo-mark').evaluate(async (logo) => {
     await logo.decode();
     return logo.naturalWidth > 0;
+  }));
+  check('setup artwork is bundled', await page.locator('.fd-welcome-mark').evaluate(async img => {
+    await img.decode(); return img.naturalWidth > 0;
   }));
   await shot('01-first-run');
   check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('sample incident'));
@@ -252,6 +268,7 @@ try {
   await tab('Readiness');
   await page.locator('.fd-table').waitFor();
   const serviceRow = page.locator('.fd-table tbody tr', { hasText: source.service });
+  check('coverage discloses both query limits', await page.getByText(/50 incidents per service.*500/).isVisible());
   await shot('10-readiness');
   await page.setViewportSize({ width: 390, height: 844 });
   const show = serviceRow.getByRole('button', { name: 'Show responders' });
@@ -278,7 +295,27 @@ try {
   await page.locator('.wr-log-line').first().waitFor();
   await tab('Drill library');
   const other = incidents.find((i) => i.service !== source.service);
-  const otherId = await draftFrom(other);
+  await newDrill.click();
+  const keyInput = page.getByRole('textbox', { name: 'Jira issue key' });
+  const createByKey = page.getByRole('button', { name: 'Draft by key' });
+  await keyInput.fill('not-a-key');
+  await createByKey.click();
+  check('invalid issue keys are blocked locally', await keyInput.evaluate(el => !el.validity.valid));
+  await keyInput.fill('OPS-999999');
+  await createByKey.click();
+  const refreshStatus = page.getByRole('button', { name: 'Refresh status' });
+  await refreshStatus.waitFor();
+  await refreshStatus.click();
+  await keyInput.waitFor();
+  check('refresh after a failed draft keeps the key and does not resubmit',
+    await keyInput.inputValue() === 'OPS-999999' && await refreshStatus.count() === 0);
+  await keyInput.fill(other.id.toLowerCase());
+  await shot('10e-incident-picker');
+  await createByKey.click();
+  const savedByKey = page.getByText(/Draft DRILL-\d+ saved from/).filter({ hasText: other.id });
+  await savedByKey.waitFor();
+  const otherId = /DRILL-\d+/.exec(await savedByKey.textContent())[0];
+  check('a direct Jira key creates a draft', Boolean(otherId));
   await newDrill.click();
   await page.getByRole('button', { name: 'Create draft' }).first().waitFor();
   await page.getByRole('button', { name: 'Remove sample data' }).click();
@@ -329,6 +366,7 @@ try {
   const replacement = await draftFrom(source);
   const replacementCard = page.locator('.fd-card', { hasText: replacement });
   await replacementCard.getByRole('button', { name: 'Review for publication' }).click();
+  check('publication names the exact version to be replaced', (await replacementCard.locator('.fd-replace').innerText()).includes(draftId));
   await replacementCard.getByRole('button', { name: 'Publish drill' }).click();
   await replacementCard.getByText('Published', { exact: true }).waitFor();
   check('publishing in the Library clears the prompt to publish',
@@ -340,6 +378,27 @@ try {
   await page.getByRole('button', { name: 'Choose another drill' }).click();
   await startButtons.first().waitFor();
   check('Choose another drill returns to the picker', await startButtons.count() > 0);
+
+  await tab('Drill library');
+  check('a superseded version disappears from the active library', await card.count() === 0);
+  const retire = replacementCard.getByRole('button', { name: /^Retire / });
+  await retire.click();
+  const dialog = page.getByRole('dialog');
+  await shot('09a-retirement');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  check('retirement cancellation preserves the current version', await retire.isVisible());
+  await retire.click();
+  await dialog.getByRole('button', { name: 'Retire drill' }).click();
+  await page.getByText(/retired. Saved attempts/).waitFor();
+  await page.getByRole('button', { name: 'Retired drills' }).click();
+  const retired = page.getByRole('region', { name: 'Retired drills' });
+  await retired.waitFor();
+  const history = await retired.innerText();
+  check('retirement retains a history without play buttons', history.includes(draftId) && history.includes(replacement) &&
+    history.includes('Superseded') && await retired.getByRole('button').count() === 0);
+  await shot('09b-history');
+  await tab('Simulation');
+  check('retiring a version never revives its predecessor', await startButtons.count() === 3);
 
   // 5. Check keyboard entry and actual choice positions without depending on choice IDs.
   await page.goto(BASE);
@@ -386,6 +445,19 @@ try {
       await labelField.inputValue() === expected && !await page.getByText(/Unsaved changes/).isVisible());
   }
   await comments.check();
+  await page.getByRole('button', { name: 'Strict · 90' }).click();
+  check('strict setting excludes a 68-point example', await threshold.inputValue() === '90' &&
+    await page.getByText(/no comment is posted/).isVisible());
+  await page.getByRole('button', { name: 'Balanced · 60' }).click();
+  check('balanced setting includes the same example', await threshold.inputValue() === '60' &&
+    await page.getByText(/FireDrill can post one comment/).isVisible());
+  await shot('10d-balanced');
+  for (let step = 0; step < 8; step++) await threshold.press('ArrowRight');
+  check('a score right at the threshold qualifies', await threshold.inputValue() === '68' &&
+    await page.getByText(/FireDrill can post one comment/).isVisible());
+  await threshold.press('ArrowRight');
+  check('one point above the example prevents the comment', await threshold.inputValue() === '69' &&
+    await page.getByText(/no comment is posted/).isVisible());
   await threshold.press('End');
   await labelField.fill('pager');
   await page.getByLabel('Incident issue type').selectOption('Bug');
@@ -445,6 +517,12 @@ try {
   check('fixture incident guidance is explicitly for training only', await page.getByText(/Training only/).isVisible() &&
     await page.getByText('Previous resolution').isVisible());
   await shot('11b-member-panel');
+  await page.getByRole('button', { name: 'Start related drill' }).click();
+  await page.locator('.wr-choice-btn').first().waitFor();
+  await shot('11e-related-drill');
+  await page.getByRole('button', { name: 'Back to incident' }).click();
+  check('the referenced drill opens in context and returns to the same issue',
+    await page.getByText('Previous resolution').isVisible());
   await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
   await page.getByText(/Move OPS-1 to Done/).waitFor();
   check('an alert with no source does not offer an unusable draft button',
@@ -462,6 +540,10 @@ try {
   await page.getByRole('button', { name: /Create draft from/ }).click();
   await page.getByText(/Draft DRILL-\d+ saved for/).waitFor();
   check('a resolved issue can still produce a draft from the panel', await page.getByText(/Review and publish/).isVisible());
+  await page.getByRole('button', { name: 'Preview saved draft' }).click();
+  await page.getByText(/Draft preview/).first().waitFor();
+  await page.getByRole('button', { name: 'Exit preview' }).click();
+  check('a new incident draft opens without memorising the ID', await page.getByRole('button', { name: 'Preview saved draft' }).isVisible());
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // 6. The standalone panel starts without any Jira issues.
@@ -472,6 +554,13 @@ try {
     await page.getByText('incident', { exact: true }).isVisible() &&
     await page.getByRole('button', { name: /Create draft from/ }).count() === 0);
 
+  const reduced = await browser.newPage({ reducedMotion: 'reduce' });
+  await reduced.goto(BASE);
+  await reduced.getByRole('heading', { name: 'FireDrill', exact: true }).waitFor();
+  check('reduced motion bypasses the intro', await reduced.locator('.fd-intro').count() === 0 &&
+    await reduced.evaluate(() => !sessionStorage.getItem('firedrill.intro.v1')));
+  await reduced.close();
+  await testSourceNavigation(browser, BASE, check, SHOTS);
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 } catch (err) {
   await shot('zz-failure').catch(() => {});

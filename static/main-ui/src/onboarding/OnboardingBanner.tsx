@@ -10,7 +10,8 @@ interface OnboardingBannerProps {
 export function OnboardingBanner({ busy, onTryDemo, onUseOwnIncidents, onSkip }: OnboardingBannerProps) {
   return (
     <section className="fd-onboarding" aria-labelledby="setup-title">
-      <div className="fd-page-head">
+      <div className="fd-page-head fd-welcome">
+        <img className="fd-welcome-mark" src={new URL('../../../icons/firedrill.svg', import.meta.url).href} alt="" />
         <div>
           <h2 id="setup-title">Set up incident response training</h2>
           <p>Practise investigating a service outage in Jira. Decisions affect simulated services only.</p>

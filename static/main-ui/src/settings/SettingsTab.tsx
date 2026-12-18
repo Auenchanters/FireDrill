@@ -124,14 +124,6 @@ export function SettingsTab({
         </div>
       </div>
       {!settings.canManage && <p className="fd-help">Only Jira administrators can change settings, manage sample data or create and publish drills.</p>}
-      {settings.canManage && (
-        <section className="fd-card">
-          <h3>Start with a resolved incident</h3>
-          <p className="fd-help">Add <strong>Wrong move:</strong> and <strong>Verified fix:</strong> on separate lines in Jira. Move the issue to Done, then choose it to review a draft.</p>
-          {dirty && <p className="fd-help">Save changes to use the new incident criteria. The picker uses the saved settings.</p>}
-          <button type="button" className="fd-btn" onClick={onChooseIncident}>Choose a Jira incident</button>
-        </section>
-      )}
       <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
         <h3>Incident criteria and Jira comments</h3>
         <div className="fd-fields">
@@ -190,26 +182,34 @@ export function SettingsTab({
           Post automatic Jira comments
         </label>
         <p className="fd-help">Saved site setting · {settings.automaticComments ? 'On' : 'Off'}. The issue panel works independently.</p>
-        <div style={{ marginTop: 14 }}>
-          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <span style={{ fontWeight: 600, fontSize: 13 }}>
-              Minimum similarity for a Jira comment · <strong>{threshold}/100</strong>
-            </span>
-            <input disabled={!comments || !settings.canManage || saving || demoBusy}
-              type="range"
-              min={40}
-              max={90}
-              step={5}
-              value={threshold}
-              onChange={(e) => setThreshold(Number(e.target.value))}
-              aria-valuetext={`${threshold} out of 100`}
-            />
-          </label>
-        </div>
-
-        <p className="fd-help">
-          When enabled, FireDrill can post one comment on a new incident if a past incident in the same project scores {threshold}/100 or higher.
-        </p>
+        <section className="fd-sensitivity" aria-label="Comment matching">
+          <div className="fd-match-heading">
+            <label htmlFor="fd-match-score">Minimum match score</label>
+            <strong>{threshold}<small> / 100</small></strong>
+          </div>
+          <p id="fd-score-meaning">FireDrill compares symptoms with resolved incidents in the same Jira project. Higher scores mean closer matches. Drill results are separate.</p>
+          <div className="fd-range">
+            <input id="fd-match-score" type="range" min={40} max={90} step={1}
+              disabled={!comments || !settings.canManage || saving || demoBusy}
+              aria-describedby="fd-score-meaning fd-score-impact"
+              aria-valuetext={`${threshold} out of 100. ${comments ? 'Matches at this score or higher can trigger a comment.' : 'Automatic comments are off.'}`}
+              value={threshold} onChange={e => { setThreshold(Number(e.target.value)); setStatusMsg(null); }}
+              style={{ '--match-fill': `${(threshold - 40) * 2}%` } as React.CSSProperties} />
+            <div className="fd-range-scale"><span>40 · More matches</span><span>90 · Fewer matches</span></div>
+          </div>
+          <div className="fd-presets" role="group" aria-label="Match score presets">
+            {([[40, 'Broad'], [60, 'Balanced'], [90, 'Strict']] as const).map(([value, name]) => (
+              <button type="button" key={value} className="fd-btn" aria-pressed={threshold === value}
+                disabled={!comments || !settings.canManage || saving || demoBusy}
+                onClick={() => { setThreshold(value); setStatusMsg(null); }}>{name} · {value}</button>
+            ))}
+          </div>
+          <div className="fd-impact" role="status" id="fd-score-impact">
+            <strong>{comments ? `Scores of ${threshold} or higher qualify` : 'Comments are off'}</strong>
+            <p>{!comments ? 'Turn on automatic comments to adjust the score. No comments will be sent while this setting is off.'
+              : `Example with a match score of 68 — ${threshold <= 68 ? 'FireDrill can post one comment' : 'no comment is posted'}. This rule applies to all projects on the site.`}</p>
+          </div>
+        </section>
         <details className="fd-example">
           <summary>Preview the comment</summary>
           <p>FireDrill found a possible repeat incident. Open the FireDrill issue panel to review the earlier incident and its recorded resolution.</p>
@@ -230,6 +230,15 @@ export function SettingsTab({
         </div>
       </form>
 
+      <aside className="fd-settings-aside" aria-label="Site setup and integrations">
+      {settings.canManage && (
+        <section className="fd-card">
+          <h3>Start with a resolved incident</h3>
+          <p className="fd-help">Add <strong>Wrong move:</strong> and <strong>Verified fix:</strong> on separate lines in Jira. Move the issue to Done, then choose it to review a draft.</p>
+          {dirty && <p className="fd-help">Save changes to use the new incident criteria. The picker uses the saved settings.</p>}
+          <button type="button" className="fd-btn" onClick={onChooseIncident}>Choose a Jira incident</button>
+        </section>
+      )}
       <div className="fd-card">
         <h3>Sample data</h3>
         <p role="status" className="fd-help">
@@ -270,6 +279,7 @@ export function SettingsTab({
           FireDrill stores drills and results in Atlassian Forge SQL and makes no AI calls. Connected clients can read results within the caller’s permissions. Only Jira administrators can publish drills.
         </p>
       </div>
+      </aside>
     </div>
   );
 }

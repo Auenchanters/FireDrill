@@ -18,6 +18,7 @@ const LOG_GLYPH: Record<string, string> = {
 };
 
 interface WarRoomProps {
+  embedded?: boolean;
   drills: DrillScenario[];
   selectedDrill: DrillScenario | null;
   loading: boolean;
@@ -50,6 +51,7 @@ function displayChoices(drill: DrillScenario, nodeId: string) {
 }
 
 export function WarRoom({
+  embedded = false,
   drills,
   selectedDrill,
   loading,
@@ -140,6 +142,7 @@ export function WarRoom({
     setDebriefError(null);
     try {
       const res = await finishAttempt({
+        preview: selectedDrill.status === 'draft',
         drillId: selectedDrill.drillId,
         state: playState,
       });
@@ -191,7 +194,7 @@ export function WarRoom({
       optimistic,
       // The shared engine is deterministic. Only finishAttempt writes and replays the path.
       undefined,
-      (state) => finishAttempt({ drillId, state }),
+      (state) => finishAttempt({ drillId, state, preview: selectedDrill.status === 'draft' }),
     );
     setPlayState(result.state);
     setDebrief(result.debrief);
@@ -232,7 +235,7 @@ export function WarRoom({
                   className="fd-btn"
                   onClick={() => void onRetry()}
                 >
-                  Retry
+                  Refresh status
                 </button>
               )}
             </div>
@@ -337,7 +340,7 @@ export function WarRoom({
             {selectedDrill.status === 'published' && !playState?.resolved && (
               <button type="button" className="fd-btn" disabled={busy} onClick={() =>
                 logEntries.length ? setConfirmExit(true) : onSelectDrill(null)
-              }>Change drill</button>
+              }>{embedded ? 'Back to incident' : 'Change drill'}</button>
             )}
             <div className="wr-clock-box">
               <div className="wr-kicker" style={{ marginBottom: 2 }}>
@@ -372,6 +375,7 @@ export function WarRoom({
             </h3>
             {debrief ? (
               <DebriefPanel
+                embedded={embedded}
                 drill={selectedDrill}
                 debrief={debrief}
                 onReplay={() => void beginDrill(selectedDrill)}
@@ -382,6 +386,9 @@ export function WarRoom({
                 <span>Could not load results. {debriefError}</span>
                 <button type="button" className="fd-btn" disabled={busy} onClick={() => void retryDebrief()}>
                   Retry results
+                </button>
+                <button type="button" className="fd-btn" disabled={busy} onClick={() => onSelectDrill(null)}>
+                  {embedded ? 'Back to incident' : 'Leave drill'}
                 </button>
               </div>
             ) : (
@@ -411,7 +418,7 @@ export function WarRoom({
             ) : currentNode && !playState.resolved ? (
               <>
                 {logEntries.length > 0 && (
-                  <div className="wr-latest">
+                  <div className="wr-latest" key={decision}>
                     <strong>Latest result</strong>
                     <p>{stripClueTimestamp(logEntries[logEntries.length - 1].message)}</p>
                   </div>
@@ -420,7 +427,7 @@ export function WarRoom({
                   <span>Decision {decision}</span>
                 </div>
                 <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
-                <div className="wr-choices">
+                <div className="wr-choices" key={currentNode.nodeId}>
                   {displayChoices(selectedDrill, currentNode.nodeId).map((choice) => (
                       <button
                         key={choice.id}
