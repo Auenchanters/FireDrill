@@ -66,8 +66,13 @@ For FD-061, verify a new site (comments off) and upgrade from v005 (previous beh
 Session usage percentages are unavailable.
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
-Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  314 passed (314)).
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  321 passed (321)).
 <!-- HANDOFF-BOT:START -->
+- `47d6bbb` · 18 Dec, 07:50 am IST · Utkarsh Singh Yadav · FD-061: record enterprise judgment, repairs, pilot checks and final evidence · 9 file(s): `HANDOFF.md`, `README.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `docs/listing`, `docs/qa`
+- `f167749` · 18 Dec, 07:46 am IST · Utkarsh Singh Yadav · FD-061: update walkthroughs and replace simulation and readiness captures · 17 file(s): `README.md`, `SECURITY.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`, `docs/LISTING.md`, `docs/MCP.md`
+- `268e7b6` · 18 Dec, 07:46 am IST · Utkarsh Singh Yadav · FD-061: redesign incident simulation, publication review, readiness and site settings · 16 file(s): `manifest.template.yml`, `scripts/a11y-scan.mjs`, `scripts/ui-smoke.mjs`, `static/main-ui`
+- `35ae8dc` · 18 Dec, 07:46 am IST · Utkarsh Singh Yadav · FD-061: separate sample guidance, explain drill scores and gate automatic comments by site · 25 file(s): `src/actions`, `src/demo`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`
+- `335fd29` · 17 Dec, 06:13 pm IST · Utkarsh Singh Yadav · FD-061: claim enterprise workflow review and repairs · 1 file(s): `docs/STATUS.md`
 - `7505e3c` · 18 Dec, 12:56 am IST · Pratun · FD-008: add Prateek N (@N_Prateek) Devpost handle · 1 file(s): `docs/DEVPOST.md`
 - `500c0bb` · 18 Dec, 12:42 am IST · Pratun · FD-007: complete clean-site Judge production v3.1.0 install-link verification · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `b60cc39` · 18 Dec, 12:31 am IST · Pratun · FD-055: refresh live issue-panel listing screenshots on Judge production v3.1.0 · 2 file(s): `docs/listing`
@@ -103,9 +108,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `114cffb` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-005: record 280 tests, the benchmark, 28/28 smoke and 14/14 accessibility · 3 file(s): `README.md`, `docs/DEVPOST.md`, `docs/qa`
 - `96f1889` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-059: bring the blueprint in line with the code · 1 file(s): `docs/BLUEPRINT.md`
 - `bb30108` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-015: name the drill numbers reserved for the sample drills · 1 file(s): `src/services`
-- `dfed95a` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: drop the unused @atlaskit/tokens package · 3 file(s): `AGENTS.md`, `static/main-ui`
-- `f3431ca` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-020: matcher benchmark with realistic errors, lookalikes and 1,000 incidents · 2 file(s): `docs/qa`, `test/shared`
-- `887ce9d` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-036: test the Live Mode threshold with a 40-59 match · 1 file(s): `test/triggers`
-- `c498ba6` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-014: test the validator's upper limits, 7 nodes and 5 choices · 1 file(s): `test/shared`
-- `ceb2a49` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-050: no accessibility violations on any screen (axe, light and dark) · 4 file(s): `scripts/a11y-scan.mjs`, `static/main-ui`
 <!-- HANDOFF-BOT:END -->
