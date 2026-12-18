@@ -1,5 +1,7 @@
 # FireDrill enterprise review and action plan
 
+> Historical FD-061 review. [FD-062](FD_062.md) addresses the two follow-ups on retiring publications and opening source links.
+
 **Decision on 18 December 2026 — controlled pilot only.** A fresh independent agent assessed the local application as an on-call responder, a service lead and a Jira administrator. It scored the original build at 57/100 and the revised candidate at 82/100. These are product judgments from a scripted review. They do not measure employee behavior, production reliability or competition results.
 
 The review began at `589b73a`. Subsequent team commits through `7057344` recorded the previous release and updated submission material. They did not change the reviewed application. The repairs are in `35ae8dc` and `268e7b6`. The team’s production evidence for Judge v3.1.0 and Marketplace v2.1.0 predates these fixes.

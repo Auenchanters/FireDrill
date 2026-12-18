@@ -12,7 +12,7 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-321_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-333_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
@@ -70,8 +70,8 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP matcher, 13 Dec live build** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
-| **UI smoke test** | 81 checks covering training, publication, settings and incident guidance | [Enterprise review](docs/qa/ENTERPRISE_REVIEW.md) |
-| **Unit and integration tests** | **321 passing** across 25 files | [Test suite](test/) |
+| **UI smoke test** | 104 checks covering training, retirement, source navigation, settings and incident guidance | [Product review](docs/qa/FD_062.md) |
+| **Unit and integration tests** | **333 passing** across 26 files | [Test suite](test/) |
 | **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; 17/19 reached the default Live Mode threshold with a component. No false matches among 16 negative cases | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
 | **Fresh-site install, earlier build** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
@@ -148,7 +148,7 @@ Services: search-api depends on search-index and product-db.
 ```
 
 1. Move this issue to **Done**. Note its Jira key.
-2. In **Drill library → Create drill from incident**, find the key and choose **Create draft**.
+2. In **Drill library → Create drill from incident**, select a recent incident and choose **Create draft**, or enter an older issue key and select **Draft by key**.
 3. Choose **Preview**. Return to **Drill library → Review for publication** and inspect the resolution,
    dependencies and outcomes. Select **Publish drill**, then **Start drill**. To test the optional Jira comment,
    enable **Settings → Post automatic Jira comments** at 60/100 and save before creating the next incident.
@@ -160,6 +160,13 @@ If enabled, look for one FireDrill comment directing you to the panel. There, ve
 
 **Connect a coding agent:** see the [MCP guide](docs/MCP.md) to add FireDrill to Claude Code and check the four tools.
 
+### Manage follow-up and practice
+
+- **Minimum match score** sets the similarity needed for an automatic Jira comment. At Balanced (60), a match of 68 can qualify. At Strict (90) it cannot. The slider has no effect on practice scores.
+- **Source links** recheck access when opened. Start a related drill directly from the incident panel and return to the issue afterward.
+- **Retire** withdraws outdated drills from play and guidance while keeping saved attempts. Publishing a newer draft for the same source replaces the earlier version. Administrators can inspect **Retired drills**.
+- **Readiness** and the coding-agent tools use up to 50 incidents per service from the 500 most recently resolved incidents visible to you across the site. Older assignments can fall outside this window.
+
 ## Quickstart for developers
 
 Requires Node.js 22 or 24 LTS.
@@ -169,7 +176,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 321 tests, no network (Forge APIs mocked)
+npm test                              # 333 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -187,14 +194,14 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 ## Testing and quality
 
-- **321 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+- **333 tests across 26 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
 - Tooling is tested too: edition switching and deploy order ([`test/tooling`](test/tooling)) and the judge walkthrough end to end ([`test/triggers/judge-walkthrough.test.mjs`](test/triggers/judge-walkthrough.test.mjs)).
 - Every screen designs its loading, empty, error and success states. Marketplace copy is length-checked by [`scripts/check-listing.mjs`](scripts/check-listing.mjs).
 
-See the [release review](docs/qa/RELEASE_REVIEW.md) for local results, known limits and live checks still required.
+See the [product review](docs/qa/FD_062.md) for local results, known limits and live checks still required.
 
 ## Security and privacy
 

@@ -50,6 +50,8 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 0. Rules for agents (read first)
 
+> **FD-062 lifecycle and navigation.** See the [product review](qa/FD_062.md) for the current behavior. `retireDrill` and the retired filter on `listDrills` require administrator access. Source history uses the existing drill records. The newest publication replaces older versions of the same source and a retired publication stays withdrawn. Scenarios can carry `sourcePageId`, `superseded` and `retiredAt`. `resolveSource` verifies visibility and returns a target identifier. A debrief can flag `contactsUnavailable` while retaining the saved score. No new scopes or modules.
+>
 > **FD-061 enterprise update.** The [enterprise review](qa/ENTERPRISE_REVIEW.md) supersedes earlier display names and demo instructions. FireDrill opens Simulation, Drill library, Readiness and Settings. Jira matches exclude samples. The approved `automaticComments` setting defaults to off for new installations and preserves previous installations with a v005 checkpoint. The existing module keys, RPC names, storage tables and score rules stay unchanged.
 >
 > **FD-060 release update.** Jira administrators manage settings, demos, drafting and publication.
@@ -1118,6 +1120,8 @@ Services: search-api depends on search-index and product-db.
 ---
 
 ## 23. Team, ownership and backlog
+
+FD-062 covers the approved drill lifecycle and navigation changes in the shared model, storage, services, actions, resolvers and project and issue views, the site comment controls, first-launch media and motion, independent review, related tests and documentation.
 
 FD-061 covers professional workflow repairs in the project UI, issue panel, manifest display title, sample copy, settings, trigger, incident guidance, scoring explanations, readiness, related browser and regression tests and current documentation.
 

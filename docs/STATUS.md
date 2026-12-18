@@ -9,7 +9,7 @@ Claim a ticket before you start it (AGENTS.md, Pickup step 6). Day-1 checks V1 t
 
 | Ticket | Work | Status |
 |---|---|---|
-| FD-062 | Drill lifecycle, direct navigation, site settings, motion and first-launch FireDrill animation | doing (Codex) |
+| FD-062 | Drill lifecycle, direct navigation, site settings, motion and first-launch FireDrill animation | done (a316bd7) · [review and remaining site checks](qa/FD_062.md) |
 | FD-061 | Enterprise review and repairs for incident guidance, readiness, simulation, drill publication and settings | done (268e7b6) · [evidence and pilot plan](qa/ENTERPRISE_REVIEW.md) |
 | FD-060 | Six-phase review from e53e883, including access control, drill quality, edition builds and independent QA | done (2604566) · [release evidence and pending live checks](qa/RELEASE_REVIEW.md) |
 

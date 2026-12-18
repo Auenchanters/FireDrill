@@ -9,7 +9,11 @@ npm --prefix static/main-ui run dev                                  # terminal 
 node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-smoke  # terminal 2
 ```
 
-## FD-061 enterprise review
+## FD-062 product review
+
+The [product review](FD_062.md) records 104 browser checks and 16 light and dark accessibility scans. The walkthrough exercises the opening animation, comment thresholds, issue-key drafting, publication history, retirement, stale previews and embedded source navigation. It uses a simulated Forge bridge. For automated accessibility coverage run `node scripts/a11y-scan.mjs --base http://localhost:5173` with axe-core available to Node.
+
+## FD-061 enterprise review (historical)
 
 The [review and action plan](ENTERPRISE_REVIEW.md) records 81 passing browser checks and 16 passing light and dark accessibility scans. New cases cover cancellation and focus restoration, filtered library counts, narrow dependency labels, sample provenance, readiness failure recovery, settings persistence and the administrator-only comment switch.
 

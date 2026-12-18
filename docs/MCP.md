@@ -64,6 +64,8 @@ their returned text and JSON. A response from the model alone does not establish
 | `find-service-responders` | `serviceName` = `checkout-api` | Five demo responders in alphabetical order, two marked drilled |
 | `get-service-readiness` | `serviceName` = `checkout-api` | Two of five drilled in the last 90 days, with the same responders and the published drill |
 
+The two roster tools use the same Readiness calculation as the project page. They count unique assignees from up to 50 incidents per service among the 500 most recently resolved incidents visible to you on the site. This can exclude older responders. When a service has multiple recorded fixes, match the symptoms to the cited source. The JSON `verifiedSteps` field can contain independent remedies.
+
 Run the matcher **five times** with the exact symptom above. Confirm a fresh tool call each time.
 Compare the top incident and drill IDs with [the seed data](../src/demo/incidents.json). Additional
 incidents can change the score. If the tools are missing, check the selected site, app UUID,
