@@ -86,13 +86,9 @@ Review a similar incident
 An optional comment points to the FireDrill panel. Open it to check a past incident, the action to avoid and the fix that worked. Your coding agent can ask over MCP.
 ```
 
-**Historical image. Replace before release.** The new issue panel excludes samples and requires a resolved incident for drafting. Capture a real synthetic follow-up on the developer site before using this highlight.
-
 **Screenshot:** [highlight-2-issue-panel.png](listing/highlight-2-issue-panel.png) · crop
-[highlight-2-issue-panel-crop.png](listing/highlight-2-issue-panel-crop.png). Live Jira issue `KAN-14` (a Task labelled
-`incident`, "RedisTimeoutError on checkout-api") with the FireDrill panel open: INC-204 at 81%, the trap, the verified
-fix, Turn into drill, and who knows `checkout-api`. Taken 13 Dec on Judge production v2 with demo data (identical on v3, checked after the upgrade), by
-`node docs/listing/capture-live.mjs` (you sign in; it never does).
+[highlight-2-issue-panel-crop.png](listing/highlight-2-issue-panel-crop.png). Live Jira issue `KAN-4` (a Bug labelled
+`incident`, "search-api: Search results empty after index rebuild (EmptyIndexError)") on Judge `production` `v3.2.0` (FD-062, 18 Dec IST) with the FireDrill panel open: real match `KAN-3` at `100/100` with `Open in Jira`, shared terms, `What made it worse`, `Previous resolution`, `Start related drill` (`DRILL-104`), and `Responders for search-api` (samples excluded from real Jira issues).
 **Caption (≤220)**
 
 ```
