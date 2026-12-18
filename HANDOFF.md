@@ -67,8 +67,12 @@ For FD-062, test retirement and simultaneous publication, source navigation afte
 Session usage percentages are unavailable.
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
-Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  321 passed (321)).
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  333 passed (333)).
 <!-- HANDOFF-BOT:START -->
+- `20eb4e7` · 18 Dec, 03:01 pm IST · Utkarsh Singh Yadav · FD-062: document the independent review, verification and pilot checks with current captures · 15 file(s): `HANDOFF.md`, `README.md`, `docs/BLUEPRINT.md`, `docs/MCP.md`, `docs/STATUS.md`, `docs/listing`
+- `a316bd7` · 18 Dec, 03:00 pm IST · Utkarsh Singh Yadav · FD-062: add the 3D firefly opening, motion, comment controls and in-context drill navigation · 16 file(s): `scripts/ui-navigation.mjs`, `scripts/ui-smoke.mjs`, `static/main-ui`
+- `d580916` · 18 Dec, 02:59 pm IST · Utkarsh Singh Yadav · FD-062: retire obsolete drills, verify source access and align readiness across Jira and MCP · 23 file(s): `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `test/actions`, `test/integration`
+- `4f751d7` · 18 Dec, 08:07 am IST · Utkarsh Singh Yadav · FD-062: claim drill lifecycle, navigation and motion review · 1 file(s): `docs/STATUS.md`
 - `47d6bbb` · 18 Dec, 07:50 am IST · Utkarsh Singh Yadav · FD-061: record enterprise judgment, repairs, pilot checks and final evidence · 9 file(s): `HANDOFF.md`, `README.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `docs/listing`, `docs/qa`
 - `f167749` · 18 Dec, 07:46 am IST · Utkarsh Singh Yadav · FD-061: update walkthroughs and replace simulation and readiness captures · 17 file(s): `README.md`, `SECURITY.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`, `docs/LISTING.md`, `docs/MCP.md`
 - `268e7b6` · 18 Dec, 07:46 am IST · Utkarsh Singh Yadav · FD-061: redesign incident simulation, publication review, readiness and site settings · 16 file(s): `manifest.template.yml`, `scripts/a11y-scan.mjs`, `scripts/ui-smoke.mjs`, `static/main-ui`
@@ -105,8 +109,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `8e7c3d7` · 15 Dec, 08:49 pm IST · Aayush Singh · handoff: audit commits reviewed, sample data out of the Jira bundle, Admins only ready on a branch · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `88b1369` · 15 Dec, 08:48 pm IST · Aayush Singh · FD-005: smoke test waits for the Library to settle after Clear demo · 1 file(s): `scripts/ui-smoke.mjs`
 - `98bd30b` · 15 Dec, 08:48 pm IST · Aayush Singh · FD-050: the app Jira serves no longer ships the sample data · 1 file(s): `static/main-ui`
-- `c911182` · 15 Dec, 07:17 pm IST · Aayush Singh · handoff: 12 commits after the blueprint comparison, 280 tests, a11y and smoke clean, not deployed · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `114cffb` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-005: record 280 tests, the benchmark, 28/28 smoke and 14/14 accessibility · 3 file(s): `README.md`, `docs/DEVPOST.md`, `docs/qa`
-- `96f1889` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-059: bring the blueprint in line with the code · 1 file(s): `docs/BLUEPRINT.md`
-- `bb30108` · 15 Dec, 07:16 pm IST · Aayush Singh · FD-015: name the drill numbers reserved for the sample drills · 1 file(s): `src/services`
 <!-- HANDOFF-BOT:END -->
