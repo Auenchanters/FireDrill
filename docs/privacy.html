@@ -129,7 +129,7 @@
       </p>
       <p>
         FireDrill shows readiness <strong>per service</strong>: how many of a service's responders have passed
-        its drills, and which of them have. Your own score appears in your debrief and is not shown to others.
+        a drill with a score of 85 or higher in the last 90 days, and which of them have. Your own score appears in your debrief and is not shown to others.
         FireDrill does not rank or compare individual people, and it has no leaderboard.
       </p>
 
@@ -137,15 +137,15 @@
       <ul>
         <li><strong>Jira</strong> — issues and their fields, including the assignee's display name, through Atlassian's
           Jira REST API with the scopes shown when you install the app. Screens and coding agents read Jira
-          <em>as you</em>. FireDrill writes to Jira in exactly one case: the live-mode comment on a matching
+          <em>as you</em>. FireDrill writes to Jira in exactly one case: an optional comment on a matching
           incident.</li>
-        <li><strong>Live mode</strong> searches as the app for resolved incidents in the same project.
+        <li><strong>Automatic comments</strong> start off on new installations. Existing sites retain their previous setting. When enabled, FireDrill searches as the app for resolved incidents in the same project.
           The updated build excludes samples and issues with a security level. Its comment points to
           the issue panel, where each reader's access determines which details are shown. Older builds can
           include an incident key, title, guidance and assignee names in the comment.</li>
-        <li><strong>Atlassian Teamwork Graph</strong> — people who resolved a service's incidents. These queries run <em>as you</em>, with your own permissions, when you open a screen or ask
+        <li><strong>Atlassian Teamwork Graph</strong> — assignees on resolved incidents. These queries run <em>as you</em>, with your own permissions, when you open a screen or ask
           a connected coding agent; they never run in the background.</li>
-        <li><strong>No AI</strong> — when you choose <em>Turn into drill</em>, FireDrill reads that incident (and its
+        <li><strong>No AI</strong> — when you choose <em>Create draft</em>, FireDrill reads that incident (and its
           linked Confluence postmortem in the Judge edition) as you and builds a draft with fixed rules. It makes no AI
           calls and sends nothing to any AI service. A validator in the app decides whether a draft is legal, and a
           person has to publish it before it joins the drill list, counts towards readiness or is offered as advice.

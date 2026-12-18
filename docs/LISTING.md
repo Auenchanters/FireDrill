@@ -23,31 +23,27 @@ FireDrill
 ## Tagline (≤130)
 
 ```
-Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again.
+Practise incident response in Jira and find how your team resolved similar outages.
 ```
 
 ## Summary (≤250)
 
 ```
-FireDrill turns resolved Jira incidents into playable outage drills inside Jira, then brings the verified fix back the moment a similar outage happens again: in Jira and in your coding agent.
+Turn resolved Jira incidents into training drills. Review earlier incidents when symptoms recur, compare recovery time with your target and see which services need more practice.
 ```
 
 ## More details (≤1000)
 
 ```
-Teams write postmortems that nobody reads until production is down. At 2 AM an on-call engineer guesses, and a five-minute glitch becomes a two-hour outage.
+FireDrill helps on-call engineers practise incident response in Jira.
 
-FireDrill is a flight simulator for on-call engineers, inside Jira.
+Jira administrators can turn a resolved incident into a drill using its symptoms, the action that made it worse and the resolution. Review the decisions and outcomes before publishing.
 
-Playable drills: a branching outage with an alert and decisions that change what happens next. Diagnostics cost time and reveal clues, traps spread the outage across a live blast map, the root fix stops the clock. Score and debrief at the end.
+Responders can investigate a simulated outage and see how their actions affect dependent services. The results explain the score and compare recovery time with the team’s target.
 
-Your incidents become drills: a Jira administrator turns a resolved incident into a draft, built from its own wrong move and fix with no AI. A validator checks it; a human publishes.
+The Jira issue panel helps responders compare an incident with earlier ones they can access. An optional automatic comment directs them to the panel. Four read-only tools support incident lookup from connected coding agents.
 
-Incident memory: when a matching outage happens again, a comment points to the FireDrill panel. The panel and four read-only MCP tools check source access before returning advice.
-
-Readiness: see which responders have practised each service in the last 90 days. No individual rankings.
-
-Data stays in Atlassian. No external servers.
+Service readiness counts assignees scoring 85 or higher in the last 90 days. Sample results are labelled. FireDrill does not rank individuals.
 ```
 
 ---
@@ -59,22 +55,21 @@ Data stays in Atlassian. No external servers.
 **Title (≤50)**
 
 ```
-Play your last outage before the next one
+Practise incident response in Jira
 ```
 
 **Summary (≤220)**
 
 ```
-A branching drill built from a real incident: an alert and choices that cost time or spread the outage. The blast map shows services failing live. Score, deductions and the verified fix in the debrief.
+Choose how to investigate an outage. See service dependencies, the effects of each decision and how long recovery took.
 ```
 
 **Screenshot:** [highlight-1-war-room.png](listing/highlight-1-war-room.png) · crop
-[highlight-1-war-room-crop.png](listing/highlight-1-war-room-crop.png). War Room after the "Restart the primary
-database" trap: step 2 of 3, clock at 15:00, one trap hit, `primary-db` down and its dependants failing.
+[highlight-1-war-room-crop.png](listing/highlight-1-war-room-crop.png). Simulation after the primary database restart, with two dependent services affected.
 **Caption (≤220)**
 
 ```
-The War Room: step 2 of 3 with the clock running. The engineer has hit one trap, and the blast map on the right shows the outage spreading from primary-db to orders-api and billing-worker.
+The simulated database restart disrupted orders-api and billing-worker. The action history shows what changed and how much time elapsed.
 ```
 
 ### Highlight 2
@@ -82,14 +77,16 @@ The War Room: step 2 of 3 with the clock running. The engineer has hit one trap,
 **Title (≤50)**
 
 ```
-The verified fix, the moment it happens again
+Review a similar incident
 ```
 
 **Summary (≤220)**
 
 ```
-A single comment points to the FireDrill panel. Open it to check a past incident, the action to avoid and the fix that worked. Your coding agent can ask over MCP.
+An optional comment points to the FireDrill panel. Open it to check a past incident, the action to avoid and the fix that worked. Your coding agent can ask over MCP.
 ```
+
+**Historical image. Replace before release.** The new issue panel excludes samples and requires a resolved incident for drafting. Capture a real synthetic follow-up on the developer site before using this highlight.
 
 **Screenshot:** [highlight-2-issue-panel.png](listing/highlight-2-issue-panel.png) · crop
 [highlight-2-issue-panel-crop.png](listing/highlight-2-issue-panel-crop.png). Live Jira issue `KAN-14` (a Task labelled
@@ -99,7 +96,7 @@ fix, Turn into drill, and who knows `checkout-api`. Taken 13 Dec on Judge produc
 **Caption (≤220)**
 
 ```
-On a new incident issue, the FireDrill panel shows the closest past incident with its match score, the trap to avoid and the fix that worked, plus a one-click way to turn the issue into a drill.
+Check shared symptoms and the earlier resolution. Verify that the steps apply to this incident before acting.
 ```
 
 ### Highlight 3
@@ -107,22 +104,22 @@ On a new incident issue, the FireDrill panel shows the closest past incident wit
 **Title (≤50)**
 
 ```
-See who is ready for each service
+Measure drill coverage by service
 ```
 
 **Summary (≤220)**
 
 ```
-Readiness per service: who has passed its drills next to who has resolved its incidents, read from the Teamwork Graph. Built for finding the gap before on-call does. Services are compared, never people.
+Check how many people assigned to past incidents scored at least 85 in the last 90 days. Open the drill library to find relevant practice for a service.
 ```
 
 **Screenshot:** [highlight-3-readiness.png](listing/highlight-3-readiness.png) · crop
 [highlight-3-readiness-crop.png](listing/highlight-3-readiness-crop.png). Readiness tab with `checkout-api`
-expanded, showing drilled ticks against its responders.
+expanded, showing which sample responders met the score target.
 **Caption (≤220)**
 
 ```
-The Readiness tab: for each service, how many of its responders have passed its drills, when it was last drilled, and which published drills exist. Expand a row for the names. No individual ranking.
+See each service’s coverage, date of the latest attempt and published drills. Expand a row for the list of incident contacts.
 ```
 
 ---

@@ -54,13 +54,13 @@ built from a team's own incidents.
 FireDrill is a flight simulator for on-call engineers, and for the leads who get them ready.
 
 - **Play an outage.** An alert fires and the clock runs. Checks reveal clues. Wrong moves spread the outage to other services
-  on a live Blast Map. The root fix ends the drill, and a debrief explains every point lost.
-- **Build drills from your own incidents.** Pick a resolved Jira incident and choose **Turn into drill**. FireDrill reads
+  on the service dependency map. The results explain each deduction and the recovery time.
+- **Build drills from your own incidents.** Pick a resolved Jira incident and choose **Create draft**. FireDrill reads
   what went wrong and what fixed it, from the incident and its linked Confluence postmortem, and builds a three-step drill
   with fixed rules. No AI service is involved. Our validator checks the draft, and a person reviews and publishes it.
-- **Recall the fix.** A matching real incident prompts a single comment directing readers to the issue panel.
+- **Recall the fix.** When enabled, a matching real incident prompts a single comment directing readers to the issue panel.
   The panel and read-only MCP tools show advice within the reader's access.
-- **See which services are ready.** Readiness shows how many of a service's responders have passed its drill. It never ranks
+- **See which services are ready.** Readiness counts listed responders who scored 85+ in the last 90 days. It never ranks
   individual people.
 
 It surfaces the right knowledge at the right moment, so engineers and their coding agents can ship with confidence.
@@ -139,18 +139,17 @@ Jira history, and brings the lesson back into the new incident and the coding ag
 Paste this into the form. It needs no other page.
 
 **You need:** a Jira Cloud site where you have the Administer Jira permission. Use a test site, because
-FireDrill adds a comment to new incidents.
+you can enable automatic comments on new incidents.
 
 **1. Install and play (about 2 minutes).** Open the install link and add FireDrill to Jira. Open any project, then
-**FireDrill War Room**, and choose **Try the demo drills**. Play *Checkout latency +400%*:
-- Choose **Restart the primary database** and watch the outage spread on the Blast Map. Then inspect the Redis connection
+**FireDrill**, and choose **Load samples and start**. Play *Checkout latency +400%*:
+- Choose **Restart the primary database** and watch the outage spread under **Service dependencies**. Then inspect the Redis connection
   pool and set `RETRY_JITTER=true`. You should score **55**.
-- Choose **Replay drill**. Check the checkout-api dashboards, ask who knows this service, then set the same flag. You
+- Choose **Repeat drill**. Check the checkout-api dashboards, consult previous responders, then set the same flag. You
   should score **100**.
 
-**2. Check the demo match.** Create a Bug with the summary `RedisTimeoutError on checkout-api` and label
-`incident`. Open its FireDrill panel to see the matching sample, trap and verified fix. Sample incidents never
-trigger a Jira comment.
+**2. Check sample isolation.** Create a Bug with the summary `RedisTimeoutError on checkout-api` and label
+`incident`. Open its FireDrill panel. On a site with only samples there should be no match. A sample cannot trigger a Jira comment.
 
 **3. Use your own incident.** Create another Bug with the label `incident`. You can write your own outage, or use this one:
 - Summary: `Search results empty after index rebuild`
@@ -163,11 +162,13 @@ Verified fix: Point the search alias back to the previous index (products_v41), 
 Services: search-api depends on search-index and product-db.
 ```
 
-Move the Bug to **Done**. In **Drill Library**, choose **New drill from an incident**, then **Turn into drill**. FireDrill
-builds the draft from the *Wrong move* and *Verified fix* lines at once. Choose **Preview** (it opens the War Room). Go back to the **Drill Library** tab, **Publish** the draft, then **Play** it.
+Move the Bug to **Done**. In **Drill library**, choose **Create drill from incident**, then **Create draft**.
+Select **Preview**, return to **Drill library** and choose **Review for publication**. Check the source and
+outcomes. Select **Publish drill** and **Start drill**. To see the optional comment, enable
+**Settings → Post automatic Jira comments** at 60/100 and save.
 
 To see FireDrill remember it, create one more Bug in the **same project**, labelled `incident`, with the summary
-`search-api: Search results empty after index rebuild (EmptyIndexError)`. The comment should direct you to the issue panel.
+`search-api: Search results empty after index rebuild (EmptyIndexError)`. If enabled, the comment should direct you to the issue panel.
 Open the panel to see your first Bug and your published drill.
 
 **4. Optional: connect a coding agent.** Turn on external MCP access for FireDrill in Atlassian Administration, copy the

@@ -291,15 +291,15 @@ async function captureApp(cdp) {
 
   // Extra 5: first run, before any demo data exists.
   await goto(cdp, BASE, 1500);
-  await waitForText(cdp, 'Try the demo drills');
+  await waitForText(cdp, 'Load samples and start');
   await shot(cdp, 'extra-5-first-run.png', screenAt(0), SCREEN);
 
-  // Highlight 1: War Room, second decision, one trap hit, cascade on the blast map.
-  await clickText(cdp, 'Try the demo drills');
-  await waitForText(cdp, 'DECISION 1');
+  // Highlight 1: Simulation with service disruption after the first decision.
+  await clickText(cdp, 'Load samples and start');
+  await waitForText(cdp, 'Decision 1');
   await clickText(cdp, 'Restart the primary database');
-  await waitForText(cdp, 'DECISION 2');
-  await sleep(1600); // let the 1 s blast-map transition and the trap jolt finish
+  await waitForText(cdp, 'Decision 2');
+  await sleep(1600); // let the dependency status transition finish
   await evaluate(cdp, 'scrollTo(0, 0)');
   await shot(cdp, 'highlight-1-war-room.png', screenAt(0), SCREEN);
   const shell = await rectOf(cdp, '.wr-shell');
@@ -307,18 +307,18 @@ async function captureApp(cdp) {
 
   // Extra 1: finish the drill and capture the debrief.
   await clickText(cdp, 'Inspect the Redis connection pool');
-  await waitForText(cdp, 'DECISION 3');
+  await waitForText(cdp, 'Decision 3');
   await clickText(cdp, 'RETRY_JITTER');
-  await waitForText(cdp, 'Debrief');
+  await waitForText(cdp, 'Score breakdown');
   await sleep(1200);
   // The current debrief precedes the log. Keep the score, actions and breakdown together.
   const debrief = await rectOf(cdp, '.db-score-row');
   if (!debrief) throw new Error('Debrief score not found');
   await shot(cdp, 'extra-1-debrief.png', screenAt(Math.max(0, debrief.y - 94)), SCREEN);
 
-  // Extra 2: the Drill Library.
+  // Extra 2: the Drill library.
   await evaluate(cdp, 'scrollTo(0, 0)');
-  await clickText(cdp, 'Drill Library');
+  await clickText(cdp, 'Drill library');
   await waitForText(cdp, 'DRILL-102');
   await sleep(700);
   await shot(cdp, 'extra-2-library.png', screenAt(0), SCREEN);
@@ -333,7 +333,7 @@ async function captureApp(cdp) {
       const el = [...document.querySelectorAll('button, [role="button"], [aria-expanded], tr')]
         .find((e) => e.offsetParent !== null && /checkout-api/.test(e.innerText) && (e.matches('button,[role="button"],[aria-expanded]') || e.querySelector('button')));
       if (!el) return null;
-      const target = el.matches('button,[role="button"],[aria-expanded]') ? el : el.querySelector('button');
+      const target = el.matches('button,[role="button"],[aria-expanded]') ? el : el.querySelector('button[aria-expanded]');
       target.click();
       return target.innerText.trim().slice(0, 60) || target.getAttribute('aria-label');
     })()`,
@@ -348,7 +348,7 @@ async function captureApp(cdp) {
   const card = await evaluate(cdp, `(() => {
     const t = document.querySelector('table');
     let el = t;
-    while (el && el.parentElement && el.parentElement !== document.body && !/Readiness per service/.test(el.innerText.split('\\n')[0])) el = el.parentElement;
+    while (el && el.parentElement && el.parentElement !== document.body && !/Service readiness/.test(el.innerText.split('\\n')[0])) el = el.parentElement;
     const r = (el ?? t).getBoundingClientRect();
     return { x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height };
   })()`);

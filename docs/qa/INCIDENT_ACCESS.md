@@ -2,7 +2,7 @@
 
 FD-025 and FD-033 · Owner Satwik · **Live checks pending**
 
-Use one Judge **development** installation running FD-060. **Turn into drill** should save a draft directly.
+Use one Judge **development** installation running FD-061. **Create draft** should save a draft directly.
 If it opens a Rovo prompt, record the installed version and wait for the upgrade.
 
 ## Before the run
@@ -14,11 +14,15 @@ If it opens a Rovo prompt, record the installed version and wait for the upgrade
   older copies that could outrank it. Give each Bug the `incident` label at creation. Leave components empty.
   Keep the same edition, installation and environment in both profiles.
 
+## Site settings and upgrades
+
+Check two installations. On a clean site, automatic comments must be off. An existing database with the v005 settings checkpoint keeps comments enabled until the administrator changes the setting. Verify both settings after a cold start. A non-admin must be unable to change either. Enable comments for the matching test, then turn them off and repeat with a new issue. Only the enabled run should post a prompt.
+
 ## FD-025 and FD-033 · One source, two readers
 
 1. A creates the Search Bug in the **restricted** project, assigns it to A and moves it to Done.
    Check the issue directly in Jira. A can open it and B cannot. If both can open it, the setup is inconclusive.
-2. A opens **Drill Library → + New drill from an incident** and chooses **Turn into drill** on that Bug.
+2. A opens **Drill library → Create drill from incident** and chooses **Create draft** on that Bug.
    Note the draft ID and source key. After a refresh, only A should see the draft in the Library.
    A reviews and publishes this synthetic drill. This also exercises reads after the source has been cached.
 3. Create the README Search follow-up in the **shared** project with an empty description. Leave it open.
@@ -37,7 +41,7 @@ contain the restricted key, fix or drill ID. Record any untested surface explici
 runs as the app and must never quote this cross-project match.
 
 The picker offers no way to type a missing key. Its absence only proves filtering. If a previously open
-picker still lists an issue after access has been lost, **Turn into drill** should report that the issue
+picker still lists an issue after access has been lost, **Create draft** should report that the issue
 cannot be opened and leave the draft count unchanged. Otherwise record that denial as local coverage only.
 
 ## FD-033 · Two overlapping saves
@@ -46,7 +50,7 @@ cannot be opened and leave the draft count unchanged. Otherwise record that deni
    in the restricted project with `products_v41`, and **Search B** in the shared project with
    `products_v42` substituted in the fix. Note both keys and the current set of draft IDs.
 2. Put the two profile windows side by side. A opens Search A in the issue panel. B finds Search B in
-   the Library picker. On a countdown, both choose **Turn into drill**. Look for both buttons showing
+   the Library picker. On a countdown, both choose **Create draft**. Look for both buttons showing
    **Drafting…** at once. Record each success message and returned ID before refreshing.
 3. Refresh both libraries. A should see two new drafts with different IDs and green validation ticks. B should see only the shared one.
    Each returned ID must still point to its own title and source key. Leave both as drafts.

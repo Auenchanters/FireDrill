@@ -12,7 +12,7 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-314_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-320_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
@@ -52,11 +52,11 @@ The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of op
 
 | | Feature | What happens | Where |
 |---|---|---|---|
-| 🔥 | **Playable drills** | A branching outage: an alert and two to four choices at each decision. Diagnostic moves cost time and reveal clues; traps spread the outage across a live **Blast Map**; the root fix stops the clock. Score and debrief at the end. | War Room (Jira project page) |
-| 🧠 | **Outage matcher (MCP)** | A coding agent sends an error string. FireDrill returns the matching past incident, the trap to avoid and the verified fix, *before* the agent restarts anything. | `rovo:mcp` → Claude Code, Cursor |
-| 🛠️ | **Your incidents become drills** | Jira administrators use **Turn into drill** on a resolved incident. FireDrill reads its *Wrong move* and *Verified fix* lines (and a linked Confluence postmortem) and builds a three-step drill with fixed rules, no AI. The validator checks it; it is saved as a draft and a human publishes it. | Issue panel, Drill Library |
-| 👥 | **Who knows this service?** | People who resolved a service's incidents (Teamwork Graph), next to who has passed its drill: readiness per service. Never a ranking of individuals. | Readiness tab |
-| ⚡ | **Live Mode** | A qualifying same-project repeat gets a single prompt to open the issue panel. The panel checks the reader’s access before showing the trap and verified fix. | Jira trigger |
+| | **Incident simulation** | Investigate an outage, inspect dependencies and compare simulated recovery time with the target. | Simulation |
+| | **Incident search** | Compare symptoms against past incidents and review the historical resolution. | Jira issue panel and four read-only MCP tools |
+| | **Drill authoring** | Jira administrators create a draft from a resolved incident and review the decisions before publishing. | Drill library |
+| | **Service readiness** | See how many listed assignees scored at least 85 on a published service drill in the last 90 days. | Readiness |
+| | **Automatic comments** | When enabled, a qualifying repeat incident receives one prompt to open the issue panel. | Site settings |
 
 **The knowledge loop:** past incidents → FireDrill drafts drills from them → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
 
@@ -70,16 +70,16 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP matcher, 13 Dec live build** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
-| **UI smoke test** | 60/60 checks in the local preview: demo 55 → 100, Turn into drill → preview 100 → publish, Clear demo, issue panel, keyboard tabs | [`docs/qa/UI_SMOKE.md`](docs/qa/UI_SMOKE.md) |
-| **Unit and integration tests** | **314 passing** across 25 files | [Test suite](test/) |
+| **UI smoke test** | 76 checks covering training, publication, settings and incident guidance | [Enterprise review](docs/qa/ENTERPRISE_REVIEW.md) |
+| **Unit and integration tests** | **320 passing** across 25 files | [Test suite](test/) |
 | **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; 17/19 reached the default Live Mode threshold with a component. No false matches among 16 negative cases | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
 | **Fresh-site install, earlier build** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
 ## Screenshots
 
-**The War Room.** One wrong move, *restart the primary database*, and the Blast Map turns orders-api and billing-worker red while the clock runs.
+**Incident simulation.** Restarting the primary database affects two downstream services. The action history records the symptoms and elapsed time.
 
-![FireDrill War Room with Blast Map](docs/listing/highlight-1-war-room.png)
+![Incident simulation with service dependencies](docs/listing/highlight-1-war-room.png)
 
 | | |
 |:---:|:---:|
@@ -113,29 +113,28 @@ Incident tools *manage* incidents, and game-day tools run *outside* the tracker.
 ## Judge walkthrough
 
 Use a Jira administrator account on a free developer site with synthetic data and the updated Judge edition installed. Open
-**FireDrill War Room** in a project. Both examples use the default 60% Live Mode threshold.
+**FireDrill** in a project. Automatic comments start off on fresh installations. Existing sites retain the earlier enabled state until an administrator changes it.
 Create each Bug with the label `incident` **before clicking Create**. Adding the label later
 doesn't fire the issue-created trigger. No Incident issue type or Jira component is required.
 
 ### Try the demo drills
 
-Choose **Try the demo drills** and play **Checkout latency +400%**.
+Choose **Load samples and start** to practise **Checkout latency +400%**.
 
-1. Restart the primary database. Watch orders-api and billing-worker turn red on the Blast
-   Map. Inspect the Redis connection pool, then set `RETRY_JITTER=true`. Expect 55/100.
-2. Choose **Replay drill**, check the checkout-api dashboards, ask who knows this service,
+1. Restart the primary database. Watch orders-api and billing-worker turn red under **Service dependencies**. Inspect the Redis connection pool, then set `RETRY_JITTER=true`. Expect 55/100.
+2. Choose **Repeat drill**, check the checkout-api dashboards, consult previous responders,
    then set the same flag. Expect 100/100.
 
 Create a labelled Bug with this summary and an empty description.
 
 **Checkout summary** `RedisTimeoutError on checkout-api`
 
-Open the FireDrill issue panel for the checkout retry storm, the warning about restarting the primary database and the fix `RETRY_JITTER=true`. A sample alone never triggers a Jira comment.
+On a site with only samples, the FireDrill issue panel should find no match. Sample incidents never supply live Jira guidance or trigger comments.
 
 ### Turn your own incident into a drill
 
 This path needs no AI and no demo data. To test it in isolation, choose
-**Use my own incidents** on a fresh installation. Create a labelled Bug with these fields.
+**Set up Jira incidents** on a fresh installation. Create a labelled Bug with these fields.
 
 **Search summary** `Search results empty after index rebuild`
 
@@ -149,17 +148,15 @@ Services: search-api depends on search-index and product-db.
 ```
 
 1. Move this issue to **Done**. Note its Jira key.
-2. In **Drill Library → + New drill from an incident**, find that key and choose **Turn into drill**.
-   FireDrill builds the draft from the *Wrong move* and *Verified fix* lines (the **Turn into drill**
-   button on the issue's FireDrill panel does the same).
-3. The draft appears in the Library with its validator ticks. Check the source key and
-   choose **Preview**. Return to the Library, **Publish** the drill and **Play** it to the
-   end. Note the drill ID.
+2. In **Drill library → Create drill from incident**, find the key and choose **Create draft**.
+3. Choose **Preview**. Return to **Drill library → Review for publication** and inspect the resolution,
+   dependencies and outcomes. Select **Publish drill**, then **Start drill**. To test the optional Jira comment,
+   enable **Settings → Post automatic Jira comments** at 60/100 and save before creating the next incident.
 4. In the same project, create a second Bug with the `incident` label, this summary and an empty description.
 
 **Search follow-up** `search-api: Search results empty after index rebuild (EmptyIndexError)`
 
-Look for one FireDrill comment directing you to the panel. There, verify the first Bug's key, drill ID, warning about restarting search-api and the suggested switch back to `products_v41`.
+If enabled, look for one FireDrill comment directing you to the panel. There, verify the first Bug's key, drill ID, warning about restarting search-api and the suggested switch back to `products_v41`.
 
 **Connect a coding agent:** see the [MCP guide](docs/MCP.md) to add FireDrill to Claude Code and check the four tools.
 
@@ -172,7 +169,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 314 tests, no network (Forge APIs mocked)
+npm test                              # 320 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -190,7 +187,7 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 ## Testing and quality
 
-- **314 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+- **320 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.
@@ -218,7 +215,7 @@ src/
   services/      Forge-facing data access: Forge SQL, Jira, Confluence, Teamwork Graph, demo data
   triggers/      Live Mode (avi:jira:created:issue)
   demo/          demo drills, incidents and responders (the only place demo IDs live)
-static/main-ui/  React + Vite UI: War Room, Blast Map, Debrief, Library, Readiness, Settings, issue panel
+static/main-ui/  React + Vite UI: Simulation, service dependencies, results, Library, Readiness, Settings, issue panel
 scripts/         manifest and edition builder, listing checks, UI smoke test
 test/            vitest suites mirroring src/, plus tooling and walkthrough tests
 docs/            blueprint, MCP guide, Graph notes, impact research, diagrams, listing assets, privacy page

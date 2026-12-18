@@ -32,7 +32,7 @@ with local data.
 
    On a remote terminal, run `claude mcp login firedrill --no-browser` if your CLI supports it.
    Open the printed Atlassian sign-in link in the browser profile where you can open FireDrill
-   in Jira. If the site selector is empty, check that this account can open the War Room in the
+   in Jira. If the site selector is empty, check that this account can open FireDrill in the
    test project and verify step 2 on that same site. No change to **App URLs** is needed.
    If the browser cannot reach localhost after consent, copy the full address, including the
    query string after `/callback?`, into the waiting login prompt only. Keep it out of chat,
@@ -43,7 +43,7 @@ with local data.
    `get-incident-details` or `save-drill-scenario` appears, stop and check the installation.
 
 **Using another email?** Ask the site admin to [invite that account](https://support.atlassian.com/user-management/docs/invite-a-user/)
-to Jira on the test site and grant it project access. Confirm the War Room opens in that account
+to Jira on the test site and grant it project access. Confirm FireDrill opens in that account
 before starting OAuth.
 
 **Checking deployment access without the CLI?** Open [My apps](https://developer.atlassian.com/console/myapps/),

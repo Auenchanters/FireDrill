@@ -50,6 +50,8 @@ Appendix A. [Official event page text](#appendix-a-official-event-page-text)
 
 ## 0. Rules for agents (read first)
 
+> **FD-061 enterprise update.** The [enterprise review](qa/ENTERPRISE_REVIEW.md) supersedes earlier display names and demo instructions. FireDrill opens Simulation, Drill library, Readiness and Settings. Jira matches exclude samples. The approved `automaticComments` setting defaults to off for new installations and preserves previous installations with a v005 checkpoint. The existing module keys, RPC names, storage tables and score rules stay unchanged.
+>
 > **FD-060 release update.** Jira administrators manage settings, demos, drafting and publication.
 > `getSettings` returns a read-only `canManage` flag. Every mutation checks the administrator permission
 > independently. Drafting and publishing require a Done incident. The issue panel uses `isResolved` to show when drafting is available. Real drafts, publications and plays require source access. Check the [release review](qa/RELEASE_REVIEW.md)
@@ -799,25 +801,16 @@ Owner P3 (`src/services/graph.ts`, `jira.ts`, `confluence.ts`).
 `static/main-ui`: React 18 + Vite + TypeScript, styled with Atlassian design tokens (`--ds-*` CSS variables from `view.theme.enable()`, with local fallbacks). No Atlaskit component packages, to keep the bundle small. One bundle; `App.tsx` picks the view from `getContextInfo().moduleKey`.
 
 ### First run (P6): onboarding
-Shown once (until `onboarded = true`) over the project page: three short cards, then two buttons.
-1. "Practise real outages before 2 AM": War Room picture.
-2. "Your incidents become drills": FireDrill drafts (no AI), you publish.
-3. "The fix finds you next time": matcher in your coding agent + live mode.
-Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and **Use my own incidents** (opens Settings). A "Skip" link. Must not slow the 30-second path: the first button goes straight into a drill.
+Administrators can configure Jira incidents, load site-wide sample training or skip setup. Loading samples starts the first sample drill. Other users see published drills or administrator guidance.
 
 ### Project page (`firedrill-war-room`): four tabs
-**War Room · Drill Library · Readiness · Settings**
+**Simulation · Drill library · Readiness · Settings**
 
-**War Room (P5): dark ops look, the wow moment**
-- Header: drill title, simulated clock (`MM:00`, monospace, orange), "N traps hit" pill.
-- Left: red alert box (severity, time, text) → step label "Step 2 of 3 · <prompt>" → choice buttons (every choice shows `?` until chosen, then its cost, so the label never gives a trap away) → clue log (monospace, newest last; trap lines red).
-- Right: **blast map**: services as rounded boxes laid out in layers from `dependsOn` (top = primary service); edges as lines; colours: healthy green, degraded amber, down red; status changes animate within 1 s (CSS transition + short pulse). Legend below.
-- After `root_fix`: everything turns green, clock stops, then the **Debrief** panel: score badge with band label, deductions list, "You skipped: …", "Ask next time: …", verified fix, buttons Replay / Open runbook.
-- Drill picker when no drill is selected: cards for published drills.
+Simulation follows Jira's theme. Show the incident source, target time, simulated elapsed time, last result and actions. Keep the disruption count, service dependency map and action history visible without jolting the screen. Use a text equivalent for narrow frames. Report score and time separately. See the [current walkthrough](../README.md#try-the-demo-drills).
 
 **Drill Library (P6)**
 - List the drill ID, title, service, status, source key and target MTTR. The Library shares draft text and source keys across the installation.
-- Drafts show validation ticks (re-run `validateScenario` client-side): "✓ 3 steps · ✓ exactly 1 root fix · ✓ every choice leads somewhere · ✓ 2 traps with blast effects · ✓ clues on every diagnostic". Buttons Preview (plays it in War Room) / Publish.
+- Drafts show validation ticks (re-run `validateScenario` client-side): "✓ 3 steps · ✓ exactly 1 root fix · ✓ every choice leads somewhere · ✓ 2 traps with blast effects · ✓ clues on every diagnostic". Buttons Preview in Simulation, then Review for publication and Publish drill.
 - Empty state: "No drills yet" + big **Load Demo Drills** button. Also a small "Clear demo data" link.
 - **+ New drill from an incident** opens `listIncidentIssues`. **Turn into drill** calls `draftDrillFromIncident`. Show missing or ambiguous guidance inline, then offer Preview and Publish on saved drafts. Publishing ends an active preview. Clearing demo data drops the old picker results and keeps user-created drills.
 
@@ -826,7 +819,7 @@ Buttons: **Try the demo drills** (calls `loadDemoDrills`, opens DRILL-101) and *
 
 **Settings (P6)**
 - How FireDrill recognises incidents: issue type (dropdown of the site's types; shows "not on this site" if `Incident` is missing) and label (default `incident`).
-- Live-mode match threshold (slider 40–90, default 60).
+- Site-wide switch for automatic comments, then a minimum similarity score (40–90, default 60).
 - Demo data: status + Load / Clear buttons.
 - MCP: the server URL `https://mcp.atlassian.com/forge/<appId>` with a Copy button and the three admin steps to enable external MCP.
 - Short "Privacy" text: data stays in Forge SQL; no external servers; drafts need a human to publish; no people rankings.
@@ -1125,6 +1118,8 @@ Services: search-api depends on search-index and product-db.
 ---
 
 ## 23. Team, ownership and backlog
+
+FD-061 covers professional workflow repairs in the project UI, issue panel, manifest display title, sample copy, settings, trigger, incident guidance, scoring explanations, readiness, related browser and regression tests and current documentation.
 
 | Role | Owner of | Folders |
 |---|---|---|
