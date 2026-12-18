@@ -4,6 +4,8 @@ Copy each section into the matching field on the Devpost form. Early submission 
 Outage figures come from [IMPACT.md](IMPACT.md), everything else from the code or a recorded live check. Don't add a number
 that isn't in one of those.
 
+**Build alignment.** The verified installation below is FD-060. The testing script now describes FD-061. Recheck the link, settings, sample isolation and labels on the actual release before using that script or recording the video.
+
 ## Before submitting
 
 Anything still unchecked means deleting or changing the text it names.

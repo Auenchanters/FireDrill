@@ -4,7 +4,7 @@
 
 # FireDrill
 
-### Practise real outages inside Jira before 2 AM, and get the verified fix the moment one happens again.
+### Practise incident response in Jira and learn from previous outages.
 
 [![Codegeist 2026](https://img.shields.io/badge/Codegeist_2026-Apps_for_Software_Teams-0052CC?logo=atlassian&logoColor=white)](https://codegeist2026.devpost.com/)
 [![Atlassian Forge](https://img.shields.io/badge/Atlassian_Forge-Runs_on_Atlassian-0052CC?logo=atlassian&logoColor=white)](https://developer.atlassian.com/platform/forge/)
@@ -12,11 +12,11 @@
 [![Teamwork Graph](https://img.shields.io/badge/Teamwork_Graph-consumer-00875A)](docs/GRAPH_NOTES.md)
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
-[![tests](https://img.shields.io/badge/tests-320_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-321_passing-3FB950)](test/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
 
-**FireDrill is a flight simulator for on-call engineers, built into Jira.** It turns a team's own past incidents and runbooks into playable outage drills, then brings the verified fix back the moment a similar outage happens again: in Jira, and inside the developer's coding agent over MCP. No AI service is needed: drills are built from the incident's own text.
+**FireDrill turns resolved Jira incidents into training drills.** On-call engineers can practise response decisions, inspect service dependencies and look up previous resolutions in Jira or a connected coding agent. Administrators review drafts built from incident text using fixed rules.
 
 <img src="docs/listing/banner-1120x548.png" alt="FireDrill: incident drills for Jira" width="820">
 
@@ -50,15 +50,15 @@ The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of op
 
 ## What FireDrill does
 
-| | Feature | What happens | Where |
-|---|---|---|---|
-| | **Incident simulation** | Investigate an outage, inspect dependencies and compare simulated recovery time with the target. | Simulation |
-| | **Incident search** | Compare symptoms against past incidents and review the historical resolution. | Jira issue panel and four read-only MCP tools |
-| | **Drill authoring** | Jira administrators create a draft from a resolved incident and review the decisions before publishing. | Drill library |
-| | **Service readiness** | See how many listed assignees scored at least 85 on a published service drill in the last 90 days. | Readiness |
-| | **Automatic comments** | When enabled, a qualifying repeat incident receives one prompt to open the issue panel. | Site settings |
+| Feature | What happens | Where |
+|---|---|---|
+| **Incident simulation** | Investigate an outage, inspect dependencies and compare simulated recovery time with the target. | Simulation |
+| **Incident search** | Compare symptoms against past incidents and review the historical resolution. | Jira issue panel and four read-only MCP tools |
+| **Drill authoring** | Jira administrators create a draft from a resolved incident and review the decisions before publishing. | Drill library |
+| **Service readiness** | See how many listed assignees scored at least 85 on a published service drill in the last 90 days. | Readiness |
+| **Automatic comments** | When enabled, a qualifying repeat incident receives one prompt to open the issue panel. | Site settings |
 
-**The knowledge loop:** past incidents → FireDrill drafts drills from them → the team plays them → readiness per service → the next live outage gets the matcher and a Live Mode warning → a new postmortem → back to the start.
+See the [enterprise review and action plan](docs/qa/ENTERPRISE_REVIEW.md) for the pilot decision and known limitations.
 
 ## Verified results
 
@@ -70,8 +70,8 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP matcher, 13 Dec live build** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
 | **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
-| **UI smoke test** | 76 checks covering training, publication, settings and incident guidance | [Enterprise review](docs/qa/ENTERPRISE_REVIEW.md) |
-| **Unit and integration tests** | **320 passing** across 25 files | [Test suite](test/) |
+| **UI smoke test** | 81 checks covering training, publication, settings and incident guidance | [Enterprise review](docs/qa/ENTERPRISE_REVIEW.md) |
+| **Unit and integration tests** | **321 passing** across 25 files | [Test suite](test/) |
 | **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; 17/19 reached the default Live Mode threshold with a component. No false matches among 16 negative cases | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
 | **Fresh-site install, earlier build** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 
@@ -83,8 +83,8 @@ Every number here comes from a test or a recorded live check. None is a projecti
 
 | | |
 |:---:|:---:|
-| ![Debrief](docs/listing/extra-1-debrief.png) **Debrief.** The score, every deduction explained, and what to ask next time. | ![Readiness](docs/listing/highlight-3-readiness.png) **Readiness.** Who has resolved each service's incidents, and who has drilled it. |
-| ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Demo drills, drafts and published drills; turn any resolved incident into a drill. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
+| ![Debrief](docs/listing/extra-1-debrief.png) **Debrief.** The score, every deduction explained, and what to ask next time. | ![Readiness](docs/listing/highlight-3-readiness.png) **Readiness.** The share of incident assignees scoring 85 or higher in the last 90 days. |
+| ![Drill Library](docs/listing/extra-2-library.png) **Drill Library.** Search published drills and review drafts from resolved incidents. | ![First run](docs/listing/extra-5-first-run.png) **First run.** Onboarding with demo drills, or start from your own incidents. |
 
 ## How FireDrill works
 
@@ -169,7 +169,7 @@ git clone https://github.com/Auenchanters/FireDrill.git
 cd FireDrill
 npm ci && npm ci --prefix static/main-ui
 
-npm test                              # 320 tests, no network (Forge APIs mocked)
+npm test                              # 321 tests, no network (Forge APIs mocked)
 npm run typecheck                     # strict TypeScript, no output files
 npm --prefix static/main-ui run dev   # full UI on http://localhost:5173 with demo data, no Forge needed
 ```
@@ -187,7 +187,7 @@ Deploy to your own free Atlassian developer site ([go.atlassian.com/cloud-dev](h
 
 ## Testing and quality
 
-- **320 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
+- **321 tests across 25 files** ([vitest](vitest.config.mts)), run by [CI](.github/workflows/ci.yml) with a strict typecheck on every push to main and every pull request.
 - `src/shared` (engine, scoring, validator, matcher, readiness, format) is pure TypeScript with no `@forge/*` imports, so the logic that decides scores and matches is tested in isolation.
 - The blueprint's must-pass cases are encoded as tests: the four DRILL-101 scoring paths, every validator rule with a passing and a failing case, and matcher ranking.
 - Action handlers are tested against simulated Jira and Confluence responses, including HTTP 401, 403, 404 and 500, revoked access and hidden issues, so permission boundaries are checked and not assumed.

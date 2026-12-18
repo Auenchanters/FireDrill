@@ -9,7 +9,11 @@ npm --prefix static/main-ui run dev                                  # terminal 
 node scripts/ui-smoke.mjs --base http://localhost:5173 --shots /tmp/firedrill-smoke  # terminal 2
 ```
 
-## FD-060 release review
+## FD-061 enterprise review
+
+The [review and action plan](ENTERPRISE_REVIEW.md) records 81 passing browser checks and 16 passing light and dark accessibility scans. New cases cover cancellation and focus restoration, filtered library counts, narrow dependency labels, sample provenance, readiness failure recovery, settings persistence and the administrator-only comment switch.
+
+## FD-060 release review (historical)
 
 60/60 checks passed locally. Coverage includes the longer branch, guidance credit, a non-administrator
 playing a published scenario, restricted controls in Settings and the Library, and an issue panel match
