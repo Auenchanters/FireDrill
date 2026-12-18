@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DrillScenario, ServiceReadiness } from '@shared/types';
 import {
   clearDemo,
@@ -41,47 +41,57 @@ export function App() {
 
   const [settings, setSettings] = useState<FireDrillSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [libraryFilter, setLibraryFilter] = useState('');
   const [openPicker, setOpenPicker] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
-  const refreshData = useCallback(async () => {
-    setDrillsLoading(true);
+  const readinessRequest = useRef(0);
+  const refreshReadiness = useCallback(async () => {
+    const request = ++readinessRequest.current;
     setReadinessLoading(true);
-    setSettingsLoading(true);
-    setBannerError(null);
     setReadinessError(null);
     try {
-      const [dList, s, rList] = await Promise.all([
-        listDrills(),
-        getSettings(),
-        getReadiness(),
-      ]);
-      setDrills(dList);
-      setSettings(s);
-      setReadinessRows(rList);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Failed to load FireDrill data.';
-      setBannerError(msg);
-      setReadinessError(msg);
+      const rows = await getReadiness();
+      if (request === readinessRequest.current) setReadinessRows(rows);
+    } catch {
+      if (request === readinessRequest.current) setReadinessError('Could not load service readiness. Try again.');
     } finally {
-      setDrillsLoading(false);
-      setReadinessLoading(false);
-      setSettingsLoading(false);
+      if (request === readinessRequest.current) setReadinessLoading(false);
     }
   }, []);
 
+  const refreshData = useCallback(async () => {
+    setDrillsLoading(true);
+    setSettingsLoading(true);
+    setBannerError(null);
+    // A slow or unavailable responder lookup must not block practice or administration.
+    void refreshReadiness();
+    try {
+      const [dList, s] = await Promise.all([listDrills(), getSettings()]);
+      setDrills(dList);
+      setSettings(s);
+    } catch (err) {
+      setBannerError(err instanceof Error ? err.message : 'Could not load FireDrill data.');
+    } finally {
+      setDrillsLoading(false);
+      setSettingsLoading(false);
+    }
+  }, [refreshReadiness]);
+
   useEffect(() => {
+    let current = true;
     void enableJiraTheme();
     (async () => {
       try {
         const info = await getContextInfo();
+        if (!current) return;
         setCtx(info);
         if (info.moduleKey !== 'firedrill-issue-panel') {
           await refreshData();
         }
       } catch (err) {
+        if (!current) return;
         setCtxError(
           err instanceof Error
             ? err.message
@@ -89,6 +99,7 @@ export function App() {
         );
       }
     })();
+    return () => { current = false; };
   }, [refreshData]);
 
   async function handleLoadDemo(openFirstDrill: boolean) {
@@ -97,14 +108,10 @@ export function App() {
     try {
       await loadDemoDrills();
       await saveSettings({ onboarded: true });
-      const [dList, s, rList] = await Promise.all([
-        listDrills(),
-        getSettings(),
-        getReadiness(),
-      ]);
+      void refreshReadiness();
+      const [dList, s] = await Promise.all([listDrills(), getSettings()]);
       setDrills(dList);
       setSettings(s);
-      setReadinessRows(rList);
       if (openFirstDrill) {
         const firstPublished = dList.find((d) => d.createdBy === 'demo' && d.status === 'published') ?? null;
         setSelectedDrill(firstPublished);
@@ -140,7 +147,7 @@ export function App() {
     try {
       await saveSettings({ onboarded: true });
     } catch {
-      // Non-fatal
+      setBannerError('Could not save the setup preference. You may see setup again.');
     }
   }
 
@@ -179,7 +186,7 @@ export function App() {
     );
   }
 
-  const showOnboarding = settings?.canManage && !settings.onboarded && !selectedDrill && !drills.length;
+  const showOnboarding = !drillsLoading && settings?.canManage && !settings.onboarded && !selectedDrill && !drills.length;
 
   return (
     <div className="fd-app">
@@ -197,8 +204,8 @@ export function App() {
         <nav className="fd-tabs" role="tablist" aria-label="FireDrill sections">
           {(
             [
-              ['warroom', 'War Room'],
-              ['library', 'Drill Library'],
+              ['warroom', 'Simulation'],
+              ['library', 'Drill library'],
               ['readiness', 'Readiness'],
               ['settings', 'Settings'],
             ] as [TabKey, string][]
@@ -276,7 +283,7 @@ export function App() {
                 onLoadDemo={() => handleLoadDemo(true)}
                 onRetry={refreshData}
                 onAttemptFinished={() => {
-                  void getReadiness().then(setReadinessRows).catch(() => undefined);
+                  void refreshReadiness();
                 }}
               />
             </div>
@@ -284,6 +291,8 @@ export function App() {
 
           {tab === 'library' && (
             <DrillLibrary
+              filter={libraryFilter}
+              onFilter={setLibraryFilter}
               openPicker={openPicker}
               onPickerOpened={() => setOpenPicker(false)}
               canManage={settings?.canManage === true}
@@ -292,6 +301,7 @@ export function App() {
               loading={drillsLoading}
               error={bannerError}
               demoMode={Boolean(settings?.demoMode)}
+              incidentLabel={settings?.incidentLabel || 'incident'}
               demoBusy={demoBusy}
               activeDrillId={inProgress ? selectedDrill?.drillId : undefined}
               onPlayDrill={(d) => {
@@ -312,13 +322,21 @@ export function App() {
               rows={readinessRows}
               loading={readinessLoading}
               error={readinessError}
-              onRetry={refreshData}
+              drills={drills}
+              canManage={settings?.canManage === true}
+              onOpenLibrary={(service) => {
+                setLibraryFilter(service);
+                setTab('library');
+              }}
+              onRetry={refreshReadiness}
             />
           )}
 
-          {tab === 'settings' && (
+          {/* Keep unsubmitted site settings while users inspect other tabs. */}
+          <div hidden={tab !== 'settings'}>
             <SettingsTab
               onChooseIncident={() => {
+                setLibraryFilter('');
                 setOpenPicker(true);
                 setTab('library');
               }}
@@ -331,7 +349,7 @@ export function App() {
               onLoadDemo={() => handleLoadDemo(false)}
               onClearDemo={handleClearDemo}
             />
-          )}
+          </div>
         </div>
       </main>
     </div>

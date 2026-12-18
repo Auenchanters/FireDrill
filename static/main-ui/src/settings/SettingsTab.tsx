@@ -30,6 +30,7 @@ export function SettingsTab({
   const [issueType, setIssueType] = useState('Incident');
   const [label, setLabel] = useState('incident');
   const [threshold, setThreshold] = useState(60);
+  const [comments, setComments] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<'ok' | 'err'>('ok');
@@ -47,7 +48,8 @@ export function SettingsTab({
     setIssueType(settings.incidentIssueType);
     setLabel(settings.incidentLabel);
     setThreshold(settings.matchThreshold);
-  }, [settings]);
+    setComments(settings.automaticComments);
+  }, [settings?.incidentIssueType, settings?.incidentLabel, settings?.matchThreshold, settings?.automaticComments]);
 
   if (loading) {
     return (
@@ -71,6 +73,10 @@ export function SettingsTab({
     );
   }
 
+  const dirty = comments !== settings.automaticComments || issueType !== settings.incidentIssueType || label !== settings.incidentLabel || threshold !== settings.matchThreshold;
+  const missingType = settings.availableIssueTypes?.length
+    ? !settings.availableIssueTypes.some(t => t.toLowerCase() === issueType.trim().toLowerCase())
+    : !settings.issueTypeExists;
   const rawAppId = settings.appId ?? '<appId>';
   const shortAppId = rawAppId.includes('/') ? rawAppId.split('/').pop()! : rawAppId;
   const mcpUrl = `https://mcp.atlassian.com/forge/${shortAppId}`;
@@ -80,11 +86,11 @@ export function SettingsTab({
     setSaving(true);
     setStatusMsg(null);
     try {
-      await saveSettings({
-        incidentIssueType: issueType.trim() || 'Incident',
-        incidentLabel: label.trim() || 'incident',
-        matchThreshold: threshold,
-      });
+      const incidentIssueType = issueType.trim() || 'Incident';
+      const incidentLabel = label.trim() || 'incident';
+      await saveSettings({ incidentIssueType, incidentLabel, matchThreshold: threshold, automaticComments: comments });
+      setIssueType(incidentIssueType);
+      setLabel(incidentLabel);
       await onSaved();
       setStatusKind('ok');
       setStatusMsg('Settings saved.');
@@ -113,32 +119,33 @@ export function SettingsTab({
     <div className="fd-settings">
       <div className="fd-page-head">
         <div>
-          <h2>Settings</h2>
-          <p>Choose which Jira issues FireDrill recognises and when to suggest a fix.</p>
+          <h2>Site settings</h2>
+          <p>These settings apply to all Jira projects on this site.</p>
         </div>
       </div>
-      {!settings.canManage && <p className="fd-help">Only Jira administrators can change settings, manage demo data or create and publish drills.</p>}
-      {settings.canManage && !settings.demoMode && (
+      {!settings.canManage && <p className="fd-help">Only Jira administrators can change settings, manage sample data or create and publish drills.</p>}
+      {settings.canManage && (
         <section className="fd-card">
           <h3>Start with a resolved incident</h3>
           <p className="fd-help">Add <strong>Wrong move:</strong> and <strong>Verified fix:</strong> on separate lines in Jira. Move the issue to Done, then choose it to review a draft.</p>
+          {dirty && <p className="fd-help">Save changes to use the new incident criteria. The picker uses the saved settings.</p>}
           <button type="button" className="fd-btn" onClick={onChooseIncident}>Choose a Jira incident</button>
         </section>
       )}
       <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
-        <h3>Incident detection &amp; Live Mode</h3>
+        <h3>Incident criteria and Jira comments</h3>
         <div className="fd-fields">
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>
               Incident issue type
-              {!settings.issueTypeExists && (
+              {missingType && (
                 <span className="fd-pill fd-pill-warn" style={{ marginLeft: 8 }}>
                   not on this site
                 </span>
               )}
             </span>
             {settings.availableIssueTypes && settings.availableIssueTypes.length > 0 ? (
-              <select disabled={!settings.canManage}
+              <select disabled={!settings.canManage || saving || demoBusy}
                 className="fd-select"
                 value={issueType}
                 onChange={(e) => setIssueType(e.target.value)}
@@ -153,7 +160,7 @@ export function SettingsTab({
                 ))}
               </select>
             ) : (
-              <input disabled={!settings.canManage}
+              <input disabled={!settings.canManage || saving || demoBusy}
                 type="text"
                 className="fd-input"
                 value={issueType}
@@ -166,39 +173,52 @@ export function SettingsTab({
             <span style={{ fontWeight: 600, fontSize: 13 }}>
               Incident label
             </span>
-            <input disabled={!settings.canManage}
+            <input disabled={!settings.canManage || saving || demoBusy}
               type="text"
               className="fd-input"
+              maxLength={255}
               value={label}
               onChange={(e) => setLabel(e.target.value)}
             />
           </label>
         </div>
 
+        <p className="fd-help">An issue qualifies if it has either the selected type or the label. Leaving the label blank restores “incident”.</p>
+        <label className="fd-toggle-comments">
+          <input type="checkbox" checked={comments} disabled={!settings.canManage || saving || demoBusy}
+            onChange={e => setComments(e.target.checked)} />
+          Post automatic Jira comments
+        </label>
+        <p className="fd-help">Saved site setting · {settings.automaticComments ? 'On' : 'Off'}. The issue panel works independently.</p>
         <div style={{ marginTop: 14 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>
-              Automatic comment threshold · <strong>{threshold}%</strong>
+              Minimum similarity for a Jira comment · <strong>{threshold}/100</strong>
             </span>
-            <input disabled={!settings.canManage}
+            <input disabled={!comments || !settings.canManage || saving || demoBusy}
               type="range"
               min={40}
               max={90}
               step={5}
               value={threshold}
               onChange={(e) => setThreshold(Number(e.target.value))}
-              aria-valuetext={`${threshold}%`}
+              aria-valuetext={`${threshold} out of 100`}
             />
           </label>
         </div>
 
         <p className="fd-help">
-          For a new incident, Live Mode points readers to the panel when a real incident in the same project matches at {threshold}% or above.
+          When enabled, FireDrill can post one comment on a new incident if a past incident in the same project scores {threshold}/100 or higher.
         </p>
+        <details className="fd-example">
+          <summary>Preview the comment</summary>
+          <p>FireDrill found a possible repeat incident. Open the FireDrill issue panel to review the earlier incident and its recorded resolution.</p>
+        </details>
         <div className="fd-actions">
           <button type="submit" className="fd-btn fd-btn-primary" disabled={!settings.canManage || saving || demoBusy}>
             {saving ? 'Saving…' : 'Save settings'}
           </button>
+          {dirty && !statusMsg && <span role="status">Unsaved changes</span>}
           {statusMsg && (
             <span
               className={statusKind === 'err' ? 'fd-status-err' : 'fd-status-ok'}
@@ -211,21 +231,22 @@ export function SettingsTab({
       </form>
 
       <div className="fd-card">
-        <h3>Demo data</h3>
+        <h3>Sample data</h3>
         <p role="status" className="fd-help">
-          {settings.demoMode ? 'Demo drills loaded' : 'Real site mode (demo cleared)'}.
-          {' '}Load three example drills and sample responders for this site.
+          {settings.demoMode ? 'Sample drills loaded. Sample rows are marked in Readiness.'
+            : 'The original samples are not loaded. Drills created from samples keep their sample label.'}
+          {' '}Loading adds three drills and fictional responders for everyone on this site.
         </p>
         <div className="fd-actions">
           <button type="button" className="fd-btn" disabled={!settings.canManage || saving || demoBusy} onClick={() => void onLoadDemo()}>
-            {demoBusy ? 'Working…' : 'Load Demo Drills'}
+            {demoBusy ? 'Working…' : settings.demoMode ? 'Reload sample drills' : 'Load sample drills'}
           </button>
           {settings.canManage && settings.demoMode && <ClearDemoButton busy={saving || demoBusy} onClear={onClearDemo} />}
         </div>
       </div>
 
       <div className="fd-card">
-        <h3>MCP server for coding agents</h3>
+        <h3>Coding agent connection (MCP)</h3>
         <div className="fd-address">
           <input ref={address} className="fd-input" value={mcpUrl} readOnly aria-label="MCP server URL" />
           <button type="button" className="fd-btn" onClick={() => void copyMcpUrl()}>
@@ -244,9 +265,9 @@ export function SettingsTab({
       </div>
 
       <div className="fd-card">
-        <h3>Privacy &amp; guardrails</h3>
+        <h3>Data and access</h3>
         <p style={{ margin: 0, fontSize: 13, color: 'var(--fd-text-subtle)' }}>
-          All drills, attempts, and incident memories stay inside Atlassian Forge SQL. FireDrill uses no external servers and no AI calls of any kind. Drafts are built from the incident's own text; a human always reviews and publishes. Readiness is tracked per service with no individual rankings.
+          FireDrill stores drills and results in Atlassian Forge SQL and makes no AI calls. Connected clients can read results within the caller’s permissions. Only Jira administrators can publish drills.
         </p>
       </div>
     </div>

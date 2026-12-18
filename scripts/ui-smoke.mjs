@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // UI smoke test in the local preview (no Forge, no Jira): clicks through every tab the way a judge
-// would, including the no-AI "Turn into drill" path, and fails on any wrong score or console error.
+// would, including the no-AI "Create draft" path, and fails on any wrong score or console error.
 //
 //   npm --prefix static/main-ui run dev          # in another terminal (http://localhost:5173)
 //   node scripts/ui-smoke.mjs [--base http://localhost:5173] [--shots docs/qa/shots]
@@ -46,14 +46,14 @@ page.on('pageerror', (e) => consoleErrors.push(String(e)));
 const shot = (name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 const tab = (name) => page.getByRole('tab', { name }).click();
 const startButtons = page.getByRole('button', { name: 'Start drill' });
-const newDrill = page.getByRole('button', { name: '+ New drill from an incident' });
+const newDrill = page.getByRole('button', { name: 'Create drill from incident' });
 const choose = (text) => page.locator('.wr-choice-btn', { hasText: text }).first().click();
 
 async function draftFrom(source) {
   await newDrill.click();
   const row = page.locator('div', { hasText: source.id })
-    .filter({ has: page.getByRole('button', { name: 'Turn into drill' }) }).last();
-  await row.getByRole('button', { name: 'Turn into drill' }).click();
+    .filter({ has: page.getByRole('button', { name: 'Create draft' }) }).last();
+  await row.getByRole('button', { name: 'Create draft' }).click();
   const saved = page.getByText(/Draft DRILL-\d+ saved from/).filter({ hasText: source.id });
   await saved.waitFor({ timeout: 5000 });
   return /DRILL-\d+/.exec(await saved.textContent())[0];
@@ -61,13 +61,13 @@ async function draftFrom(source) {
 
 async function playClean(source) {
   await choose('dashboards');
-  await choose('Ask: who knows');
+  await choose('Consult previous responders');
   await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
   return debriefScore();
 }
 
 async function debriefScore() {
-  // The debrief's score chip reads "55 · Runbook gap flagged".
+  // The debrief's score chip reads "55 · Review response steps".
   const chip = page.locator('.db-score-row').first();
   await chip.waitFor({ timeout: 5000 });
   const m = /(\d{1,3})\s*·/.exec(await chip.innerText());
@@ -83,46 +83,51 @@ try {
     return logo.naturalWidth > 0;
   }));
   await shot('01-first-run');
-  check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('demo'));
-  check('first run offers one demo action', await page.getByRole('button', { name: /demo/i }).count() === 1);
+  check('first run shows onboarding', (await page.locator('.fd-app').first().innerText()).includes('sample incident'));
+  check('first run offers one demo action', await page.getByRole('button', { name: /sample/i }).count() === 1);
   // Keyboard users move between tabs with the arrow keys, and the panel names its tab.
-  await page.getByRole('tab', { name: 'War Room' }).focus();
+  await page.getByRole('tab', { name: 'Simulation' }).focus();
   await page.keyboard.press('ArrowRight');
-  const libraryFocused = await page.getByRole('tab', { name: 'Drill Library' }).evaluate((el) => el === document.activeElement);
+  const libraryFocused = await page.getByRole('tab', { name: 'Drill library' }).evaluate((el) => el === document.activeElement);
   await page.keyboard.press('ArrowLeft');
   check('tabs work with the arrow keys and label their panel',
     libraryFocused &&
-    await page.getByRole('tab', { name: 'War Room', selected: true }).count() === 1 &&
-    await page.getByRole('tabpanel', { name: 'War Room' }).count() === 1);
-  await page.getByRole('button', { name: /Load Demo Drills|Try the demo|Try demo/i }).first().click();
+    await page.getByRole('tab', { name: 'Simulation', selected: true }).count() === 1 &&
+    await page.getByRole('tabpanel', { name: 'Simulation' }).count() === 1);
+  await page.getByRole('button', { name: /Load samples and start/i }).first().click();
   // Loading the demo opens the first demo drill straight away.
   await page.locator('.wr-choice-btn').first().waitFor();
   await shot('02-war-room-start');
-  check('demo opens DRILL-101 in the War Room', (await page.locator('.wr-shell').innerText()).includes(drill101.drillId));
+  await page.setViewportSize({ width: 320, height: 640 });
+  check('a narrow viewport uses a readable dependency list',
+    await page.locator('.bm-compact').isVisible() && await page.locator('.bm-compact').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 14));
+  await shot('02a-narrow');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  check('demo opens DRILL-101 in the Simulation', (await page.locator('.wr-shell').innerText()).includes(drill101.drillId));
   await choose(label(drill101, 'c1b'));
   await page.locator('.wr-trap-pill.has-traps').waitFor();
   await shot('03-war-room-trap');
   const clock = page.locator('.wr-clock');
   const elapsed = await clock.innerText();
   await tab('Readiness');
-  await tab('War Room');
+  await tab('Simulation');
   check('switching tabs retains the attempted move', await clock.innerText() === elapsed &&
     await page.locator('.wr-log-line.trap').count() === 1);
   await page.getByRole('button', { name: 'Change drill' }).click();
-  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await page.getByRole('button', { name: 'Continue drill' }).click();
   check('cancelling a change keeps the current attempt', await clock.innerText() === elapsed);
-  await tab('Drill Library');
-  const switchButton = page.getByRole('button', { name: 'Play', exact: true }).first();
+  await tab('Drill library');
+  const switchButton = page.getByRole('button', { name: /^Start drill ·/ }).first();
   await switchButton.click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.getByRole('button', { name: /^Resume ·/ }).click();
   check('cancelling a different Library drill preserves progress',
     await clock.innerText() === elapsed && await page.locator('.wr-log-line.trap').count() === 1);
   await choose(label(drill101, 'c2a'));
   await choose(label(drill101, 'c3a'));
   const trapScore = await debriefScore();
   await shot('04-debrief-55');
-  const replayRect = await page.getByRole('button', { name: 'Replay drill' }).boundingBox();
+  const replayRect = await page.getByRole('button', { name: 'Repeat drill' }).boundingBox();
   check('replay is visible on a short laptop', replayRect && replayRect.y >= 0 && replayRect.y + replayRect.height <= 768);
   await page.setViewportSize({ width: 320, height: 640 });
   const deductionsSingleLine = await page.locator('.db-deduction-row strong').evaluateAll(
@@ -135,7 +140,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   check('debrief score deductions stay on one line at 320 px', deductionsSingleLine);
   check('DRILL-101 trap path scores 55', trapScore === 55, `got ${trapScore}`);
-  await page.getByRole('button', { name: /Replay|Try again|Play again/i }).first().click();
+  await page.getByRole('button', { name: /Repeat drill/i }).first().click();
   for (const id of ['c1a', 'c2c', 'c3a']) {
     await choose(label(drill101, id));
   }
@@ -143,7 +148,7 @@ try {
   await shot('05-debrief-100');
   check('DRILL-101 clean path scores 100', cleanScore === 100, `got ${cleanScore}`);
 
-  await page.getByRole('button', { name: 'Replay drill' }).click();
+  await page.getByRole('button', { name: 'Repeat drill' }).click();
   await choose(label(drill101, 'c1d'));
   await page.getByText('Decision 2').waitFor();
   await shot('05a-branch');
@@ -154,13 +159,18 @@ try {
   await debriefScore();
   check('branching paths show earned guidance credit', await page.getByText('+5', { exact: true }).isVisible());
   await shot('05b-bonus');
+  await page.getByRole('button', { name: 'Repeat drill' }).click();
+  for (const id of ['c1b', 'c2c', 'c3a']) await choose(label(drill101, id));
+  await debriefScore();
+  check('late consultation is not reported as skipped', !(await page.locator('.db-review').innerText()).includes('Review before repeating'));
+  check('over-target time is explicit', await page.getByText(/min over target/).isVisible());
 
-  await tab('Drill Library');
-  await page.locator('.fd-drill', { hasText: drill101.drillId }).getByRole('button', { name: 'Play' }).click();
+  await tab('Drill library');
+  await page.locator('.fd-drill', { hasText: drill101.drillId }).getByRole('button', { name: 'Start drill' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
   check('Library Play after a debrief starts a new attempt', await clock.innerText() === '00:00');
   await choose(label(drill101, 'c1a'));
-  await tab('Drill Library');
+  await tab('Drill library');
   await switchButton.click();
   await page.getByRole('button', { name: 'Switch drill' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
@@ -170,7 +180,7 @@ try {
   await startButtons.first().waitFor();
 
   // 2. Bring your own incident. Verify the picker and readiness before and after publication.
-  await tab('Drill Library');
+  await tab('Drill library');
   const source = incidents.find((i) => i.id === 'INC-231');
   const draftId = await draftFrom(source);
   const card = page.locator('.fd-card', { hasText: draftId });
@@ -183,20 +193,20 @@ try {
     await existing.getByText(draftId, { exact: false }).isVisible() &&
     await existing.getByRole('button', { name: 'Create another draft' }).isVisible());
   await page.getByRole('button', { name: 'Close incident picker' }).click();
-  check('Turn into drill saves a draft with no AI', Boolean(draftId), draftId);
+  check('Create draft saves a draft with no AI', Boolean(draftId), draftId);
   check('draft shows all five validation ticks and enables Publish',
     (await card.innerText()).match(/✓/g)?.length === 5 &&
-    await card.getByRole('button', { name: 'Publish' }).isEnabled());
+    await card.getByRole('button', { name: 'Review for publication' }).isEnabled());
   check('no Rovo text anywhere in the library', !(await page.locator('main').innerText()).match(/rovo/i));
 
-  await tab('War Room');
+  await tab('Simulation');
   await startButtons.first().waitFor();
-  check('a draft is absent from the War Room picker',
+  check('a draft is absent from the Simulation picker',
     await startButtons.count() === 3 && !(await page.locator('main').innerText()).includes(draftId));
   await tab('Readiness');
   await page.locator('.fd-table').waitFor();
   check('a draft is absent from readiness', !(await page.locator('.fd-table').innerText()).includes(draftId));
-  await tab('Drill Library');
+  await tab('Drill library');
   await page.setViewportSize({ width: 320, height: 640 });
   await card.getByRole('button', { name: 'Preview' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
@@ -207,24 +217,35 @@ try {
   await shot('07-draft-preview');
   check('Preview identifies the unpublished drill', (await page.locator('.wr-preview-banner').innerText()).includes(draftId));
   await page.getByRole('button', { name: 'Exit preview' }).click();
-  check('Exit preview returns to the Library', await page.getByRole('tab', { name: 'Drill Library', selected: true }).count() === 1);
+  check('Exit preview returns to the Library', await page.getByRole('tab', { name: 'Drill library', selected: true }).count() === 1);
   await card.getByRole('button', { name: 'Preview' }).click();
   const draftScore = await playClean(source);
   await shot('08-draft-debrief');
   check('a finished preview offers a route back to the Library',
-    await page.getByRole('button', { name: 'Return to Library', exact: true }).isVisible());
+    await page.getByRole('button', { name: 'Return to library', exact: true }).isVisible());
   check('generated draft is winnable: clean path scores 100', draftScore === 100, `got ${draftScore}`);
 
-  await tab('Drill Library');
-  await card.getByRole('button', { name: 'Publish' }).click();
+  await tab('Drill library');
+  await card.getByRole('button', { name: 'Review for publication' }).click();
+  const review = card.getByRole('region', { name: 'Publication review' });
+  await review.getByText('Review all decisions and outcomes').click();
+  check('publication requires a separate review and shows outcomes', await review.locator('li').count() > 1 &&
+    (await review.innerText()).includes(source.verifiedFix));
+  await shot('07a-review');
+  await review.getByRole('button', { name: 'Cancel' }).click();
+  check('review cancellation restores keyboard focus',
+    await card.getByRole('button', { name: 'Review for publication' }).evaluate(el => el === document.activeElement));
+  check('cancelling review keeps the draft', await card.getByText('Draft', { exact: true }).isVisible());
+  await card.getByRole('button', { name: 'Review for publication' }).click();
+  await review.getByRole('button', { name: 'Publish drill' }).click();
   await card.getByText('Published', { exact: true }).waitFor();
-  check('a person publishes the draft', await card.getByRole('button', { name: 'Play' }).isVisible());
-  await tab('War Room');
+  check('a person publishes the draft', await card.getByRole('button', { name: 'Start drill' }).isVisible());
+  await tab('Simulation');
   await page.locator('.wr-picker-card, .wr-preview-banner').first().waitFor();
   check('publishing ends the active draft preview', !await page.locator('.wr-preview-banner').isVisible());
   await startButtons.first().waitFor();
   await shot('09-war-room-picker');
-  check('War Room picker lists the 3 demo drills plus the new one',
+  check('Simulation picker lists the 3 demo drills plus the new one',
     await startButtons.count() === 4 && (await page.locator('main').innerText()).includes(draftId));
 
   // 3. Readiness and Settings.
@@ -250,45 +271,47 @@ try {
   check('settings says no AI calls and no Rovo', settingsText.includes('no AI calls') && !/rovo/i.test(settingsText));
 
   // 4. Keep one unpublished drill for a second service, clear the seeds, then play without demo people.
-  await tab('Drill Library');
-  await card.getByRole('button', { name: 'Play', exact: true }).click();
+  await tab('Drill library');
+  await card.getByRole('button', { name: /^Start drill ·/ }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
   await choose('dashboards');
   await page.locator('.wr-log-line').first().waitFor();
-  await tab('Drill Library');
+  await tab('Drill library');
   const other = incidents.find((i) => i.service !== source.service);
   const otherId = await draftFrom(other);
   await newDrill.click();
-  await page.getByRole('button', { name: 'Turn into drill' }).first().waitFor();
-  await page.getByRole('button', { name: 'Clear demo data' }).click();
+  await page.getByRole('button', { name: 'Create draft' }).first().waitFor();
+  await page.getByRole('button', { name: 'Remove sample data' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   check('cancelling demo removal keeps samples', await page.locator('.fd-incident-row').count() === incidents.length);
-  await page.getByRole('button', { name: 'Clear demo data' }).click();
-  await page.getByRole('button', { name: 'Confirm clear' }).click();
-  await page.getByRole('button', { name: 'Clear demo data' }).waitFor({ state: 'hidden' });
-  await card.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Remove sample data' }).click();
+  await page.getByRole('button', { name: 'Remove samples' }).click();
+  await page.getByRole('button', { name: 'Remove sample data' }).waitFor({ state: 'hidden' });
+  await card.getByRole('button', { name: /^Resume ·/ }).waitFor();
   // The Library reloads after Clear demo (skeletons, then the new list), as it would over Jira's network:
   // wait for the settled state instead of reading the screen in the middle of the reload.
   const settles = (locator, state) => locator.waitFor({ state, timeout: 5000 }).then(() => true, () => false);
   check('clearing the demo removes stale incident choices',
-    await settles(page.getByRole('button', { name: 'Turn into drill' }).first(), 'detached'));
+    await settles(page.getByRole('button', { name: 'Create draft' }).first(), 'detached'));
   check('clearing the demo keeps user-created drills and drafts',
     await settles(page.locator('.fd-card', { hasText: otherId }).getByText('Draft', { exact: true }), 'visible'));
   await tab('Readiness');
   await serviceRow.waitFor();
   check('only published services remain after clearing the demo',
-    await page.locator('.fd-table tbody tr').count() === 1 && (await serviceRow.innerText()).includes('0 of 0'));
-  await tab('War Room');
+    await page.locator('.fd-table tbody tr').count() === 1 && (await serviceRow.innerText()).includes('No responders'));
+  await tab('Simulation');
   await page.locator('.wr-log-line').first().waitFor();
   check('clearing the demo preserves an active user-created drill',
     (await page.locator('.wr-shell').innerText()).includes(draftId) &&
     await page.locator('.wr-log-line').count() === 1);
-  await choose('Ask: who knows');
+  await choose('Consult previous responders');
   await choose(source.verifiedFix.replace(/\.$/, '').slice(0, 40));
   const publishedScore = await debriefScore();
   check('published drill still scores 100 without demo data', publishedScore === 100, `got ${publishedScore}`);
-  await page.getByRole('button', { name: 'Replay drill' }).click();
+  await page.getByRole('button', { name: 'Repeat drill' }).click();
   check('a user publication can be replayed after samples are cleared', (await playClean(source)) === 100);
+  check('a sample-derived publication retains its label after clearing the site samples',
+    await page.getByText(/Sample simulation/).isVisible());
   await shot('08a-published-replay');
   check('no demo responders in the debrief after clearing the demo', !(await page.locator('main').innerText()).includes('(demo)'));
   await page.getByRole('button', { name: 'Choose another drill' }).click();
@@ -296,21 +319,22 @@ try {
   check('only the user-published drill is playable after clearing the demo', await startButtons.count() === 1);
   await tab('Settings');
   for (let i = 0; i < 2; i++) {
-    await page.getByRole('button', { name: 'Load Demo Drills' }).click();
-    await page.getByText('Demo drills loaded').waitFor();
+    await page.getByRole('button', { name: i ? 'Reload sample drills' : 'Load sample drills', exact: true }).click();
+    await page.getByText('Sample drills loaded').waitFor();
   }
-  await tab('Drill Library');
+  await tab('Drill library');
   check('two demo reloads leave three seeds, one user publication and one draft',
-    await page.getByRole('button', { name: 'Play', exact: true }).count() === 4 &&
+    await page.getByRole('button', { name: /^Start drill ·/ }).count() === 4 &&
     await page.getByRole('button', { name: 'Preview' }).count() === 1);
   const replacement = await draftFrom(source);
   const replacementCard = page.locator('.fd-card', { hasText: replacement });
-  await replacementCard.getByRole('button', { name: 'Publish' }).click();
+  await replacementCard.getByRole('button', { name: 'Review for publication' }).click();
+  await replacementCard.getByRole('button', { name: 'Publish drill' }).click();
   await replacementCard.getByText('Published', { exact: true }).waitFor();
   check('publishing in the Library clears the prompt to publish',
     !await page.getByText(/Preview it, then publish/).isVisible());
 
-  await replacementCard.getByRole('button', { name: 'Play', exact: true }).click();
+  await replacementCard.getByRole('button', { name: /^Start drill ·/ }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
   check('a replacement drill is playable', (await playClean(source)) === 100);
   await page.getByRole('button', { name: 'Choose another drill' }).click();
@@ -323,11 +347,14 @@ try {
   await page.locator('.wr-title').waitFor();
   check('Skip transfers keyboard focus to the picker heading',
     await page.locator('.wr-title').evaluate((el) => el === document.activeElement));
-  await page.getByRole('button', { name: 'Load Demo Drills' }).click();
+  await page.getByRole('button', { name: 'Load sample drills' }).click();
   await page.locator('.wr-choice-btn').first().waitFor();
   await page.getByRole('button', { name: 'Change drill' }).click();
   await startButtons.first().waitFor();
   const samples = await startButtons.count();
+  const names = await startButtons.evaluateAll(buttons => buttons.map(button => button.textContent.trim()));
+  check('repeated drill controls identify their drill', names.length === new Set(names).size &&
+    names.every(name => /DRILL-\d+/.test(name)));
   for (let i = 0; i < samples; i++) {
     await startButtons.nth(i).click();
     for (let step = 0; step < 3; step++) await page.locator('.wr-choice-btn').first().click();
@@ -344,33 +371,84 @@ try {
   }
 
   await page.goto(BASE);
-  await page.getByRole('button', { name: 'Use my own incidents' }).click();
+  await page.getByRole('button', { name: 'Set up Jira incidents' }).click();
   await page.getByRole('button', { name: 'Choose a Jira incident' }).waitFor();
   await shot('10a-first-setup');
+  const comments = page.getByRole('checkbox', { name: 'Post automatic Jira comments' });
+  const threshold = page.getByRole('slider');
+  check('comments default off on a fresh installation', !(await comments.isChecked()) && await threshold.isDisabled());
+  const labelField = page.getByLabel('Incident label');
+  for (const [input, expected] of [['', 'incident'], [' pager ', 'pager']]) {
+    await labelField.fill(input);
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await page.getByText('Settings saved.').waitFor();
+    check('saving normalizes the visible label to ' + expected,
+      await labelField.inputValue() === expected && !await page.getByText(/Unsaved changes/).isVisible());
+  }
+  await comments.check();
+  await threshold.press('End');
+  await labelField.fill('pager');
+  await page.getByLabel('Incident issue type').selectOption('Bug');
   await page.getByRole('button', { name: 'Choose a Jira incident' }).click();
   await page.getByText(/No incident issues found/).waitFor();
   await shot('10b-first-picker');
   check('own-incident setup reaches the empty incident picker', await page.getByRole('button', { name: 'Close incident picker' }).isVisible());
 
+  await tab('Settings');
+  check('unsaved site changes survive the incident picker', await comments.isChecked() &&
+    await threshold.inputValue() === '90' && await page.getByLabel('Incident label').inputValue() === 'pager' &&
+    await page.getByLabel('Incident issue type').inputValue() === 'Bug');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByText('Settings saved.').waitFor();
+  await page.getByText('Preview the comment').click();
+  await shot('10c-comment-settings');
+  await page.getByRole('button', { name: 'Choose a Jira incident' }).click();
+  await page.getByText('pager', { exact: true }).waitFor();
+  check('empty picker uses saved incident label', await page.getByText('pager', { exact: true }).isVisible());
+  await tab('Settings');
+  await comments.uncheck();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByText('Settings saved.').waitFor();
+  check('saved off state disables threshold', await threshold.isDisabled() && await page.getByText(/Saved site setting · Off/).isVisible());
+
+  await page.goto(`${BASE}/?demo=1&readinessFault=once`);
+  await startButtons.first().waitFor();
+  check('a readiness outage does not block the simulation', await startButtons.count() === 3);
+  await tab('Readiness');
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await page.locator('.fd-table').waitFor();
+  check('readiness explains the actual threshold', await page.getByText(/85.*90 days/).isVisible());
+  await page.getByRole('button', { name: 'View drills for checkout-api' }).click();
+  check('readiness links to matching drills', await page.getByRole('searchbox').inputValue() === 'checkout-api' &&
+    await page.locator('.fd-drill').count() === 1);
+  check('service navigation focuses search and announces the filtered total',
+    await page.getByRole('searchbox').evaluate(el => el === document.activeElement) &&
+    await page.getByText('1 of 3 drills').isVisible());
+  await page.getByRole('searchbox').fill('missing-drill');
+  check('a search with no results is recoverable', await page.getByText(/No drills match/).isVisible());
+  await page.getByRole('button', { name: 'Clear search' }).click();
   await page.goto(`${BASE}/?role=member&demo=1`);
   await startButtons.first().waitFor();
   check('a non-admin can play without managing the site', await startButtons.count() === 3);
-  await tab('Drill Library');
+  await tab('Drill library');
   check('a non-admin cannot create or clear drills', await newDrill.count() === 0 &&
-    await page.getByRole('button', { name: 'Clear demo data' }).count() === 0);
+    await page.getByRole('button', { name: 'Remove sample data' }).count() === 0);
   await tab('Settings');
   check('site settings are read-only for a non-admin', await page.getByRole('button', { name: 'Save settings' }).isDisabled());
+  check('a member cannot enable comments', await comments.isDisabled());
   await shot('11a-member-settings');
   await page.setViewportSize({ width: 400, height: 800 });
   await page.goto(`${BASE}/?role=member&demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
   await page.getByText(/RETRY_JITTER/).first().waitFor();
   check('a non-admin can see the match but cannot create a draft',
-    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
+    await page.getByRole('button', { name: /Create draft from/ }).count() === 0);
+  check('fixture incident guidance is explicitly for training only', await page.getByText(/Training only/).isVisible() &&
+    await page.getByText('Previous resolution').isVisible());
   await shot('11b-member-panel');
   await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api`);
   await page.getByText(/Move OPS-1 to Done/).waitFor();
   check('an alert with no source does not offer an unusable draft button',
-    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
+    await page.getByRole('button', { name: /Create draft from/ }).count() === 0);
   await shot('11c-preview-panel');
   await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=OPS-1&symptom=RedisTimeoutError%20checkout-api&readinessFault=once`);
   const retryPeople = page.getByRole('button', { name: 'Retry responders' });
@@ -378,10 +456,10 @@ try {
   check('a responder error leaves the verified fix visible', await page.getByText(/RETRY_JITTER/).first().isVisible());
   await shot('11d-panel-retry');
   await retryPeople.click();
-  await page.getByText(/Who knows checkout-api/).waitFor();
+  await page.getByText(/Responders for checkout-api/).waitFor();
   check('retry restores responders without losing guidance', await page.getByText(/RETRY_JITTER/).first().isVisible());
   await page.goto(`${BASE}/?demo=1&module=firedrill-issue-panel&issueKey=${drill101.sourceIncidentId}`);
-  await page.getByRole('button', { name: /Turn .* into drill/ }).click();
+  await page.getByRole('button', { name: /Create draft from/ }).click();
   await page.getByText(/Draft DRILL-\d+ saved for/).waitFor();
   check('a resolved issue can still produce a draft from the panel', await page.getByText(/Review and publish/).isVisible());
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -392,7 +470,7 @@ try {
   await shot('12-issue-panel-empty');
   check('issue panel explains the incident label on an unmarked issue',
     await page.getByText('incident', { exact: true }).isVisible() &&
-    await page.getByRole('button', { name: /Turn .*into drill/ }).count() === 0);
+    await page.getByRole('button', { name: /Create draft from/ }).count() === 0);
 
   check('no console errors', consoleErrors.length === 0, consoleErrors.slice(0, 3).join(' | '));
 } catch (err) {

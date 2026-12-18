@@ -55,12 +55,18 @@ export function BlastMap({
 
   const arrowId = useId().replace(/:/g, '');
   const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
+  const serviceList = services.map(({ name, dependsOn }) => (
+    <div key={name}>
+      <strong>{name}</strong> · {statusOf(name)}
+      {dependsOn.length > 0 && <p>Depends on {dependsOn.join(', ')}</p>}
+    </div>
+  ));
   const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
 
   return (
-    <div className="bm-panel" aria-label="Service blast map">
+    <div className="bm-panel" aria-label="Service dependencies">
       <div className="bm-heading">
-        <h3><Icon name="network" /> Blast map</h3>
+        <h3><Icon name="network" /> Service dependencies</h3>
         <span>{services.length} {services.length === 1 ? 'service' : 'services'}</span>
       </div>
       <svg
@@ -145,7 +151,7 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
-        <span>Caller → dependency</span>
+        <span>Service → dependency</span>
         {(['down', 'degraded', 'healthy'] as const).map((status) => (
           <span key={status}>
             <span className="bm-dot" style={{ background: STATUS_STYLE[status].stroke }} />
@@ -153,14 +159,10 @@ export function BlastMap({
           </span>
         ))}
       </div>
-      <details className="bm-list">
+      <div className="bm-list bm-compact">{serviceList}</div>
+      <details className="bm-list bm-expand">
         <summary>Service details</summary>
-        {services.map(({ name, dependsOn }) => (
-          <div key={name}>
-            <strong>{name}</strong> · {statusOf(name)}
-            {dependsOn.length > 0 && <p>Depends on {dependsOn.join(', ')}</p>}
-          </div>
-        ))}
+        {serviceList}
       </details>
     </div>
   );

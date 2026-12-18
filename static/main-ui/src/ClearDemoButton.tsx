@@ -10,14 +10,14 @@ export function ClearDemoButton({ busy, onClear }: ClearDemoProps) {
   if (!confirming) {
     return (
       <button type="button" className="fd-btn fd-btn-link" disabled={busy} onClick={() => setConfirming(true)}>
-        Clear demo data
+        Remove sample data
       </button>
     );
   }
 
   return (
-    <div className="fd-confirm" role="group" aria-label="Clear demo data">
-      <p>Remove sample incidents, drills and practice data? Your own drafts and published drills will stay.</p>
+    <div className="fd-confirm" role="group" aria-label="Remove sample data">
+      <p>Remove the original sample incidents, drills and fictional results from this site? Your own drafts, drills and saved attempts will remain. Reloading samples restores your previous results.</p>
       <div className="fd-actions">
         <button type="button" className="fd-btn" disabled={busy} onClick={() => setConfirming(false)} autoFocus>
           Cancel
@@ -31,7 +31,7 @@ export function ClearDemoButton({ busy, onClear }: ClearDemoProps) {
             setConfirming(false);
           }}
         >
-          {busy ? 'Clearing…' : 'Confirm clear'}
+          {busy ? 'Clearing…' : 'Remove samples'}
         </button>
       </div>
     </div>

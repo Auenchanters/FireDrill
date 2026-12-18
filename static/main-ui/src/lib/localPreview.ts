@@ -4,7 +4,7 @@ import { buildDraftScenario } from '@shared/draft';
 import { applyChoice, startState } from '@shared/engine';
 import { matchIncidents } from '@shared/matcher';
 import { readiness } from '@shared/readiness';
-import { scoreAttempt } from '@shared/score';
+import { scoreAttempt, skippedGuidance } from '@shared/score';
 import { validateScenario } from '@shared/validate';
 import type {
   Debrief,
@@ -63,6 +63,7 @@ const store = {
   settings: {
     demoMode: false,
     matchThreshold: 60,
+    automaticComments: false,
     incidentIssueType: 'Incident',
     incidentLabel: 'incident',
     canManage: true,
@@ -179,16 +180,7 @@ export async function localInvoke<T>(
       // Same rule as the resolver: a draft preview is not stored as practice.
       if (drill.status === 'published') store.attempts.push(attempt);
 
-      let skippedKnowledge: string | null = null;
-      if (!replayed.consultedBeforeTrapOrFix) {
-        for (const node of Object.values(drill.nodes)) {
-          const k = node.choices.find((c) => c.consultsKnowledge);
-          if (k) {
-            skippedKnowledge = `${k.label} — ${k.clueOrBlastMessage}`;
-            break;
-          }
-        }
-      }
+      const skippedKnowledge = skippedGuidance(drill, replayed);
 
       const whoToAsk = respondersFor(drill.serviceName).map((r) => r.displayName);
 
@@ -317,7 +309,7 @@ export async function localInvoke<T>(
       if (!built.ok) return built as T;
       const check = validateScenario(built.scenario);
       if (!check.ok) return { ok: false, errors: check.errors } as T;
-      store.drills.push(built.scenario);
+      store.drills.push(Object.assign(built.scenario, { sampleSource: incident.isDemo }));
       const out: DraftOutcome = {
         ok: true, drillId, title: built.scenario.title, serviceName: built.scenario.serviceName,
       };
@@ -327,7 +319,7 @@ export async function localInvoke<T>(
     case 'listIncidentIssues': {
       const list: IncidentIssueOption[] = store.incidents.map((i) => ({
         key: i.jiraIssueKey ?? i.id,
-        summary: i.title,
+        summary: i.isDemo ? `Sample incident · ${i.title}` : i.title,
         resolved: true,
       }));
       return list as T;

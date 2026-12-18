@@ -22,7 +22,7 @@ modules:
       resource: main-ui
       resolver:
         function: main-resolver
-      title: FireDrill War Room
+      title: FireDrill
   jira:issuePanel:
     - key: firedrill-issue-panel
       resource: main-ui

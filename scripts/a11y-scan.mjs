@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Accessibility scan of the local preview with axe-core (WCAG rules), in light and dark mode:
-// first run, War Room, debrief, Library, Readiness, Settings and the issue panel. Exits 1 on any violation.
+// first run, Simulation, debrief, Library, Readiness, Settings and the issue panel. Exits 1 on any violation.
 //
 //   npm --prefix static/main-ui run dev          # in another terminal (http://localhost:5173)
 //   node scripts/a11y-scan.mjs [--base http://localhost:5173]
@@ -45,16 +45,16 @@ try {
     await page.goto(BASE);
     await page.getByRole('heading', { name: 'FireDrill', exact: true }).waitFor();
     await scan('first run');
-    await page.getByRole('button', { name: /Try the demo/i }).first().click();
+    await page.getByRole('button', { name: /Load samples and start/i }).first().click();
     await page.locator('.wr-choice-btn').first().waitFor();
-    await scan('War Room');
+    await scan('Simulation');
     for (const id of ['c1a', 'c2c', 'c3a']) {
       await page.locator('.wr-choice-btn', { hasText: label(id) }).first().click();
       await page.waitForTimeout(700);
     }
     await page.locator('.db-score-row').first().waitFor({ timeout: 8000 });
     await scan('debrief');
-    for (const tab of ['Drill Library', 'Readiness', 'Settings']) {
+    for (const tab of ['Drill library', 'Readiness', 'Settings']) {
       await page.getByRole('tab', { name: tab }).click();
       await page.waitForTimeout(500);
       await scan(tab);
@@ -62,6 +62,9 @@ try {
     await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);
     await page.getByText(/FireDrill shows matches on incidents/).waitFor();
     await scan('issue panel');
+    await page.goto(`${BASE}/?module=firedrill-issue-panel&demo=1&issueKey=QA-1&symptom=RedisTimeoutError%20checkout-api`);
+    await page.getByText(/Responders for checkout-api/).waitFor();
+    await scan('issue with related incident');
     await page.close();
   }
 } finally {
