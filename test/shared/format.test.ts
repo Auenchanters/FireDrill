@@ -97,8 +97,8 @@ describe('formatters (FD-030)', () => {
       lastDrillAt: '2026-12-08T10:00:00Z',
       publishedDrillIds: ['DRILL-101'],
     };
-    expect(formatReadinessSummary(r)).toContain('1 of 2 responders drilled');
-    expect(formatRespondersSummary(r)).toContain('Priya Nair (demo) [drilled]');
+    expect(formatReadinessSummary(r)).toContain('1 of 2 responders scored 85+');
+    expect(formatRespondersSummary(r)).toContain('Priya Nair (demo) [target met]');
     expect(
       formatRunbookSummary({
         service: 'checkout-api',

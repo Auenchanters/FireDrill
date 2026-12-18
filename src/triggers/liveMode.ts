@@ -33,6 +33,7 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
     if (!issueKey) return;
 
     const settings = await getAllSettings();
+    if (!settings.automaticComments) return;
     const fields = event.issue?.fields;
     if (fields?.issuetype?.name && Array.isArray(fields.labels) && !isIncident({ key: issueKey, fields }, settings)) return;
     const issue = await getJiraIssue(issueKey, 'asApp');
@@ -70,7 +71,7 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
 
     // A permanent Jira comment can outlive the reader's access to the source.
     // Keep private incident text, names and identifiers in the permission-checked panel.
-    const commentText = 'FireDrill found a possible repeat incident. Open the FireDrill issue panel to check the match, verified fix and available practice drills.';
+    const commentText = 'FireDrill found a possible repeat incident. Open the FireDrill issue panel to review the earlier incident and its recorded resolution.';
     // Jira can deliver one event twice at the same moment. Claim the issue before posting, so
     // only one delivery comments, and release the claim if Jira refuses the comment.
     if (!(await claimLiveComment(issueKey, top.incidentId))) return;

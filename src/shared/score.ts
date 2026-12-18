@@ -1,13 +1,15 @@
 import type { Band, DrillScenario, PlayState } from './types';
 
+export const READY_SCORE = 85;
+
 export const BAND_LABELS: Record<Band, string> = {
-  ready: 'On-call ready',
-  practice: 'Needs practice',
-  gap: 'Runbook gap flagged',
+  ready: 'Score target met',
+  practice: 'Below score target',
+  gap: 'Review response steps',
 };
 
 export function band(score: number): Band {
-  if (score >= 85) return 'ready';
+  if (score >= READY_SCORE) return 'ready';
   if (score >= 60) return 'practice';
   return 'gap';
 }
@@ -29,6 +31,13 @@ function findChoiceLabel(
     if (found) return found.label;
   }
   return choiceId;
+}
+
+// Consulting guidance late misses the bonus but is still a consultation.
+export function skippedGuidance(s: DrillScenario, state: PlayState): string | null {
+  const options = Object.values(s.nodes).flatMap(n => n.choices).filter(c => c.consultsKnowledge);
+  if (!options.length || options.some(c => state.path.includes(c.id))) return null;
+  return `${options[0].label} — ${options[0].clueOrBlastMessage}`;
 }
 
 export function scoreAttempt(
@@ -54,19 +63,19 @@ export function scoreAttempt(
   for (const trapId of state.trapsHit) {
     deductions.push({
       points: -25,
-      reason: `Trap: ${findChoiceLabel(s, state, trapId)}`,
+      reason: `Service disruption: ${findChoiceLabel(s, state, trapId)}`,
     });
   }
 
   if (overPenalty > 0) {
     deductions.push({
       points: -overPenalty,
-      reason: `Time over target MTTR (${state.clockMinutes} min vs ${s.targetMttrMinutes} min target)`,
+      reason: `Recovery time over target (${state.clockMinutes} min vs ${s.targetMttrMinutes} min target)`,
     });
   }
 
   if (bonus && (trapPenalty || overPenalty)) {
-    deductions.push({ points: bonus, reason: 'Consulted guidance before the first trap or fix' });
+    deductions.push({ points: bonus, reason: 'Consulted guidance before disruption or recovery' });
   }
   return {
     score,

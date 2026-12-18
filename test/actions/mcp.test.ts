@@ -27,7 +27,7 @@ vi.mock('../../src/services/confluence', () => ({ findConfluencePage: vi.fn() })
 vi.mock('../../src/services/editionFlags', () => ({ isJudgeEdition: vi.fn() }));
 
 const settings = {
-  demoMode: true, matchThreshold: 60, incidentIssueType: 'Incident',
+  demoMode: true, automaticComments: false, matchThreshold: 60, incidentIssueType: 'Incident',
   incidentLabel: 'incident', onboarded: true,
 };
 
@@ -56,7 +56,7 @@ describe('read-only MCP actions (FD-035)', () => {
   it('matches the rehearsal symptom and gives the trap before the verified fix', async () => {
     const { text, data } = unpack(await match({ symptom: 'RedisTimeoutError checkout-api' }));
     expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
-    expect(text).toMatch(/^Best match: INC-204 .*\nDO NOT: .+\nVERIFIED FIX: .*RETRY_JITTER=true/);
+    expect(text).toMatch(/^Sample incident for practice only\..*\nBest match: INC-204 .*\nDO NOT: .+\nVERIFIED FIX: .*RETRY_JITTER=true/);
     expect(text).toContain('Practise it: DRILL-101');
     const results = data as MatchResult[];
     expect(results.length).toBeLessThanOrEqual(3);
@@ -123,6 +123,7 @@ describe('read-only MCP actions (FD-035)', () => {
     expect(listDrills).toHaveBeenCalledWith({ status: 'published' });
     expect(searchResolvedIncidents).toHaveBeenCalledWith(settings, 'asUser');
     expect(findConfluencePage).not.toHaveBeenCalled();
+    expect(text).toContain('Sample runbook for practice only.');
     expect(text).toContain('RETRY_JITTER=true');
     expect(text).not.toContain('grace window');
     expect(data).toMatchObject({
@@ -193,6 +194,17 @@ describe('read-only MCP actions (FD-035)', () => {
     });
   });
 
+  it('never merges sample guidance into a real checkout runbook or search', async () => {
+    vi.mocked(searchResolvedIncidents).mockResolvedValue([{
+      id: 'OPS-72', service: 'checkout-api', title: 'Checkout maintenance',
+      symptoms: 'Missing records', verifiedFix: 'Restore missing records', trap: '',
+      resolvedBy: [], occurredAt: '2026-12-08', isDemo: false,
+    }]);
+    const runbook = unpack(await getRunbook({ serviceName: 'checkout-api' }));
+    expect(runbook.data).toMatchObject({ verifiedSteps: ['Restore missing records'], knownTraps: [] });
+    expect(await match({ symptom: 'RedisTimeoutError checkout-api' })).not.toContain('INC-204');
+  });
+
   it('keeps demo queries out of real Confluence', async () => {
     vi.mocked(isJudgeEdition).mockReturnValue(true);
     await getRunbook({ serviceName: 'checkout-api' });
@@ -217,9 +229,9 @@ describe('read-only MCP actions (FD-035)', () => {
     const summary = unpack(await getReadiness({ inputs: { serviceName: 'checkout-api' } }));
     expect(searchResolvedServiceIssues).toHaveBeenCalledWith('checkout-api', settings, 'asUser');
     expect(listAttempts).toHaveBeenCalledWith({ drillIds: [checkout.drillId] });
-    expect(people.text).toContain('Responders for checkout-api (2 of 5 drilled)');
-    expect(people.text).toContain('Priya Nair (demo) [drilled]');
-    expect(summary.text).toContain('Readiness for checkout-api: 2 of 5 responders drilled');
+    expect(people.text).toContain('Responders for checkout-api (2 of 5 scored 85+ in 90 days)');
+    expect(people.text).toContain('Priya Nair (demo) [target met]');
+    expect(summary.text).toContain('Readiness for checkout-api: 2 of 5 responders scored 85+');
     expect(people.data).toEqual(summary.data);
     expect(summary.data).toMatchObject({
       service: 'checkout-api', drilledCount: 2, responderCount: 5,

@@ -141,6 +141,22 @@ describe('readiness (FD-021)', () => {
     }
   });
 
+  it('isolates sample drills, attempts and people when real services share a name', () => {
+    const user = { accountId: 'r1', displayName: 'Responder', isDemo: false };
+    const own = { ...drill101, drillId: 'DRILL-207', createdBy: 'template' as const };
+    const derived = { ...own, drillId: 'DRILL-208', sampleSource: true };
+    const attempts: DrillAttempt[] = [drill101, derived].map(d => ({
+      drillId: d.drillId, accountId: 'r1', attemptId: d.drillId, path: [], simulatedMttrMinutes: 1,
+      score: 100, band: 'ready', mistakesMade: [], completedAt: now.toISOString(),
+    }));
+    for (const real of [[], [own]]) {
+      const row = readiness('checkout-api', [user, ...checkoutResponders], attempts, [drill101, derived, ...real], now);
+      expect(row).toMatchObject({ drilledCount: 0, responderCount: 1, lastDrillAt: null,
+        responders: [{ ...user, drilled: false }], publishedDrillIds: real.map(d => d.drillId) });
+    }
+    expect(readiness('checkout-api', checkoutResponders, [], [own], now).responderCount).toBe(0);
+  });
+
   it('returns null lastDrillAt and 0 drilledCount when there are no attempts', () => {
     const res = readiness('checkout-api', checkoutResponders, [], [drill101], now);
     expect(res.lastDrillAt).toBeNull();

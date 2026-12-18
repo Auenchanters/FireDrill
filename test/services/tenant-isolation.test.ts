@@ -44,7 +44,9 @@ vi.mock('@forge/sql', () => {
       forge.runs.push(forge.site);
       if (forge.failDdl) throw new Error('DDL failed');
       forge.tables[forge.site] = true;
+      return ['v006_ensure_settings'];
     },
+    list: async () => forge.site.startsWith('a') ? [{ name: 'v005_create_settings' }] : [],
   };
   return {
     migrationRunner,
@@ -79,9 +81,9 @@ describe('state shared by a warm instance', () => {
     forge.site = siteA;
     await Promise.all([getAllSettings(), getAllSettings()]);
     forge.site = siteB;
-    expect((await getAllSettings()).onboarded).toBe(false);
+    expect(await getAllSettings()).toMatchObject({ onboarded: false, automaticComments: false });
     forge.site = siteA;
-    await getAllSettings();
+    expect((await getAllSettings()).automaticComments).toBe(true);
     expect(forge.runs).toEqual([siteA, siteB]);
   });
 

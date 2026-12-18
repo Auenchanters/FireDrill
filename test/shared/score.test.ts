@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyChoice, startState } from '../../src/shared/engine';
-import { BAND_LABELS, band, scoreAttempt } from '../../src/shared/score';
+import { BAND_LABELS, band, scoreAttempt, skippedGuidance } from '../../src/shared/score';
 import type { DrillScenario, PlayState } from '../../src/shared/types';
 import drill101Json from '../../src/demo/drills/DRILL-101.json';
 
@@ -26,9 +26,16 @@ describe('scoring (FD-013)', () => {
     expect(result.deductions).toHaveLength(2);
     expect(result.deductions[0]).toEqual({
       points: -25,
-      reason: 'Trap: Restart the primary database',
+      reason: 'Service disruption: Restart the primary database',
     });
     expect(result.deductions[1].points).toBe(-20);
+  });
+
+  it('distinguishes late consultation from skipped guidance', () => {
+    const late = playPath(drill101, ['c1b', 'c2c', 'c3a']);
+    expect(late.consultedBeforeTrapOrFix).toBe(false);
+    expect(skippedGuidance(drill101, late)).toBeNull();
+    expect(skippedGuidance(drill101, playPath(drill101, ['c1b', 'c2a', 'c3a']))).toBeTruthy();
   });
 
   it('must-pass 2: c1a, c2c, c3a -> clock 7, consulted -> 100 capped, ready', () => {
@@ -78,7 +85,7 @@ describe('scoring (FD-013)', () => {
     expect(band(60)).toBe('practice');
     expect(band(59)).toBe('gap');
     expect(band(0)).toBe('gap');
-    expect(BAND_LABELS.ready).toBe('On-call ready');
+    expect(BAND_LABELS.ready).toBe('Score target met');
   });
 
   it('throws when scoring an unresolved state', () => {

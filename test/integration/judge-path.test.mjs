@@ -28,7 +28,16 @@ vi.mock('@forge/sql', async (importActual) => {
   const migrations = new Map();
   const migrationRunner = {
     enqueue(name, ddl) { migrations.set(name, ddl); return migrationRunner; },
-    async run() { for (const ddl of migrations.values()) world.db.exec(ddl); },
+    async run() {
+      for (const [name, ddl] of migrations) {
+        world.db.exec(ddl);
+        world.history.add(name);
+      }
+    },
+    async list() {
+      if (world.failHistory) throw new Error('History unavailable');
+      return [...world.history].map(name => ({ name }));
+    },
   };
   return {
     migrationRunner,
@@ -152,6 +161,7 @@ describe('judge walkthrough, end to end', () => {
     site += 1;
     Object.assign(world, {
       admins: new Set([judge.accountId, 'judge-2', 'player-2']),
+      history: new Set(), failHistory: false,
       site: `s${site}`, db: new DatabaseSync(':memory:'), issues: new Map(), projectReaders: new Map(),
       links: new Map(), confluence: vi.fn(async () => ({ ok: false, status: 403 })),
       afterIssueRead: null, drillCollisions: 0, comments: [], commentStatus: 200, report: null,
@@ -177,7 +187,44 @@ describe('judge walkthrough, end to end', () => {
     expect((await listAttempts()).every(a => a.attemptId.startsWith('demo-'))).toBe(true);
   });
 
+  it('defaults new installations to off and enforces the site switch on matching events', async () => {
+    expect((await call('getSettings')).automaticComments).toBe(false);
+    createBug(12, summary, { done: true, body: description });
+    const event = { issueKey: createBug(13, followUp) };
+    await call('saveSettings', { onboarded: true });
+    await liveMode(event);
+    expect(world.comments).toEqual([]);
+    await expect(call('saveSettings', { automaticComments: true }, 'regular')).rejects.toThrow('administrator');
+    await expect(call('saveSettings', { automaticComments: 'false' })).rejects.toThrow('automatic Jira comments');
+    await call('saveSettings', { automaticComments: true });
+    await liveMode(event);
+    expect(world.comments).toHaveLength(1);
+    await call('saveSettings', { automaticComments: false });
+    await liveMode({ issueKey: createBug(14, followUp) });
+    expect(world.comments).toHaveLength(1);
+  });
+
+  it('keeps new installations off after interrupted initialization or a cold start', async () => {
+    world.failHistory = true;
+    await expect(call('getSettings')).rejects.toThrow('History unavailable');
+    expect(world.history.has('v006_ensure_settings')).toBe(true);
+    world.failHistory = false;
+    expect((await call('getSettings')).automaticComments).toBe(false);
+    expect(world.history.has('v005_create_settings')).toBe(false);
+  });
+
+  it('preserves existing installations until an admin disables comments', async () => {
+    world.history.add('v005_create_settings');
+    world.db.exec("CREATE TABLE settings (k TEXT PRIMARY KEY, v TEXT NOT NULL)");
+    expect((await call('getSettings')).automaticComments).toBe(true);
+    await call('saveSettings', { matchThreshold: 80 });
+    expect((await call('getSettings')).automaticComments).toBe(true);
+    await call('saveSettings', { automaticComments: false });
+    expect((await call('getSettings')).automaticComments).toBe(false);
+  });
+
   it('does not post from a security-restricted source in the same project', async () => {
+    await call('saveSettings', { automaticComments: true });
     const source = createBug(24, summary, { done: true, body: description });
     world.issues.get(source).fields.security = { id: 'restricted' };
     await liveMode({ issueKey: createBug(25, followUp) });
@@ -206,6 +253,7 @@ describe('judge walkthrough, end to end', () => {
     expect(row.responders).toEqual([expect.objectContaining({ ...judge, drilled: true })]);
     expect(JSON.stringify(row)).toContain(drillId);
 
+    await call('saveSettings', { automaticComments: true });
     const next = createBug(42, followUp);
     await liveMode({ issue: { key: next } });
     await liveMode({ issue: { key: next } });
@@ -425,7 +473,10 @@ describe('judge walkthrough, end to end', () => {
     expect((await play('DRILL-101', ['c1b', 'c2a', 'c3a'])).attempt.score).toBe(55);
     expect((await play('DRILL-101', ['c1a', 'c2c', 'c3a'])).attempt.score).toBe(100);
 
+    await call('saveSettings', { automaticComments: true });
     const issue = createBug(50, checkout);
+    // The incident panel is operational, even when training data is enabled.
+    expect((await call('getIssueMatch', { issueKey: issue })).matches).toEqual([]);
     await liveMode({ issue: { key: issue } });
     expect(world.comments).toHaveLength(0);
 
@@ -531,6 +582,7 @@ describe('judge walkthrough, end to end', () => {
       return { drillId: result.drillId, ...guidance };
     }
 
+    await call('saveSettings', { automaticComments: true });
     async function checkGuidance(id, current, pending) {
       const issueKey = createBug(id, checkout);
       const details = await loadIncidentDetails(source);
@@ -673,6 +725,7 @@ describe('judge walkthrough, end to end', () => {
 
   it('posts one comment when Jira delivers the same event twice at once', async () => {
     createBug(60, summary, { done: true, body: description });
+    await call('saveSettings', { automaticComments: true });
     const event = { issue: { key: createBug(61, followUp) } };
     await Promise.all([liveMode(event), liveMode(event), liveMode(event)]);
     expect(world.comments).toHaveLength(1);
@@ -680,6 +733,7 @@ describe('judge walkthrough, end to end', () => {
 
   it('can still comment later when Jira refuses the first attempt', async () => {
     createBug(60, summary, { done: true, body: description });
+    await call('saveSettings', { automaticComments: true });
     const event = { issue: { key: createBug(62, followUp) } };
     world.commentStatus = 503;
     await liveMode(event);

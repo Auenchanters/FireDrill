@@ -40,7 +40,7 @@ describe('live-mode trigger (FD-036)', () => {
     vi.clearAllMocks();
     getAllSettingsMock.mockResolvedValue({
       demoMode: true,
-      matchThreshold: 60,
+      automaticComments: true, matchThreshold: 60,
       incidentIssueType: 'Incident',
       incidentLabel: 'incident',
       onboarded: true,
@@ -51,6 +51,15 @@ describe('live-mode trigger (FD-036)', () => {
       ...item, id: 'SHOP-' + (i + 1), isDemo: false, jiraIssueKey: 'SHOP-' + (i + 1),
     })));
     postJiraCommentMock.mockResolvedValue(true);
+  });
+
+  it('does no incident lookup or posting when automatic comments are off', async () => {
+    getAllSettingsMock.mockResolvedValueOnce({ automaticComments: false });
+    await liveModeHandler({ issueKey: 'SHOP-99' });
+    expect(getJiraIssueMock).not.toHaveBeenCalled();
+    expect(listMergedIncidentsMock).not.toHaveBeenCalled();
+    expect(claimLiveCommentMock).not.toHaveBeenCalled();
+    expect(postJiraCommentMock).not.toHaveBeenCalled();
   });
 
   it('posts exactly one comment on a matching Bug with label incident and claims it in live_comments', async () => {
@@ -155,7 +164,7 @@ describe('live-mode trigger (FD-036)', () => {
     expect(postJiraCommentMock).not.toHaveBeenCalled();
 
     getAllSettingsMock.mockResolvedValue({
-      demoMode: true, matchThreshold: 40, incidentIssueType: 'Incident', incidentLabel: 'incident', onboarded: true,
+      demoMode: true, automaticComments: true, matchThreshold: 40, incidentIssueType: 'Incident', incidentLabel: 'incident', onboarded: true,
     });
     await liveModeHandler({ issue: { key: 'SHOP-103' } });
     expect(postJiraCommentMock).toHaveBeenCalledTimes(1);

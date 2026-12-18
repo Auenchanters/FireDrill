@@ -18,7 +18,7 @@
   "nodes": {
     "n1": {
       "nodeId": "n1",
-      "prompt": "Checkout is slow and customers are complaining. What is your first move?",
+      "prompt": "Checkout is slow and customers are complaining. What do you check first?",
       "choices": [
         { "id": "c1a", "label": "Check the checkout-api dashboards", "outcomeType": "diagnostic", "timeCostMinutes": 2,
           "clueOrBlastMessage": "[02:09] Latency spikes line up with RedisTimeoutError: 1,240 per minute since 02:05.", "affectedServices": [], "nextNodeId": "n2" },
@@ -48,7 +48,7 @@
           "clueOrBlastMessage": "[02:13] redis-cache clients=812 (normal 120). Every client retries at exactly 100 ms: the retries are synchronised.", "affectedServices": [], "nextNodeId": "n3" },
         { "id": "c2b", "label": "Flush the Redis cache", "outcomeType": "cascade_trap", "timeCostMinutes": 15,
           "clueOrBlastMessage": "[02:20] Cache is cold. Every request hits primary-db: CPU 98%. orders-api is failing.", "affectedServices": ["redis-cache", "primary-db", "orders-api"], "nextNodeId": "n3" },
-        { "id": "c2c", "label": "Ask: who knows this service?", "outcomeType": "diagnostic", "timeCostMinutes": 2, "consultsKnowledge": true,
+        { "id": "c2c", "label": "Consult previous responders", "outcomeType": "diagnostic", "timeCostMinutes": 2, "consultsKnowledge": true,
           "clueOrBlastMessage": "Priya Nair fixed INC-204 in October: a Redis retry storm. Her note: never restart the DB; add retry jitter.", "affectedServices": [], "nextNodeId": "n3" }
       ]
     },

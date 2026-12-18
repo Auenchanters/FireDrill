@@ -9,6 +9,7 @@ import { installationKey } from './installation';
 
 export interface SettingsMap {
   demoMode: boolean;
+  automaticComments: boolean;
   matchThreshold: number;
   incidentIssueType: string;
   incidentLabel: string;
@@ -17,6 +18,7 @@ export interface SettingsMap {
 
 export const DEFAULT_SETTINGS: SettingsMap = {
   demoMode: false,
+  automaticComments: false,
   matchThreshold: 60,
   incidentIssueType: 'Incident',
   incidentLabel: 'incident',
@@ -24,9 +26,10 @@ export const DEFAULT_SETTINGS: SettingsMap = {
 };
 
 // Each installation has its own database, so each one needs its own migration run.
-const migrationsByInstallation = new Map<string, Promise<void>>();
+const migrationsByInstallation = new Map<string, Promise<boolean>>();
 
-export async function runMigrations(): Promise<void> {
+// Returns the installation's historical default for automatic comments.
+export async function runMigrations(): Promise<boolean> {
   const key = installationKey();
   let migrations = migrationsByInstallation.get(key);
   if (!migrations) {
@@ -86,20 +89,26 @@ export async function runMigrations(): Promise<void> {
           )`,
         )
         .enqueue(
-          'v005_create_settings',
+          // Same idempotent DDL, new checkpoint. Only pre-switch sites have v005
+          // in their history. Never enqueue v005 again, even after a cold start.
+          'v006_ensure_settings',
           `CREATE TABLE IF NOT EXISTS settings (
             k             VARCHAR(64)  PRIMARY KEY,
             v             TEXT         NOT NULL
           )`,
         );
       await migrationRunner.run();
+      // A failed initialization can be retried without ever opting in a new site.
+      // No setting is written here, so simultaneous admin changes always win.
+      const history = await migrationRunner.list();
+      return history.some(m => m.name === 'v005_create_settings');
     })().catch((err) => {
       migrationsByInstallation.delete(key);
       throw err;
     });
     migrationsByInstallation.set(key, migrations);
   }
-  await migrations;
+  return migrations;
 }
 
 interface DrillRow {
@@ -509,7 +518,7 @@ export async function setSetting(k: string, v: string): Promise<void> {
 }
 
 export async function getAllSettings(): Promise<SettingsMap> {
-  await runMigrations();
+  const existingSite = await runMigrations();
   const res = await sql
     .prepare<SettingRow>('SELECT k, v FROM settings')
     .execute();
@@ -518,6 +527,7 @@ export async function getAllSettings(): Promise<SettingsMap> {
   const parsedThreshold = Number(map.get('matchThreshold'));
   return {
     demoMode: map.get('demoMode') === 'true',
+    automaticComments: map.has('automaticComments') ? map.get('automaticComments') === 'true' : existingSite,
     matchThreshold:
       Number.isFinite(parsedThreshold) &&
       parsedThreshold >= 40 &&

@@ -95,7 +95,7 @@
         },
         {
           "id": "c2c",
-          "label": "Ask: who knows this service?",
+          "label": "Consult previous responders",
           "outcomeType": "diagnostic",
           "timeCostMinutes": 2,
           "consultsKnowledge": true,

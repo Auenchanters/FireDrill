@@ -349,7 +349,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
 
   const n1: DrillNode = {
     nodeId: 'n1',
-    prompt: clip(`${primary} is paging and the alert above is firing. What is your first move?`, PROMPT_MAX),
+    prompt: clip(`The alert concerns ${primary}. What do you check first?`, PROMPT_MAX),
     choices: arrange([
       {
         id: 'c1a',
@@ -392,7 +392,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
       },
       {
         id: 'c2b',
-        label: clip(`Ask: who knows ${primary}?`, LABEL_MAX),
+        label: clip(`Consult previous responders for ${primary}`, LABEL_MAX),
         outcomeType: 'diagnostic',
         timeCostMinutes: 2,
         consultsKnowledge: true,
@@ -406,7 +406,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
 
   const n3: DrillNode = {
     nodeId: 'n3',
-    prompt: 'You know the cause. How do you fix it?',
+    prompt: 'Which action should restore service?',
     choices: arrange([
       {
         id: 'c3a',

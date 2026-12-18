@@ -1,3 +1,4 @@
+import { sampleSource } from './provenance';
 import type {
   DrillAttempt,
   DrillScenario,
@@ -16,9 +17,11 @@ export function readiness(
 ): ServiceReadiness {
   // Callers type service names by hand (MCP, Settings), so letter case must not matter.
   const wanted = service.trim().toLowerCase();
-  const publishedDrillIds = drills
-    .filter((d) => d.status === 'published' && d.serviceName.toLowerCase() === wanted)
-    .map((d) => d.drillId);
+  const published = drills.filter((d) => d.status === 'published' && d.serviceName.toLowerCase() === wanted);
+  // A sample must never give a real responder credit, change the denominator or
+  // replace the date of the team's last drill, even on a service with the same name.
+  const samplesOnly = !published.some(d => !sampleSource(d)) && !responders.some(r => !r.isDemo);
+  const publishedDrillIds = published.filter(d => sampleSource(d) === samplesOnly).map(d => d.drillId);
   const publishedSet = new Set(publishedDrillIds);
 
   const nowMs = now.getTime();
@@ -50,7 +53,7 @@ export function readiness(
   const seen = new Set<string>();
   const mappedResponders: Responder[] = [];
   for (const r of responders) {
-    if (seen.has(r.accountId)) continue;
+    if (r.isDemo !== samplesOnly || seen.has(r.accountId)) continue;
     seen.add(r.accountId);
     mappedResponders.push({
       accountId: r.accountId,

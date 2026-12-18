@@ -1,3 +1,4 @@
+import { READY_SCORE } from './score';
 import type { MatchResult, ServiceReadiness } from './types';
 
 // Below this score a match is coincidence, such as one shared word. Showing its fix could
@@ -77,11 +78,11 @@ export function formatReadinessSummary(r: ServiceReadiness): string {
   const responderList =
     r.responders.length > 0
       ? r.responders
-          .map((p) => `${p.displayName} (${p.drilled ? 'drilled' : 'not yet drilled'})`)
+          .map((p) => `${p.displayName} (${p.drilled ? 'target met' : 'no qualifying result'})`)
           .join(', ')
       : 'none recorded';
   return [
-    `Readiness for ${r.service}: ${r.drilledCount} of ${r.responderCount} responders drilled in the last 90 days.`,
+    `${r.responders.some(p => p.isDemo) ? 'Sample data. ' : ''}Readiness for ${r.service}: ${r.drilledCount} of ${r.responderCount} responders scored ${READY_SCORE}+ in the last 90 days.`,
     `Published drills: ${drillText}. Last drill: ${r.lastDrillAt ?? 'never'}.`,
     `Responders: ${responderList}.`,
   ].join('\n');
@@ -92,9 +93,9 @@ export function formatRespondersSummary(r: ServiceReadiness): string {
     return `No responders recorded yet for ${r.service}.`;
   }
   const names = r.responders
-    .map((p) => `${p.displayName}${p.drilled ? ' [drilled]' : ''}`)
+    .map((p) => `${p.displayName}${p.drilled ? ' [target met]' : ''}`)
     .join(', ');
-  return `Responders for ${r.service} (${r.drilledCount} of ${r.responderCount} drilled): ${names}.`;
+  return `${r.responders.some(p => p.isDemo) ? 'Sample data. ' : ''}Responders for ${r.service} (${r.drilledCount} of ${r.responderCount} scored ${READY_SCORE}+ in 90 days): ${names}.`;
 }
 
 export function formatRunbookSummary(input: {
@@ -116,6 +117,6 @@ export function formatRunbookSummary(input: {
   return [
     `Verified runbook for ${input.service}${ref}:`,
     `Verified steps:\n${steps}`,
-    `Known traps to avoid:\n${traps}`,
+    `Actions to avoid:\n${traps}`,
   ].join('\n');
 }

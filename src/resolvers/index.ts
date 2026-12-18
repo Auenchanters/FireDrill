@@ -4,7 +4,7 @@ import Resolver from '@forge/resolver';
 import { applyChoice, startState } from '../shared/engine';
 import { matchIncidents } from '../shared/matcher';
 import { readiness } from '../shared/readiness';
-import { scoreAttempt } from '../shared/score';
+import { scoreAttempt, skippedGuidance } from '../shared/score';
 import { validateScenario } from '../shared/validate';
 import type {
   Debrief,
@@ -155,22 +155,14 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
   // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
   if (drill.status === 'published') await insertAttempt(attempt);
 
-  let skippedKnowledge: string | null = null;
-  if (!replayed.consultedBeforeTrapOrFix) {
-    for (const node of Object.values(drill.nodes)) {
-      const k = node.choices.find((c) => c.consultsKnowledge);
-      if (k) {
-        skippedKnowledge = `${k.label} — ${k.clueOrBlastMessage}`;
-        break;
-      }
-    }
-  }
+  const skippedKnowledge = skippedGuidance(drill, replayed);
 
   const responders = await getRespondersForService(drill.serviceName, {
     allowGraph: true,
     cloudId: context.cloudId,
   });
   const whoToAsk = responders
+    .filter(r => r.isDemo === sampleSource(drill))
     .map((r) => r.displayName)
     .sort((a, b) => a.localeCompare(b));
 
@@ -258,7 +250,7 @@ resolver.define('getIssueMatch', async ({ payload }) => {
   const symptom = `${summary}\n${desc}`.trim();
   const firstComponent = issue.fields?.components?.[0]?.name?.trim();
   const memory = (await listMergedIncidents('asUser')).filter(
-    (inc) => inc.id !== issueKey && inc.jiraIssueKey !== issueKey,
+    (inc) => !inc.isDemo && inc.id.toUpperCase() !== issueKey.toUpperCase() && inc.jiraIssueKey?.toUpperCase() !== issueKey.toUpperCase(),
   );
   const matches = matchIncidents(symptom, memory, {
     ...(firstComponent ? { service: firstComponent } : {}),
@@ -302,6 +294,7 @@ resolver.define('saveSettings', async ({ payload }) => {
   const p = (payload ?? {}) as {
     demoMode?: boolean;
     matchThreshold?: number;
+    automaticComments?: boolean;
     incidentIssueType?: string;
     incidentLabel?: string;
     onboarded?: boolean;
@@ -312,6 +305,11 @@ resolver.define('saveSettings', async ({ payload }) => {
       throw new Error('Use a single line of at most 255 characters.');
     }
   }
+  if (p.automaticComments !== undefined && typeof p.automaticComments !== 'boolean') {
+    throw new Error('Choose whether to allow automatic Jira comments.');
+  }
+  // Disable before applying criteria. Enable only when the other writes succeed.
+  if (p.automaticComments === false) await setSetting('automaticComments', 'false');
   if (typeof p.matchThreshold === 'number' && Number.isFinite(p.matchThreshold)) {
     const clamped = Math.max(40, Math.min(90, Math.round(p.matchThreshold)));
     await setSetting('matchThreshold', String(clamped));
@@ -322,6 +320,7 @@ resolver.define('saveSettings', async ({ payload }) => {
   if (typeof p.incidentLabel === 'string' && p.incidentLabel.trim()) {
     await setSetting('incidentLabel', p.incidentLabel.trim());
   }
+  if (p.automaticComments === true) await setSetting('automaticComments', 'true');
   if (typeof p.onboarded === 'boolean') {
     await setSetting('onboarded', String(p.onboarded));
   }
@@ -336,9 +335,9 @@ resolver.define('listIncidentIssues', async () => {
   }
   // When demo mode is active on a fresh site with no Jira incidents yet, surface demo incidents too
   const memory = await listMergedIncidents('asUser');
-  return memory.map((m) => ({
+  return memory.filter(m => m.isDemo).map((m) => ({
     key: m.jiraIssueKey ?? m.id,
-    summary: m.title,
+    summary: `Sample incident · ${m.title}`,
     resolved: true,
   }));
 });

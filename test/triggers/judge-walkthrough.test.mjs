@@ -110,7 +110,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     ['with only demo drills', []],
     ['after adding the judge’s own search incident', [resolvedSearch()]],
   ])('never posts a synthetic checkout match %s', async (_, resolved) => {
-    getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, demoMode: true });
+    getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, automaticComments: true, demoMode: true });
     listIncidents.mockResolvedValue(demoIncidents);
     searchResolvedIncidents.mockResolvedValue(resolved);
 
@@ -126,7 +126,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     const resolved = resolvedSearch(components);
     // The published drill supplies its ID, and the service when Jira has no component.
     const saved = { ...resolved, service: 'search-api', drillId: 'DRILL-407' };
-    getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
+    getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, automaticComments: true });
     listDrills.mockResolvedValue([{
       ...checkoutDrill, sourceIncidentId: resolved.id, drillId: saved.drillId,
       createdBy: 'template', serviceName: saved.service, runbookRef: undefined,
@@ -135,7 +135,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     searchResolvedIncidents.mockResolvedValue([resolved]);
 
     const text = await expectOneComment(followUp, resolved.id, saved.drillId);
-    expect(searchResolvedIncidents).toHaveBeenCalledWith(DEFAULT_SETTINGS, 'asApp', 'OPS');
+    expect(searchResolvedIncidents).toHaveBeenCalledWith({ ...DEFAULT_SETTINGS, automaticComments: true }, 'asApp', 'OPS');
     expect(text).toContain('FireDrill issue panel');
     expect(text).not.toMatch(/search-api|products_v41/);
   });
@@ -144,7 +144,7 @@ describe('judge walkthrough at the default Live Mode threshold (FD-005)', () => 
     const resolved = mapJiraIssueToIncident(labelledBug('OPS-41', search, {
       description: textToAdf(description.replace(/^Verified fix:.*$/m, '')),
     }));
-    getAllSettings.mockResolvedValue(DEFAULT_SETTINGS);
+    getAllSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, automaticComments: true });
     searchResolvedIncidents.mockResolvedValue([resolved]);
     listIncidents.mockResolvedValue([{ ...resolved, drillId: 'DRILL-407', verifiedFix: 'Unreviewed fix' }]);
     listDrills.mockResolvedValue([]);

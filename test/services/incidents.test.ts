@@ -17,7 +17,7 @@ vi.mock('../../src/services/jira', async (importOriginal) => ({
 }));
 
 const settings = {
-  demoMode: false, matchThreshold: 60, incidentIssueType: 'Incident',
+  demoMode: false, automaticComments: false, matchThreshold: 60, incidentIssueType: 'Incident',
   incidentLabel: 'incident', onboarded: true,
 };
 

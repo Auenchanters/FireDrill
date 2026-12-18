@@ -3,7 +3,7 @@ import {
   formatRunbookSummary,
 } from '../shared/format';
 import { findConfluencePage } from '../services/confluence';
-import { visibleDrills as listDrills } from '../services/access';
+import { sampleSource, visibleDrills as listDrills } from '../services/access';
 import { isJudgeEdition } from '../services/editionFlags';
 import { listMergedIncidents, publishedDrillsBySource } from '../services/incidents';
 
@@ -27,15 +27,20 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     const drills = await listDrills({ status: 'published' });
     const incidents = await listMergedIncidents('asUser', drills);
 
-    const matchingIncidents = incidents.filter(
-      (i) => i.service.toLowerCase() === lower,
-    );
+    const candidates = incidents.filter(i => i.service.toLowerCase() === lower);
+    // Resolve replacements before filtering by service. A newer drill can rename the service.
+    const latest = (sample: boolean) => Array.from(
+      publishedDrillsBySource(drills.filter(d => sampleSource(d) === sample)).values(),
+    ).filter(d => d.serviceName.toLowerCase() === lower);
+    const real = latest(false);
+    const hasReal = candidates.some(i => !i.isDemo) || real.length > 0;
+    const scenarios = hasReal ? real : latest(true);
+    const onlyDemo = !hasReal && (candidates.length > 0 || scenarios.length > 0);
+    const matchingIncidents = candidates.filter(i => i.isDemo === onlyDemo);
     // A visible Jira incident already includes its current drill's advice, except for
     // lines removed from Jira. Reading the drill again would put those lines back.
     const linked = new Set(matchingIncidents.filter((i) => !i.isDemo).map((i) => i.drillId));
-    const matchingDrills = Array.from(publishedDrillsBySource(drills).values()).filter(
-      (d) => d.serviceName.toLowerCase() === lower && !linked.has(d.drillId),
-    );
+    const matchingDrills = scenarios.filter(d => !linked.has(d.drillId));
 
     const verifiedSteps = Array.from(
       new Set([
@@ -55,8 +60,6 @@ export async function handler(payload: RunbookPayload): Promise<string> {
 
     let confluenceExcerpt: string | undefined;
     // Synthetic service names and runbook labels must not launch a real site search.
-    const onlyDemo = matchingIncidents.length > 0 && matchingIncidents.every(i => i.isDemo)
-      && matchingDrills.every(d => d.createdBy === 'demo');
     if (isJudgeEdition() && !onlyDemo) {
       const page = await findConfluencePage(
         runbookRef ?? `Runbook ${serviceName}`,
@@ -77,7 +80,8 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     };
 
     const text = formatRunbookSummary(result);
-    return formatActionOutput(text, result);
+    const notice = onlyDemo ? 'Sample runbook for practice only. Do not use this guidance in production.\n' : '';
+    return formatActionOutput(notice + text, result);
   } catch (err) {
     console.error('get-verified-runbook failed:', err);
     return "FireDrill couldn't retrieve the verified runbook because of an internal error. Try again or open the Drill Library in Jira.";

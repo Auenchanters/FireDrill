@@ -1,3 +1,5 @@
+import { sampleSource } from '../shared/provenance';
+export { sampleSource } from '../shared/provenance';
 import { visiblePageIds } from './confluence';
 import type { DrillScenario } from '../shared/types';
 import { getAllSettings, getDrill, listDrills } from './db';
@@ -11,10 +13,6 @@ export async function requireAdmin(): Promise<void> {
 interface StoredDrill extends DrillScenario {
   sampleSource?: boolean;
   sourcePageId?: string;
-}
-
-export function sampleSource(drill: StoredDrill): boolean {
-  return drill.createdBy === 'demo' || drill.sampleSource === true;
 }
 
 export async function readablePages(drills: readonly StoredDrill[], asUser = true): Promise<DrillScenario[]> {
