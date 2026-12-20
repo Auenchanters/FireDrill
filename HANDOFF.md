@@ -63,6 +63,7 @@ Session usage percentages are unavailable (desktop app).
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  333 passed (333)).
 <!-- HANDOFF-BOT:START -->
+- `e8ab158` · 20 Dec, 06:52 pm IST · Pratun · FD-056: add live YouTube demo URL to Devpost and mark video done · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `20bf6db` · 20 Dec, 06:50 pm IST · Pratun · FD-008 / FD-056: align Devpost test count and roadmap, record video live on YouTube · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `f4d8bdb` · 20 Dec, 03:54 pm IST · Pravardhan · FD-006: submit FireDrill to Atlassian Marketplace (ECOHELP-200503) · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `37cc496` · 20 Dec, 12:20 pm IST · Pratun · FD-062: ship ElevenLabs x Blender UI redesign and promote (Judge v3.4.0, Marketplace v2.4.0) · 39 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `docs/listing`, `docs/qa`, `static/main-ui`
@@ -102,5 +103,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `c0ba52e` · 16 Dec, 05:50 pm IST · Utkarsh Singh Yadav · FD-016: mark the timing-out webhook partner as degraded until recovery · 2 file(s): `src/demo`, `test/demo`
 - `ad27451` · 16 Dec, 05:43 pm IST · Utkarsh Singh Yadav · FD-051 FD-052 FD-053 FD-057: make reviews, responder actions and settings work in compact views · 7 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 - `8d8d5bc` · 16 Dec, 05:39 pm IST · Utkarsh Singh Yadav · FD-040 FD-041 FD-042: align decisions, dependency states and recovery actions in the War Room · 5 file(s): `static/main-ui`
-- `b0a6a99` · 16 Dec, 05:36 pm IST · Utkarsh Singh Yadav · FD-050 FD-057: give onboarding one demo entry and preserve active drills across tabs · 4 file(s): `static/main-ui`
 <!-- HANDOFF-BOT:END -->
