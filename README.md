@@ -114,7 +114,7 @@ Incident tools *manage* incidents, and game-day tools run *outside* the tracker.
 
 Use a Jira administrator account on a free developer site with synthetic data and the updated Judge edition installed. Open
 **FireDrill** in a project. Automatic comments start off on fresh installations. Existing sites retain the earlier enabled state until an administrator changes it.
-Create each Bug with the label `incident` **before clicking Create**. Adding the label later
+Create each issue as a Bug (or a Task, if the project has no Bug type) with the label `incident` **before clicking Create**. Adding the label later
 doesn't fire the issue-created trigger. No Incident issue type or Jira component is required.
 
 ### Try the demo drills
@@ -125,7 +125,7 @@ Choose **Load samples and start** to practise **Checkout latency +400%**.
 2. Choose **Repeat drill**, check the checkout-api dashboards, consult previous responders,
    then set the same flag. Expect 100/100.
 
-Create a labelled Bug with this summary and an empty description.
+Create a labelled issue with this summary and an empty description.
 
 **Checkout summary** `RedisTimeoutError on checkout-api`
 
@@ -134,7 +134,7 @@ On a site with only samples, the FireDrill issue panel should find no match. Sam
 ### Turn your own incident into a drill
 
 This path needs no AI and no demo data. To test it in isolation, choose
-**Set up Jira incidents** on a fresh installation. Create a labelled Bug with these fields.
+**Set up Jira incidents** on a fresh installation. Create a labelled issue with these fields.
 
 **Search summary** `Search results empty after index rebuild`
 
@@ -152,11 +152,11 @@ Services: search-api depends on search-index and product-db.
 3. Choose **Preview**. Return to **Drill library → Review for publication** and inspect the resolution,
    dependencies and outcomes. Select **Publish drill**, then **Start drill**. To test the optional Jira comment,
    enable **Settings → Post automatic Jira comments** at 60/100 and save before creating the next incident.
-4. In the same project, create a second Bug with the `incident` label, this summary and an empty description.
+4. In the same project, create a second issue with the `incident` label, this summary and an empty description.
 
 **Search follow-up** `search-api: Search results empty after index rebuild (EmptyIndexError)`
 
-If enabled, look for one FireDrill comment directing you to the panel. There, verify the first Bug's key, drill ID, warning about restarting search-api and the suggested switch back to `products_v41`.
+If enabled, look for one FireDrill comment directing you to the panel. There, verify the first issue's key, drill ID, warning about restarting search-api and the suggested switch back to `products_v41`.
 
 **Connect a coding agent:** see the [MCP guide](docs/MCP.md) to add FireDrill to Claude Code and check the four tools.
 

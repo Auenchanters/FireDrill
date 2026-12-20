@@ -150,10 +150,10 @@ you can enable automatic comments on new incidents.
 - Choose **Repeat drill**. Check the checkout-api dashboards, consult previous responders, then set the same flag. You
   should score **100**.
 
-**2. Check sample isolation.** Create a Bug with the summary `RedisTimeoutError on checkout-api` and label
+**2. Check sample isolation.** Create a Bug (or a Task, if the project has no Bug type) with the summary `RedisTimeoutError on checkout-api` and label
 `incident`. Open its FireDrill panel. On a site with only samples there should be no match. A sample cannot trigger a Jira comment.
 
-**3. Use your own incident.** Create another Bug with the label `incident`. You can write your own outage, or use this one:
+**3. Use your own incident.** Create another issue with the label `incident`. You can write your own outage, or use this one:
 - Summary: `Search results empty after index rebuild`
 - Description:
 
@@ -164,14 +164,14 @@ Verified fix: Point the search alias back to the previous index (products_v41), 
 Services: search-api depends on search-index and product-db.
 ```
 
-Move the Bug to **Done**. In **Drill library**, choose **Create drill from incident**, then **Create draft**.
+Move the issue to **Done**. In **Drill library**, choose **Create drill from incident**, then **Create draft**.
 Select **Preview**, return to **Drill library** and choose **Review for publication**. Check the source and
 outcomes. Select **Publish drill** and **Start drill**. To see the optional comment, enable
 **Settings → Post automatic Jira comments** at 60/100 and save.
 
-To see FireDrill remember it, create one more Bug in the **same project**, labelled `incident`, with the summary
+To see FireDrill remember it, create one more issue in the **same project**, labelled `incident`, with the summary
 `search-api: Search results empty after index rebuild (EmptyIndexError)`. If enabled, the comment should direct you to the issue panel.
-Open the panel to see your first Bug and your published drill.
+Open the panel to see your first issue and your published drill.
 
 **4. Optional: connect a coding agent.** Turn on external MCP access for FireDrill in Atlassian Administration, copy the
 address from FireDrill's **Settings** tab and add it to Claude Code. Step-by-step guide:
