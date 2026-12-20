@@ -4,19 +4,19 @@ Copy each section into the matching field on the Devpost form. Early submission 
 Outage figures come from [IMPACT.md](IMPACT.md), everything else from the code or a recorded live check. Don't add a number
 that isn't in one of those.
 
-**Build alignment.** Judge `production` `v3.4.0` (`20 Dec 2026 IST`, ElevenLabs × Blender UI redesign + FD-062) and Marketplace `production` `v2.4.0` (`20 Dec 2026 IST`, off install links) are live (Runs on Atlassian eligible) and aligned with this testing script and the refreshed dark-mode listing captures.
+**Build alignment.** Judge `production` `v3.6.0` (`20 Dec 2026 IST`, ElevenLabs × Blender UI redesign + `FD-062` + `FX-001`–`FX-024` + security hardening `61fec51`) and Marketplace `production` `v2.7.0` (`20 Dec 2026 IST`, off install links; Marketplace review ticket `ECOHELP-200503` submitted on `v2.4.0` build `2004000`) are live (Runs on Atlassian eligible) and aligned with this testing script and the refreshed dark-mode listing captures.
 
 ## Before submitting
 
 Anything still unchecked means deleting or changing the text it names.
 
-- [x] **Install link** verified 18 Dec IST on `firedrill-au.atlassian.net` (Jira + Confluence, Distribution link installation `5157055e-a885-4ba5-aa2b-dfc41c84e23d`, live-verified on Judge `production` `v3.2.0` and auto-upgraded to `v3.4.0` on 20 Dec IST with the ElevenLabs × Blender UI redesign): `fireflies.webm` intro (`HTTP 206`), **FireDrill** navigation title, Settings (`v006` upgrade retention), Readiness (`85+ / 90 days`), real incident draft & publish (`KAN-3` → `DRILL-104`), and real-match Issue Panel (`KAN-4` → `KAN-3` `100/100` + `Start related drill` `DRILL-104`) verified live with 0 `forge logs -e production` errors; clean-site first-run Onboarding → `DRILL-101` walkthrough also passed via this exact signed link, and 20 Dec full judge walkthrough on `chowdharyapoorv26txg` (`KAN-15` → `DRILL-104` → `KAN-16`) passed with 0 console errors.
+- [x] **Install link** verified 18 Dec IST on `firedrill-au.atlassian.net` (Jira + Confluence, Distribution link installation `5157055e-a885-4ba5-aa2b-dfc41c84e23d`, auto-upgraded to Judge `production` `v3.6.0` on 20 Dec IST with `FX-001`–`FX-024`, ElevenLabs × Blender UI redesign, and `61fec51` security hardening): first-run SQL migrations (`v007a`–`v009b`), `fireflies.webm` intro (`HTTP 206`), **FireDrill** navigation title, Settings + Matcher Lab + Diagnostics (`v006` upgrade retention), Readiness + Risk Heatmaps (`85+ / 90 days`), real incident draft & publish (`KAN-3` → `DRILL-104`), and real-match Issue Panel (`KAN-4` → `KAN-3` `100/100` + `Start related drill` `DRILL-104`) verified live with 0 `forge logs -e production` errors; clean-site first-run Onboarding → `DRILL-101` walkthrough also passed via this exact signed link, and 20 Dec full judge walkthrough on `chowdharyapoorv26txg` (`KAN-15` → `DRILL-104` → `KAN-16`) passed with 0 console errors.
 - [x] **Your own incident → drill, no AI (FD-059)**, verified live 14 Dec on `firedrill-au.atlassian.net` (Judge `development` `v3.6.0`, demo data cleared): Bug `KAN-3` (`Done`) → **Turn into drill** (no AI) → `DRILL-104` (green validator ticks, Preview, Publish) → Play clean path (score `100`) → same-project follow-up `KAN-4` received 1 automatic Live Mode comment (`KAN-3` 93%, `DRILL-104`) + FireDrill issue panel match; **Turn into drill** from `KAN-3`'s issue panel also verified. Re-verified on FD-062 `v3.11.0` dev (`PLAT-33512` → `DRILL-105` inline preview, `Open in Jira`, Publish, Retire) and `v3.2.0` prod (`KAN-3` → `DRILL-104` → `KAN-4`, 18 Dec IST). (Prior Rovo proof on 13 Dec: `PLAT-33510` → `DRILL-104` → `100` → `PLAT-33511`.)
 - [x] **Teamwork Graph (V7)** returned a real person (13 Dec, `one-atlas-lyot.atlassian.net`, `v3.5.0`: `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` × 5; re-verified 18 Dec on `v3.11.0` `one-atlas-snol`: `{ issues: 1, responders: 1, errors: 0 }`).
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [x] **Marketplace** review-ticket link is in ([`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503) · listing `https://marketplace.atlassian.com/apps/3864066550`, submitted 20 Dec IST for free Jira-only `v2.4.0` build `2004000`, `pending approval`, install links disabled).
-- [x] Confirm the test count against CI on the submitted revision (333 passed in CI on `a067009`).
+- [x] Confirm the test count against CI on the submitted revision (384 passing across 35 files on both editions after `61fec51`).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
 
@@ -72,13 +72,13 @@ It surfaces the right knowledge at the right moment, so engineers and their codi
 FireDrill is a single Forge app, built during Codegeist 2026. This is how it meets the technology requirement:
 
 - **Jira:** a project page, an issue panel, an issue-created trigger and the Jira REST API
-- **MCP:** a `rovo:mcp` server that exposes four read-only tools to coding agents such as Claude Code
+- **MCP:** a `rovo:mcp` server that exposes five read-only tools (including `check-change-risk`) to coding agents such as Claude Code
 - **Teamwork Graph:** read as the signed-in user (`objects(ids)`), to find who resolved a service's past incidents
 - **Confluence:** runbook pages, and the postmortem linked to an incident, in the edition judges install
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 333 automated tests,
+draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 384 automated tests,
 including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
 
 ## Challenges we ran into
@@ -126,8 +126,8 @@ Jira history, and brings the lesson back into the new incident and the coding ag
 
 ## Bonus prizes
 
-- **Best app with Atlassian MCP:** four read-only tools let a coding agent match an error to a past incident, its trap and its
-  fix, read the runbook, find responders and check readiness.
+- **Best app with Atlassian MCP:** five read-only tools let a coding agent match an error to a past incident, its trap and its
+  fix, check pre-flight change risk, read the runbook, find responders and check readiness.
 - **Best Teamwork Graph integration:** FireDrill reads the graph as the signed-in user to find who resolved each service's
   incidents. That answers "who knows this service?" and feeds Readiness.
 - **Best Marketplace published app:** Submitted the free Jira-only Marketplace edition (`com.auenchanters.firedrill`, Forge production `v2.4.0` build `2004000`, Runs on Atlassian eligible) for Atlassian Marketplace approval on 20 Dec 2026 — review ticket [ECOHELP-200503](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing `https://marketplace.atlassian.com/apps/3864066550`. It is the same codebase with a separate app ID, so the judges' install link stays active.

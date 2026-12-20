@@ -65,12 +65,16 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
     setDrillsLoading(true);
     setSettingsLoading(true);
     setBannerError(null);
-    // A slow or unavailable responder lookup must not block practice or administration.
-    void refreshReadiness();
     try {
-      const [dList, s] = await Promise.all([listDrills(), getSettings()]);
-      setDrills(dList);
+      // Load settings first so first-run SQL migrations finish in a single invocation
+      // without 3-way Forge SQL lock contention across parallel resolvers.
+      const s = await getSettings();
       setSettings(s);
+      setSettingsLoading(false);
+      // A slow or unavailable responder lookup must not block practice or administration.
+      void refreshReadiness();
+      const dList = await listDrills();
+      setDrills(dList);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not load FireDrill data.');
     } finally {

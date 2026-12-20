@@ -71,7 +71,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
 | **MCP surface** | Exactly **5 read-only tools** exposed (including `check-change-risk`); write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
 | **UI smoke test** | 104 checks covering training, retirement, source navigation, settings and incident guidance | [Product review](docs/qa/FD_062.md) |
-| **Unit and integration tests** | **333 passing** across 26 files | [Test suite](test/) |
+| **Unit and integration tests** | **384 passing** across 35 files | [Test suite](test/) |
 | **Matcher benchmark**, 19 realistic error texts, 16 lookalikes | Right incident first **19 of 19**, also among 100 unrelated incidents; 17/19 reached the default Live Mode threshold with a component. No false matches among 16 negative cases | [Benchmark](docs/qa/MATCHER_BENCHMARK.md) |
 | **Fresh-site install, earlier build** | The app installs cleanly with all its scopes; Live Mode fires on an `incident`-labelled issue with no custom issue type | [BLUEPRINT V6/V11](docs/BLUEPRINT.md#30-day-1-verification-list) |
 

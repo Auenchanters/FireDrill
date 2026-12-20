@@ -1,36 +1,39 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~20:56 IST · Satwik · `feat/fx-plan` (PR #2) merged with `origin/main` (`699575b`, `FD-006` Marketplace submitted + `FD-056` demo video live) · **373/373 tests green** (34 files, both editions), `0` high/critical npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` errors, `0` warnings across 39 files on both editions), `13/13` listing checks OK.
-- **Branch note:** All `FX-001`–`FX-024` work + `origin/main` merges live strictly on **`feat/fx-plan` (PR #2)**; `main` untouched (`v3.4.0` / `v2.4.0` freeze preserved until manual PR review/merge).
-- **Live deployments & submissions on `main` (20 Dec, Pratun & Pravardhan):**
-  - Judge `development` **`v3.13.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; 0 `forge logs` errors); Judge `production` **`v3.4.0`** (`firedrill-au`, `chowdharyapoorv26txg` `Up-to-date`, 0 errors); Marketplace `production` **`v2.4.0`** (`Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
+20 Dec 2026, ~22:32 IST · Pratun · deployed & live-verified merged `main` (`FX-001`–`FX-024` + `61fec51` security hardening + cold-start SQL migration bootstrap fix) across all Forge targets · **384/384 tests green** (35 files, both editions), `0` npm audit vulns, `forge lint` (`0` issues on both editions), `Runs on Atlassian` eligible on all targets.
+- **Live deployments (20 Dec, Pratun):**
+  - Judge `development` **`v3.16.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; all 4 tabs + `FX` features live-verified on `one-atlas-snol`).
+  - Judge `production` **`v3.6.0`** (`firedrill-au`, `chowdharyapoorv26txg` `Up-to-date`; live-verified on `firedrill-au` across Simulation, Library, Readiness + Risk Heatmaps, Settings + Matcher Lab + Diagnostics, and `KAN-4` Issue Panel — first-run SQL migrations `v007a`–`v009b` completed with 0 timeout banners, 0 console errors, 0 `forge logs -e production` errors, and `5/5` Teamwork Graph lookups `errors: 0`).
+  - Marketplace `production` **`v2.7.0`** (`8fba85a1-...`, `Not sharing`, 0 installs, 0 new scopes, `Runs on Atlassian` eligible). Local `manifest.yml` restored to Judge.
   - **`FD-056` Demo video — DONE (Pratun):** Live & public at `https://www.youtube.com/watch?v=T8srFiB_VK0`, linked in `docs/DEVPOST.md`.
-  - **`FD-006` Partner Portal — SUBMITTED (Pravardhan):** Submitted free Jira-only **FireDrill** (`com.auenchanters.firedrill`, Marketplace ID `3864066550`, Forge `8fba85a1-...`, production `v2.4.0` build `2004000`, `Commercial - no charge` + standard EULA). Status: **`Submitted` / `pending approval`** — review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing `https://marketplace.atlassian.com/apps/3864066550`, install links automatically disabled.
-- **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` `v3.12.0`): OAuth 2.1 listed 4 read-only tools and passed 10/10 live calls (`isError: false`). (PR #2 adds 5th read-only `GET` MCP tool `check-change-risk` with 0 new scopes, pending deploy if merged.)
+  - **`FD-006` Partner Portal — SUBMITTED (Pravardhan):** Submitted free Jira-only **FireDrill** (`com.auenchanters.firedrill`, Marketplace ID `3864066550`, Forge `8fba85a1-...`, submitted on `v2.4.0` build `2004000`, minor auto-compatible `v2.7.0` live in Forge production). Status: **`Submitted` / `pending approval`** — review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing `https://marketplace.atlassian.com/apps/3864066550`, install links automatically disabled.
+- **External MCP note:** `v3.16.0` / `v3.6.0` now exposes **5 read-only `GET` MCP tools** (including `check-change-risk` and `61fec51` untrusted-data framing, 0 new scopes). Previous 4 tools passed `10/10` live OAuth 2.1 calls on `pravardhan26` (`v3.12.0`); quick live re-check of `check-change-risk` recommended on `v3.16.0`.
 
 ## 2. Goal right now
-Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the last submission steps: add remaining team handles, review narrative sections, and submit Devpost (`FD-008` / `FD-009`, due 22 Dec — demo video `https://www.youtube.com/watch?v=T8srFiB_VK0` and Marketplace ticket `ECOHELP-200503` are both filled in), plus Satwik's two-user checks.
+Hold backend & UI freeze on `main` (`v3.6.0` / `v2.7.0`) and finish the last submission steps: add remaining team handles, review narrative sections, and submit Devpost (`FD-008` / `FD-009`, due 22 Dec — demo video `https://www.youtube.com/watch?v=T8srFiB_VK0` and Marketplace ticket `ECOHELP-200503` are both filled in), plus Satwik's two-user checks and a quick live MCP check of `check-change-risk`.
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · Satwik · `feat/fx-plan` (PR #2) Phases 0–6 (`FX-001`–`FX-024`) + `origin/main` merges:**
-  - Implemented `FX-001`–`FX-024`: SHA-256 idempotent `finishAttempt`, secret redaction & prompt-injection framing (`src/shared/sanitize.ts`), `-5` repeated-ineffective-diagnostic penalty, SQL secondary indexes (`v007a`–`v007e`) + telemetry (`v008`) + feedback (`v009`), per-project `commentProjectKeys` allowlist, Matcher Lab & Score X-Ray, blame-free Reliability Heatmaps, barycenter layout + transitive blast-radius inspector (`BlenderGraph.tsx`), Scenario Studio + Drills-as-Code JSON, Hard Mode mutator & Hypothesis Box, 5th read-only MCP tool `check-change-risk` (0 new scopes), Diagnostics & Agent Radar, Path-Diff + Copy Markdown debrief, feedback loop, metric deltas, Library multi-facets / War Room shortcuts (`1–4`, `r`) / Readiness CSV export, and CI `npm audit` + CodeQL.
-  - Merged `origin/main` through `699575b` (ElevenLabs × Blender UI redesign, `FD-006` Marketplace submission `ECOHELP-200503`, `FD-056` live YouTube URL & Devpost updates), resolved all conflicts preserving both sides, and verified both editions (`373/373` tests, `ui:build`, `lint:forge`, `13/13` listing, `104/104` smoke, `16/16` axe-core WCAG).
-- **20 Dec · Pratun (`FD-008` / `FD-056` / UI redesign):** Shipped & promoted ElevenLabs × Blender UI redesign (`v3.13.0` / `v3.4.0` / `v2.4.0`); published 4K demo video live on YouTube (`https://www.youtube.com/watch?v=T8srFiB_VK0`), updated `docs/DEVPOST.md`, and marked `FD-056` `done` in `docs/STATUS.md`.
-- **20 Dec · Pravardhan (Antigravity):** Completed **`FD-006`** Marketplace Partner Portal submission (`com.auenchanters.firedrill`, `3864066550`, `ECOHELP-200503`, `Submitted` / `pending approval`, install links disabled); re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools).
-- **20 Dec · Pratun (`091e582`) & Aayush (`4e9d93e`, `c1ac3bc`):** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 bugs; deployed `v3.3.0`/`v2.3.0`.
+- **20 Dec · Pratun (`FD-005` / `FD-006` / `FD-007` / `FD-008`):**
+  - Deployed merged `main` (`FX-001`–`FX-024` + `61fec51` EXP-01/03/04/07 hardening) across Judge `dev` (`v3.16.0`), Judge `prod` (`v3.6.0`), and Marketplace `prod` (`v2.7.0`); restored Judge locally (`384/384` tests on both editions, `0` audit vulns, `0` `forge lint` issues, `Runs on Atlassian` eligible).
+  - Caught & fixed a cold-start 25 s Forge timeout during first-run `v007a`–`v009b` SQL migrations (`static/main-ui/src/ProjectApp.tsx`: warm `getSettings()` sequentially before parallel `listDrills()`/`getReadiness()`; `static/main-ui/src/lib/api.ts`: one silent retry on Forge timeout for read-only bootstrap resolvers). Verified zero-timeout first-run migration and all 5 surfaces live on `firedrill-au.atlassian.net` (`v3.5.0` & `v3.6.0`, 0 `forge logs -e production` errors).
+  - Aligned `docs/DEVPOST.md`, `README.md`, `docs/STATUS.md`, and `HANDOFF.md` (`384` tests, 5 read-only MCP tools, live versions `v3.16.0` / `v3.6.0` / `v2.7.0`).
+- **20 Dec · Pravardhan (`61fec51`, `d0dc9ef`, `f4d8bdb`):** Shipped EXP-01/03/04/07 security hardening (+11 tests), submitted `FD-006` to Atlassian Marketplace (`ECOHELP-200503`), and added Devpost handle (`@pravardhan26`).
+- **20 Dec · Satwik (`d56a087` / PR #2):** Merged `FX-001`–`FX-024` (idempotent attempts, redaction/framing, `v007a`–`v009b`, project allowlist, Matcher Lab, Risk Heatmaps, barycenter layout, Scenario Studio, Hard Mode, `check-change-risk` MCP, Diagnostics/Agent Radar, Path-Diff, feedback, CodeQL).
+- **20 Dec · Pratun (`e8ab158`, `37cc496`):** Published 4K demo video (`FD-056`, `https://www.youtube.com/watch?v=T8srFiB_VK0`) and ElevenLabs × Blender UI redesign.
 
 ## 4. In progress
-Nothing half done on `feat/fx-plan` or `main`. PR #2 (`feat/fx-plan` → `main`) is conflict-free and ready for manual team review; if merged to `main`, Forge `deploy` + `install --upgrade` (no new scopes, SQL migrations `v007a`–`v009`) and MCP re-check of `check-change-risk` are needed on a Forge-authenticated machine. Demo video (`FD-056`) is done and linked in `docs/DEVPOST.md`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`**, **`DRILL-104`**, **`KAN-16`** (comments **On**, threshold 60, samples loaded).
+Nothing half done on `main`. All merged features + security hardening are deployed and live-verified (`v3.16.0` / `v3.6.0` / `v2.7.0`). Demo video (`FD-056`) is live and linked in `docs/DEVPOST.md`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`**, **`DRILL-104`**, **`KAN-16`** (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
 **Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
 1. Add remaining team full names/Devpost handles in [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009` — YouTube URL and `ECOHELP-200503` are both filled in).
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
+2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.16.0` (Satwik) + quick live MCP check of 5th tool `check-change-risk` (`pravardhan26` `v3.16.0`).
 3. Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer follow-ups.
 
 ## 6. Decisions and facts learned
+- **Cold-start SQL migrations:** `ProjectApp` now fetches `getSettings()` sequentially before `listDrills()`/`getReadiness()`, and read-only bootstrap resolvers silently retry once on a 25 s Forge cold-start timeout — preventing 3-way Forge SQL migration lock contention on fresh or upgraded sites.
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
   window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow.
 - Team-managed Jira projects (like `KAN`) have only Task and Epic; a Task labelled `incident` works exactly like a Bug.
@@ -40,13 +43,14 @@ Nothing half done on `feat/fx-plan` or `main`. PR #2 (`feat/fx-plan` → `main`)
 - Keep the root reference files and archives untouched.
 
 ## 7. Waiting on a human
-- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
+- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.16.0`.
+- Pravardhan (optional quick check): verify 5th read-only MCP tool `check-change-risk` live on `pravardhan26` (`v3.16.0`).
 - Aayush & team: add remaining Devpost handles in `docs/DEVPOST.md`, review narrative sections, and submit Devpost (`FD-008` / `FD-009`).
 - Atlassian Marketplace review (`ECOHELP-200503`): monitor email/ticket in case Atlassian reviewers ask any follow-up questions.
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0` (`com.auenchanters.firedrill`, Marketplace ID `3864066550`), `Submitted` / `pending approval` (`ECOHELP-200503`), install links disabled.
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.16.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.6.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.7.0` (`com.auenchanters.firedrill`, Marketplace ID `3864066550`), `Submitted` / `pending approval` (`ECOHELP-200503`), install links disabled.
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.

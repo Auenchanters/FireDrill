@@ -43,6 +43,19 @@ function bridge(): Promise<typeof import('@forge/bridge')> {
   return bridgePromise;
 }
 
+const RETRYABLE_BOOTSTRAP_RESOLVERS = new Set([
+  'getContextInfo',
+  'getSettings',
+  'listDrills',
+  'getReadiness',
+  'getIssueMatches',
+]);
+
+function isColdStartTimeout(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /timed out|timeout|25\.00 seconds/i.test(msg);
+}
+
 async function callResolver<T>(
   functionKey: string,
   payload?: Record<string, unknown>,
@@ -55,7 +68,16 @@ async function callResolver<T>(
   const { invoke } = await bridge();
   // @forge/bridge 6+ types the result as `T | { body: T; metadata }`. The wrapped shape only comes
   // back when a metadata argument is passed, and FireDrill never passes one, so the body is `T`.
-  return (await invoke<T>(functionKey, payload)) as T;
+  try {
+    return (await invoke<T>(functionKey, payload)) as T;
+  } catch (err) {
+    // First invocation on a fresh or freshly upgraded site may exceed the 25s Forge timeout
+    // while Forge SQL finishes DDL migrations; one silent retry picks up remaining migrations.
+    if (RETRYABLE_BOOTSTRAP_RESOLVERS.has(functionKey) && isColdStartTimeout(err)) {
+      return (await invoke<T>(functionKey, payload)) as T;
+    }
+    throw err;
+  }
 }
 
 export async function enableJiraTheme(): Promise<void> {
