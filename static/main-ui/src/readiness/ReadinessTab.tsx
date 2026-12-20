@@ -1,9 +1,13 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import type { AnalyticsBundle } from '@shared/analytics';
+import { safeCsvCell } from '@shared/diagnostics';
 import { READINESS_SCOPE } from '@shared/readiness';
 import { READY_SCORE } from '@shared/score';
 import { sampleSource } from '@shared/provenance';
 import type { DrillScenario, ServiceReadiness } from '@shared/types';
 import { Icon } from '../Icon';
+import { getAnalytics } from '../lib/api';
+import { ReadinessHeatmaps } from './ReadinessHeatmaps';
 
 interface ReadinessTabProps {
   rows: ServiceReadiness[];
@@ -41,6 +45,59 @@ function initials(name: string): string {
 
 export function ReadinessTab({ rows, drills, canManage, onOpenLibrary, loading, error, onRetry }: ReadinessTabProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [view, setView] = useState<'table' | 'heatmaps'>('table');
+  const [analytics, setAnalytics] = useState<AnalyticsBundle | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [exported, setExported] = useState(false);
+
+  function exportReadinessCsv() {
+    // Blame-free service-level summary only; zero individual scores or account IDs.
+    const header = ['service', 'drilled_responders', 'total_responders', 'coverage_pct', 'last_attempt', 'published_drills']
+      .map(safeCsvCell)
+      .join(',');
+    const lines = rows.map((r) => {
+      const pct = r.responderCount > 0 ? Math.round((r.drilledCount / r.responderCount) * 100) : 0;
+      return [
+        r.service,
+        r.drilledCount,
+        r.responderCount,
+        `${pct}%`,
+        r.lastDrillAt ?? 'No attempts',
+        r.publishedDrillIds.join('; '),
+      ]
+        .map(safeCsvCell)
+        .join(',');
+    });
+    const csv = [header, ...lines].join('\n');
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `firedrill-readiness-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setExported(true);
+      window.setTimeout(() => setExported(false), 2200);
+    } catch { /* non-fatal */ }
+  }
+
+  const loadAnalytics = useCallback(async () => {
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    try {
+      setAnalytics(await getAnalytics());
+    } catch (err) {
+      setAnalyticsError(err instanceof Error ? err.message : 'Could not load reliability heatmaps.');
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view === 'heatmaps') void loadAnalytics();
+  }, [view, rows, drills.length, loadAnalytics]);
 
   if (loading) {
     return (
@@ -84,7 +141,41 @@ export function ReadinessTab({ rows, drills, canManage, onOpenLibrary, loading, 
           <h2>Service readiness</h2>
           <p>Coverage counts listed responders who scored at least {READY_SCORE}/100 on a published drill in the last 90 days.</p>
         </div>
+        <div className="fd-actions" role="group" aria-label="Readiness view">
+          <button
+            type="button"
+            className={`fd-btn${view === 'table' ? ' fd-btn-primary' : ''}`}
+            aria-pressed={view === 'table'}
+            onClick={() => setView('table')}
+          >
+            Coverage table
+          </button>
+          <button
+            type="button"
+            className={`fd-btn${view === 'heatmaps' ? ' fd-btn-primary' : ''}`}
+            aria-pressed={view === 'heatmaps'}
+            onClick={() => setView('heatmaps')}
+          >
+            Risk heatmaps
+          </button>
+          <button
+            type="button"
+            className="fd-btn"
+            onClick={exportReadinessCsv}
+          >
+            {exported ? 'CSV exported' : 'Export CSV'}
+          </button>
+        </div>
       </div>
+      {view === 'heatmaps' ? (
+        <ReadinessHeatmaps
+          analytics={analytics}
+          loading={analyticsLoading}
+          error={analyticsError}
+          onRetry={loadAnalytics}
+          onOpenLibrary={onOpenLibrary}
+        />
+      ) : (
       <div className="fd-table-wrap">
         <table className="fd-table" aria-label="Service readiness">
           <thead>
@@ -216,6 +307,7 @@ export function ReadinessTab({ rows, drills, canManage, onOpenLibrary, loading, 
           </tbody>
         </table>
       </div>
+      )}
 
       <p style={{ margin: '14px 0 0', fontSize: 12.5, color: 'var(--fd-text-subtlest)' }}>
         {READINESS_SCOPE} A check mark means the score target was met. Last attempt includes all scores, including attempts by people outside this list. Sample rows are for training only.

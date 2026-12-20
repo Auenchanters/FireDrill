@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import type { AnalyticsBundle } from '@shared/analytics';
+import type { DiagnosticsBundle } from '@shared/diagnostics';
 import type {
   Debrief,
   DrillScenario,
@@ -8,10 +10,14 @@ import type {
 import type {
   ContextInfo,
   DraftOutcome,
+  FeedbackReason,
+  FeedbackSummary,
+  FeedbackTargetKind,
   FireDrillSettings,
   IncidentIssueOption,
   IssueMatchResponse,
   LoadDemoCounts,
+  SimulateMatchResponse,
 } from './types';
 
 export function isRunningInForge(): boolean {
@@ -94,6 +100,7 @@ export function finishAttempt(payload: {
   preview: boolean;
   drillId: string;
   state: PlayState;
+  attemptKey?: string;
 }): Promise<Debrief> {
   return callResolver<Debrief>('finishAttempt', payload);
 }
@@ -102,6 +109,13 @@ export function draftDrillFromIncident(payload: {
   issueKey: string;
 }): Promise<DraftOutcome> {
   return callResolver<DraftOutcome>('draftDrillFromIncident', payload);
+}
+
+export function saveCustomDrill(payload: {
+  scenario: Record<string, unknown>;
+  replaceSourceId?: string;
+}): Promise<DraftOutcome> {
+  return callResolver<DraftOutcome>('saveCustomDrill', payload);
 }
 
 export function publishDrill(payload: {
@@ -135,10 +149,43 @@ export function getReadiness(
   return callResolver<ServiceReadiness[]>('getReadiness', payload);
 }
 
+export function getAnalytics(): Promise<AnalyticsBundle> {
+  return callResolver<AnalyticsBundle>('getAnalytics');
+}
+
+export function getDiagnostics(): Promise<DiagnosticsBundle> {
+  return callResolver<DiagnosticsBundle>('getDiagnostics');
+}
+
+export function submitFeedback(payload: {
+  targetKind: FeedbackTargetKind;
+  targetId: string;
+  vote: 1 | -1;
+  reason: FeedbackReason;
+  confidence?: number;
+}): Promise<{ ok: boolean; summary: FeedbackSummary | null }> {
+  return callResolver('submitFeedback', payload);
+}
+
+export function getFeedbackSummary(
+  payload?: { targetKind?: FeedbackTargetKind },
+): Promise<FeedbackSummary[]> {
+  return callResolver<FeedbackSummary[]>('getFeedbackSummary', payload);
+}
+
 export function getIssueMatch(payload: {
   issueKey: string;
 }): Promise<IssueMatchResponse> {
   return callResolver<IssueMatchResponse>('getIssueMatch', payload);
+}
+
+export function simulateMatch(payload: {
+  symptom: string;
+  service?: string;
+  includeSamples?: boolean;
+  limit?: number;
+}): Promise<SimulateMatchResponse> {
+  return callResolver<SimulateMatchResponse>('simulateMatch', payload);
 }
 
 export function loadDemoDrills(): Promise<LoadDemoCounts> {

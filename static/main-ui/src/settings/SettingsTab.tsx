@@ -3,9 +3,12 @@ import { ClearDemoButton } from '../ClearDemoButton';
 import { Icon } from '../Icon';
 import { saveSettings } from '../lib/api';
 import type { FireDrillSettings } from '../lib/types';
+import { DiagnosticsPanel } from './DiagnosticsPanel';
+import { MatcherLab } from './MatcherLab';
 
 interface SettingsTabProps {
   onChooseIncident: () => void;
+  onBuildCustomDrill?: (service?: string) => void;
   settings: FireDrillSettings | null;
   loading: boolean;
   error?: string | null;
@@ -18,6 +21,7 @@ interface SettingsTabProps {
 
 export function SettingsTab({
   onChooseIncident,
+  onBuildCustomDrill,
   settings,
   loading,
   error,
@@ -31,6 +35,7 @@ export function SettingsTab({
   const [label, setLabel] = useState('incident');
   const [threshold, setThreshold] = useState(60);
   const [comments, setComments] = useState(false);
+  const [projectKeysInput, setProjectKeysInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [statusKind, setStatusKind] = useState<'ok' | 'err'>('ok');
@@ -43,13 +48,15 @@ export function SettingsTab({
     return () => window.clearTimeout(timeout);
   }, [copyState]);
 
+  const savedProjectKeysText = (settings?.commentProjectKeys ?? []).join(', ');
   useEffect(() => {
     if (!settings) return;
     setIssueType(settings.incidentIssueType);
     setLabel(settings.incidentLabel);
     setThreshold(settings.matchThreshold);
     setComments(settings.automaticComments);
-  }, [settings?.incidentIssueType, settings?.incidentLabel, settings?.matchThreshold, settings?.automaticComments]);
+    setProjectKeysInput(savedProjectKeysText);
+  }, [settings?.incidentIssueType, settings?.incidentLabel, settings?.matchThreshold, settings?.automaticComments, savedProjectKeysText]);
 
   if (loading) {
     return (
@@ -73,8 +80,21 @@ export function SettingsTab({
     );
   }
 
+  const parsedProjectKeys = Array.from(
+    new Set(
+      projectKeysInput
+        .split(/[,\s]+/)
+        .map((k) => k.trim().toUpperCase())
+        .filter(Boolean),
+    ),
+  );
+  const savedProjectKeys = settings.commentProjectKeys ?? [];
+  const projectsChanged =
+    parsedProjectKeys.length !== savedProjectKeys.length ||
+    parsedProjectKeys.some((k, idx) => k !== savedProjectKeys[idx]);
   const dirty =
     comments !== settings.automaticComments ||
+    projectsChanged ||
     issueType !== settings.incidentIssueType ||
     label !== settings.incidentLabel ||
     threshold !== settings.matchThreshold;
@@ -94,9 +114,16 @@ export function SettingsTab({
     try {
       const incidentIssueType = issueType.trim() || 'Incident';
       const incidentLabel = label.trim() || 'incident';
-      await saveSettings({ incidentIssueType, incidentLabel, matchThreshold: threshold, automaticComments: comments });
+      await saveSettings({
+        incidentIssueType,
+        incidentLabel,
+        matchThreshold: threshold,
+        automaticComments: comments,
+        commentProjectKeys: parsedProjectKeys,
+      });
       setIssueType(incidentIssueType);
       setLabel(incidentLabel);
+      setProjectKeysInput(parsedProjectKeys.join(', '));
       await onSaved();
       setStatusKind('ok');
       setStatusMsg('Settings saved.');
@@ -132,7 +159,7 @@ export function SettingsTab({
           Only Jira administrators can change settings, manage sample data or create and publish drills.
         </p>
       )}
-
+      <div className="fd-settings-main">
       <form className="fd-card" onSubmit={(e) => void handleSave(e)} onChange={() => setStatusMsg(null)}>
         <h3>Incident criteria and Jira comments</h3>
         <div className="fd-fields">
@@ -201,7 +228,20 @@ export function SettingsTab({
         <p className="fd-help">
           Saved site setting · {settings.automaticComments ? 'On' : 'Off'}. The issue panel works independently.
         </p>
-
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+          <span style={{ fontWeight: 500, fontSize: 13 }}>Limit comments to project keys (optional)</span>
+          <input
+            type="text"
+            className="fd-input"
+            placeholder="All projects (or comma-separated keys, e.g. OPS, SRE)"
+            disabled={!comments || !settings.canManage || saving || demoBusy}
+            value={projectKeysInput}
+            onChange={(e) => {
+              setProjectKeysInput(e.target.value);
+              setStatusMsg(null);
+            }}
+          />
+        </label>
         <section className="fd-sensitivity" aria-label="Comment matching">
           <div className="fd-match-heading">
             <label htmlFor="fd-match-score">Minimum match score</label>
@@ -277,7 +317,11 @@ export function SettingsTab({
                 ? 'Turn on automatic comments to adjust the score. No comments will be sent while this setting is off.'
                 : `Example with a match score of 68 — ${
                     threshold <= 68 ? 'FireDrill can post one comment' : 'no comment is posted'
-                  }. This rule applies to all projects on the site.`}
+                  }. ${
+                    parsedProjectKeys.length > 0
+                      ? `Applies to: ${parsedProjectKeys.join(', ')}.`
+                      : 'Applies to: all projects on this site.'
+                  }`}
             </p>
           </div>
         </section>
@@ -308,6 +352,12 @@ export function SettingsTab({
           )}
         </div>
       </form>
+
+      <MatcherLab threshold={threshold} demoMode={settings.demoMode} />
+      {settings.canManage && (
+        <DiagnosticsPanel onBuildDrillForService={(svc) => onBuildCustomDrill?.(svc)} />
+      )}
+      </div>
 
       <aside className="fd-settings-aside" aria-label="Site setup and integrations">
         {settings.canManage && (

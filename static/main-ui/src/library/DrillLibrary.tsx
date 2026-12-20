@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { m } from 'motion/react';
+import { serializeDrillJson } from '@shared/customDrill';
 import { sourceKey } from '@shared/lifecycle';
-import { sampleSource } from '@shared/provenance';
+import { isCustomDrill, sampleSource } from '@shared/provenance';
 import type { DrillScenario } from '@shared/types';
 import { validateScenario } from '@shared/validate';
 import { ClearDemoButton } from '../ClearDemoButton';
 import { Icon } from '../Icon';
 import { DrillSources } from '../SourceLinks';
-import { draftDrillFromIncident, listDrills, listIncidentIssues, publishDrill, retireDrill } from '../lib/api';
-import type { IncidentIssueOption } from '../lib/types';
+import { draftDrillFromIncident, getFeedbackSummary, listDrills, listIncidentIssues, publishDrill, retireDrill } from '../lib/api';
+import type { FeedbackSummary, IncidentIssueOption } from '../lib/types';
 import { MiniTopology } from '../warroom/MiniTopology';
+import { ScenarioStudio } from './ScenarioStudio';
 
 interface DrillLibraryProps {
   filter: string;
@@ -17,6 +19,8 @@ interface DrillLibraryProps {
   incidentLabel: string;
   openPicker: boolean;
   onPickerOpened: () => void;
+  openStudio?: boolean;
+  onStudioOpened?: () => void;
   drills: DrillScenario[];
   loading: boolean;
   error?: string | null;
@@ -62,6 +66,8 @@ export function DrillLibrary({
   incidentLabel,
   openPicker,
   onPickerOpened,
+  openStudio = false,
+  onStudioOpened,
   drills,
   loading,
   error: loadError,
@@ -86,6 +92,13 @@ export function DrillLibrary({
   const [error, setError] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [studioSeed, setStudioSeed] = useState<DrillScenario | null>(null);
+  const [copiedJsonId, setCopiedJsonId] = useState<string | null>(null);
+  const [facet, setFacet] = useState<'all' | 'published' | 'draft' | 'jira' | 'custom' | 'sample' | 'flagged'>('all');
+  const [sevFilter, setSevFilter] = useState<'all' | 'Sev-1' | 'Sev-2' | 'Sev-3'>('all');
+  const [sortBy, setSortBy] = useState<'id' | 'service' | 'newest'>('id');
+  const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
   const [incidentOptions, setIncidentOptions] = useState<IncidentIssueOption[]>([]);
   const [typedKey, setTypedKey] = useState('');
   const issueKey = typedKey.trim().toUpperCase();
@@ -97,12 +110,37 @@ export function DrillLibrary({
   const busy = archiveBusy || demoBusy || busyId !== null || draftingKey !== null || loadingIssues;
   const draftCount = drills.filter((d) => d.status === 'draft').length;
 
+  useEffect(() => {
+    let active = true;
+    void getFeedbackSummary({ targetKind: 'drill' })
+      .then((rows: FeedbackSummary[]) => {
+        if (!active) return;
+        setFlaggedIds(new Set(rows.filter((r) => r.needsReview).map((r) => r.targetId)));
+      })
+      .catch(() => { /* feedback summary is advisory */ });
+    return () => { active = false; };
+  }, [drills.length]);
+
   const query = filter.trim().toLowerCase();
-  const visible = drills.filter((d) =>
-    [d.drillId, d.title, d.serviceName, d.sourceIncidentId].some((field) =>
-      field.toLowerCase().includes(query),
-    ),
-  );
+  const visible = drills
+    .filter((d) => {
+      if (query && ![d.drillId, d.title, d.serviceName, d.sourceIncidentId].some((field) => field.toLowerCase().includes(query))) {
+        return false;
+      }
+      if (sevFilter !== 'all' && d.alert.severity !== sevFilter) return false;
+      if (facet === 'published' && d.status !== 'published') return false;
+      if (facet === 'draft' && d.status !== 'draft') return false;
+      if (facet === 'jira' && sampleSource(d)) return false;
+      if (facet === 'custom' && !isCustomDrill(d)) return false;
+      if (facet === 'sample' && (!sampleSource(d) || isCustomDrill(d))) return false;
+      if (facet === 'flagged' && !flaggedIds.has(d.drillId)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'service') return a.serviceName.localeCompare(b.serviceName) || a.drillId.localeCompare(b.drillId, 'en', { numeric: true });
+      if (sortBy === 'newest') return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+      return a.drillId.localeCompare(b.drillId, 'en', { numeric: true });
+    });
 
   // Follow a service link only when the originating control has disappeared.
   // Arrow-key tab navigation keeps focus on the tab itself.
@@ -197,9 +235,18 @@ export function DrillLibrary({
   useEffect(() => {
     if (!openPicker || !canManage) return;
     setPickerOpen(true);
+    setStudioOpen(false);
     void loadIncidentOptions();
     onPickerOpened();
   }, [openPicker, canManage]);
+
+  useEffect(() => {
+    if (!openStudio || !canManage) return;
+    setStudioSeed(null);
+    setStudioOpen(true);
+    setPickerOpen(false);
+    onStudioOpened?.();
+  }, [openStudio, canManage]);
 
   function toggleIncidentPicker() {
     setTypedKey('');
@@ -287,6 +334,21 @@ export function DrillLibrary({
               {pickerOpen ? 'Close incident picker' : 'Create drill from incident'}
             </button>
           )}
+          {canManage && (
+            <button
+              type="button"
+              className="fd-btn"
+              disabled={busy}
+              aria-expanded={studioOpen}
+              onClick={() => {
+                setStudioSeed(null);
+                setStudioOpen((open) => !open);
+                setPickerOpen(false);
+              }}
+            >
+              {studioOpen ? 'Close studio' : 'Build custom drill'}
+            </button>
+          )}
           <button type="button" className="fd-btn" disabled={busy} onClick={() => void refreshLibrary()}>
             <Icon name="refresh" size={14} /> Refresh
           </button>
@@ -347,6 +409,20 @@ export function DrillLibrary({
             </button>
           </div>
         </dialog>
+      )}
+
+      {canManage && studioOpen && (
+        <ScenarioStudio
+          initialDrill={studioSeed}
+          onClose={() => { setStudioOpen(false); setStudioSeed(null); }}
+          onSaved={async (drillId, title) => {
+            setStudioOpen(false);
+            setStudioSeed(null);
+            onFilter('');
+            setInfoMsg(`Custom draft ${drillId} (${title}) saved. Preview and review it before publishing.`);
+            await onRefresh();
+          }}
+        />
       )}
 
       {pickerOpen && (
@@ -426,21 +502,73 @@ export function DrillLibrary({
       )}
 
       {(drills.length > 0 || filter) && (
-        <div className="fd-actions fd-search">
-          <input
-            ref={search}
-            type="search"
-            className="fd-input"
-            value={filter}
-            aria-label="Search drills"
-            placeholder="Search by service, title, drill ID or issue"
-            onChange={(e) => onFilter(e.target.value)}
-          />
-          {filter && (
-            <button type="button" className="fd-btn fd-btn-link" onClick={() => onFilter('')}>
-              Clear search
-            </button>
-          )}
+        <div className="fd-library-filters">
+          <div className="fd-actions fd-search">
+            <input
+              ref={search}
+              type="search"
+              className="fd-input"
+              value={filter}
+              aria-label="Search drills"
+              placeholder="Search by service, title, drill ID or issue"
+              onChange={(e) => onFilter(e.target.value)}
+            />
+            <select
+              className="fd-select fd-filter-select"
+              aria-label="Filter by severity"
+              value={sevFilter}
+              onChange={(e) => setSevFilter(e.target.value as typeof sevFilter)}
+            >
+              <option value="all">All severities</option>
+              <option value="Sev-1">Sev-1</option>
+              <option value="Sev-2">Sev-2</option>
+              <option value="Sev-3">Sev-3</option>
+            </select>
+            <select
+              className="fd-select fd-filter-select"
+              aria-label="Sort drills"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            >
+              <option value="id">Sort: ID</option>
+              <option value="service">Sort: Service</option>
+              <option value="newest">Sort: Newest</option>
+            </select>
+            {(filter || facet !== 'all' || sevFilter !== 'all') && (
+              <button
+                type="button"
+                className="fd-btn fd-btn-link"
+                onClick={() => {
+                  onFilter('');
+                  setFacet('all');
+                  setSevFilter('all');
+                }}
+              >
+                Clear search
+              </button>
+            )}
+          </div>
+          <div className="fd-actions fd-facets" role="group" aria-label="Filter drills by category">
+            {([
+              ['all', 'All'],
+              ['published', 'Published'],
+              ['draft', 'Drafts'],
+              ['jira', 'Jira'],
+              ['custom', 'Custom'],
+              ['sample', 'Sample'],
+              ['flagged', 'Flagged'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`fd-btn fd-facet-btn${facet === key ? ' fd-btn-primary' : ''}`}
+                aria-pressed={facet === key}
+                onClick={() => setFacet(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -470,6 +598,10 @@ export function DrillLibrary({
           {!visible.length && <p role="status">No drills match your search. Try another service or issue key.</p>}
           {visible.map((drill, idx) => {
             const isDraft = drill.status === 'draft';
+            const isLegacyNoPageId =
+              !sampleSource(drill) &&
+              !drill.sourcePageId &&
+              (drill.createdBy === 'rovo' || Date.parse(drill.createdAt) < Date.parse('2026-12-16T00:00:00Z'));
             const replacement =
               isDraft && drills.find((d) => d.status === 'published' && sourceKey(d) === sourceKey(drill));
             const resume = activeDrillId === drill.drillId;
@@ -495,10 +627,30 @@ export function DrillLibrary({
                     <div className="fd-drill-copy">
                       <div className="fd-actions">
                         <span className="fd-id">{drill.drillId}</span>
-                        {sampleSource(drill) && <span className="fd-pill fd-pill-info">Sample</span>}
+                        {isCustomDrill(drill) ? (
+                          <span className="fd-pill fd-pill-info">Custom</span>
+                        ) : sampleSource(drill) ? (
+                          <span className="fd-pill fd-pill-info">Sample</span>
+                        ) : null}
                         <span className={`fd-pill ${isDraft ? 'fd-pill-warn' : 'fd-pill-success'}`}>
                           {isDraft ? 'Draft' : 'Published'}
                         </span>
+                        {isLegacyNoPageId && (
+                          <span
+                            className="fd-pill fd-pill-warn"
+                            title="Pre-FD-062 drill without a recorded Confluence page ID. Verify Confluence access or re-draft."
+                          >
+                            Legacy source
+                          </span>
+                        )}
+                        {flaggedIds.has(drill.drillId) && (
+                          <span
+                            className="fd-pill fd-pill-warn"
+                            title="Multiple responders flagged this drill's fix as outdated."
+                          >
+                            Review needed
+                          </span>
+                        )}
                       </div>
                       <h3>{drill.title}</h3>
                       <p>
@@ -520,6 +672,39 @@ export function DrillLibrary({
                     >
                       <Icon name="play" size={14} /> {resume ? 'Resume' : isDraft ? 'Preview' : 'Start drill'}
                       <span className="fd-sr-only"> · {drill.title} ({drill.drillId})</span>
+                    </button>
+                    {canManage && (isDraft || isCustomDrill(drill)) && (
+                      <button
+                        type="button"
+                        className="fd-btn fd-btn-link"
+                        disabled={busy}
+                        onClick={() => {
+                          setStudioSeed(drill);
+                          setStudioOpen(true);
+                          setPickerOpen(false);
+                        }}
+                      >
+                        Edit as draft <span className="fd-sr-only"> · {drill.drillId}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="fd-btn fd-btn-link"
+                      disabled={busy}
+                      onClick={async () => {
+                        const json = serializeDrillJson(drill);
+                        try {
+                          await navigator.clipboard.writeText(json);
+                          setCopiedJsonId(drill.drillId);
+                          window.setTimeout(() => setCopiedJsonId((id) => (id === drill.drillId ? null : id)), 2200);
+                        } catch {
+                          setStudioSeed(drill);
+                          setStudioOpen(true);
+                        }
+                      }}
+                    >
+                      {copiedJsonId === drill.drillId ? 'JSON copied' : 'Export JSON'}
+                      <span className="fd-sr-only"> · {drill.drillId}</span>
                     </button>
                     {!isDraft && canManage && drill.createdBy !== 'demo' && (
                       <button

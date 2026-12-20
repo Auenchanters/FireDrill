@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { READY_SCORE } from '@shared/score';
 import { STRONG_MATCH_SCORE, usableMatches } from '@shared/format';
+import type { MatchExplanation } from '@shared/matcher';
 import type { DrillScenario, MatchResult, ServiceReadiness } from '@shared/types';
 import { Icon } from '../Icon';
 import { SourceLink } from '../SourceLinks';
-import { draftDrillFromIncident, getDrill, getIssueMatch, getReadiness, getSettings, isRunningInForge } from '../lib/api';
+import { draftDrillFromIncident, getDrill, getIssueMatch, getReadiness, getSettings, isRunningInForge, submitFeedback } from '../lib/api';
+import { ScoreWaterfall } from '../settings/MatcherLab';
 
 // Keep the initial jira:issuePanel payload featherweight: load WarRoom (and its lazy BlenderGraph) only on demand.
 const EmbeddedWarRoom = lazy(async () => {
@@ -83,6 +85,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [isIncident, setIsIncident] = useState(false);
   const [selectedMatch, setSelectedMatch] = useState('');
   const [matches, setMatches] = useState<MatchResult[]>([]);
+  const [explanations, setExplanations] = useState<MatchExplanation[]>([]);
   const [readiness, setReadiness] = useState<ServiceReadiness | null>(null);
   const [draftMsg, setDraftMsg] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [savedDrill, setSavedDrill] = useState<Pick<DrillScenario, 'drillId' | 'status'> | null>(null);
@@ -91,6 +94,8 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [readinessRequest, setReadinessRequest] = useState(0);
   const [canManage, setCanManage] = useState(false);
   const [draftBusy, setDraftBusy] = useState(false);
+  const [matchVote, setMatchVote] = useState<Record<string, 'helpful' | 'wrong_match'>>({});
+  const [matchVoteBusy, setMatchVoteBusy] = useState(false);
   // How this site marks incidents, so the hint names the right label (Settings can change it).
   const [marker, setMarker] = useState({ label: 'incident', issueType: '' });
 
@@ -118,6 +123,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
       const usable = usableMatches(res.matches);
       setSelectedMatch('');
       setMatches(usable);
+      setExplanations(res.explanations ?? []);
       if (!res.isIncident) {
         if (settings) {
           setMarker({
@@ -140,6 +146,9 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   // Responder information is secondary. A slow lookup must not delay the verified fix.
   const preview = (import.meta.env.DEV || import.meta.env.MODE === 'preview') && !isRunningInForge();
   const best = matches.find((m) => m.incidentId === selectedMatch) ?? matches[0];
+  const bestExplanation = best
+    ? explanations.find((e) => e.result.incidentId === best.incidentId)
+    : undefined;
   const service = !loading && !error && isIncident ? best?.service : undefined;
 
   useEffect(() => {
@@ -364,6 +373,12 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
               The score measures text similarity. Check the symptoms and current runbook before acting.
             </p>
             {best.matchedTerms.length > 0 && <p>Shared terms · {best.matchedTerms.join(', ')}</p>}
+            {bestExplanation && (
+              <details className="fd-xray-details">
+                <summary>Why this matched ({best.score}/100)</summary>
+                <ScoreWaterfall explanation={bestExplanation} />
+              </details>
+            )}
 
             {best.trap && (
               <div className="fd-guidance fd-avoid">
@@ -374,7 +389,6 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
                 <p>{best.trap}</p>
               </div>
             )}
-
             <div className="fd-guidance fd-fix">
               <strong>
                 <Icon name="checkCircle" size={14} />
@@ -387,7 +401,6 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
                 </p>
               )}
             </div>
-
             {best.drillId && (
               <div className="fd-actions" style={{ marginTop: 10 }}>
                 <button
@@ -415,6 +428,43 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
                 )}
               </div>
             )}
+            <div className="fd-actions fd-match-feedback" role="group" aria-label="Match feedback">
+              <span className="fd-help" style={{ margin: 0 }}>Was this match helpful?</span>
+              <button
+                type="button"
+                className={`fd-btn${matchVote[best.incidentId] === 'helpful' ? ' fd-btn-primary' : ''}`}
+                disabled={matchVoteBusy}
+                aria-pressed={matchVote[best.incidentId] === 'helpful'}
+                onClick={async () => {
+                  setMatchVoteBusy(true);
+                  try {
+                    await submitFeedback({ targetKind: 'match', targetId: best.incidentId, vote: 1, reason: 'helpful' });
+                    setMatchVote((prev) => ({ ...prev, [best.incidentId]: 'helpful' }));
+                  } catch { /* non-fatal */ } finally {
+                    setMatchVoteBusy(false);
+                  }
+                }}
+              >
+                Helped
+              </button>
+              <button
+                type="button"
+                className={`fd-btn${matchVote[best.incidentId] === 'wrong_match' ? ' fd-btn-danger' : ''}`}
+                disabled={matchVoteBusy}
+                aria-pressed={matchVote[best.incidentId] === 'wrong_match'}
+                onClick={async () => {
+                  setMatchVoteBusy(true);
+                  try {
+                    await submitFeedback({ targetKind: 'match', targetId: best.incidentId, vote: -1, reason: 'wrong_match' });
+                    setMatchVote((prev) => ({ ...prev, [best.incidentId]: 'wrong_match' }));
+                  } catch { /* non-fatal */ } finally {
+                    setMatchVoteBusy(false);
+                  }
+                }}
+              >
+                Wrong match
+              </button>
+            </div>
           </>
         ) : (
           <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>

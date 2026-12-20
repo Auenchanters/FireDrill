@@ -42,6 +42,7 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [libraryFilter, setLibraryFilter] = useState('');
   const [openPicker, setOpenPicker] = useState(false);
+  const [openStudio, setOpenStudio] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -231,6 +232,11 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                     void markOnboarded();
                     setTab('settings');
                   }}
+                  onBuildCustom={() => {
+                    void markOnboarded();
+                    setOpenStudio(true);
+                    setTab('library');
+                  }}
                   onSkip={() => void markOnboarded()}
                 />
               )}
@@ -266,6 +272,8 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   onFilter={setLibraryFilter}
                   openPicker={openPicker}
                   onPickerOpened={() => setOpenPicker(false)}
+                  openStudio={openStudio}
+                  onStudioOpened={() => setOpenStudio(false)}
                   canManage={settings?.canManage === true}
                   key={settings?.demoMode ? 'demo' : 'site'}
                   drills={drills}
@@ -309,6 +317,11 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   onChooseIncident={() => {
                     setLibraryFilter('');
                     setOpenPicker(true);
+                    setTab('library');
+                  }}
+                  onBuildCustomDrill={() => {
+                    setLibraryFilter('');
+                    setOpenStudio(true);
                     setTab('library');
                   }}
                   settings={settings}

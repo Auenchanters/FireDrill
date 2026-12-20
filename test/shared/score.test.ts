@@ -92,4 +92,17 @@ describe('scoring (FD-013)', () => {
     const s0 = startState(drill101);
     expect(() => scoreAttempt(drill101, s0)).toThrow();
   });
+
+  it('FX-004: deducts 5 points for each repeated ineffective diagnostic action', () => {
+    // c1a (2) -> c2a (2) -> c3c (2) -> c3c (2, repeated!) -> c3a (3) = 11 min (over = 1 -> 0 time penalty)
+    const state = playPath(drill101, ['c1a', 'c2a', 'c3c', 'c3c', 'c3a']);
+    const result = scoreAttempt(drill101, state);
+    expect(result.score).toBe(95);
+    expect(result.deductions).toEqual([
+      {
+        points: -5,
+        reason: expect.stringContaining('Repeated action without new evidence:'),
+      },
+    ]);
+  });
 });

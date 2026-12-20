@@ -1,4 +1,5 @@
 import { versions } from '../shared/lifecycle';
+import { getAppContext } from '@forge/api';
 import sql, { migrationRunner, type UpdateQueryResponse } from '@forge/sql';
 import type {
   Band,
@@ -11,6 +12,7 @@ import { installationKey } from './installation';
 export interface SettingsMap {
   demoMode: boolean;
   automaticComments: boolean;
+  commentProjectKeys?: string[];
   matchThreshold: number;
   incidentIssueType: string;
   incidentLabel: string;
@@ -20,6 +22,7 @@ export interface SettingsMap {
 export const DEFAULT_SETTINGS: SettingsMap = {
   demoMode: false,
   automaticComments: false,
+  commentProjectKeys: [],
   matchThreshold: 60,
   incidentIssueType: 'Incident',
   incidentLabel: 'incident',
@@ -97,6 +100,63 @@ export async function runMigrations(): Promise<boolean> {
             k             VARCHAR(64)  PRIMARY KEY,
             v             TEXT         NOT NULL
           )`,
+        )
+        .enqueue(
+          'v007a_idx_drills_source',
+          'CREATE INDEX idx_drills_source_id ON drills (source_id)',
+        )
+        .enqueue(
+          'v007b_idx_drills_status_service',
+          'CREATE INDEX idx_drills_status_service ON drills (status, service)',
+        )
+        .enqueue(
+          'v007c_idx_attempts_drill_completed',
+          'CREATE INDEX idx_attempts_drill_completed ON attempts (drill_id, completed_at)',
+        )
+        .enqueue(
+          'v007d_idx_attempts_account',
+          'CREATE INDEX idx_attempts_account ON attempts (account_id)',
+        )
+        .enqueue(
+          'v007e_idx_incidents_service',
+          'CREATE INDEX idx_incidents_service_occurred ON incidents (service, occurred_at)',
+        )
+        .enqueue(
+          'v008_create_telemetry_events',
+          `CREATE TABLE IF NOT EXISTS telemetry_events (
+            event_id      VARCHAR(40)  PRIMARY KEY,
+            kind          VARCHAR(32)  NOT NULL,
+            action        VARCHAR(64)  NOT NULL,
+            outcome       VARCHAR(24)  NOT NULL,
+            actor_hash    VARCHAR(16),
+            target_ref    VARCHAR(64),
+            reason_code   VARCHAR(64),
+            score         INT,
+            duration_ms   INT,
+            meta_json     TEXT,
+            created_at    VARCHAR(32)  NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v008b_idx_telemetry_kind_created',
+          'CREATE INDEX idx_telemetry_kind_created ON telemetry_events (kind, created_at)',
+        )
+        .enqueue(
+          'v009_create_feedback',
+          `CREATE TABLE IF NOT EXISTS feedback (
+            feedback_id   VARCHAR(40)  PRIMARY KEY,
+            target_kind   VARCHAR(16)  NOT NULL,
+            target_id     VARCHAR(64)  NOT NULL,
+            vote          INT          NOT NULL,
+            reason        VARCHAR(32)  NOT NULL,
+            confidence    INT,
+            actor_hash    VARCHAR(16)  NOT NULL,
+            created_at    VARCHAR(32)  NOT NULL
+          )`,
+        )
+        .enqueue(
+          'v009b_idx_feedback_target',
+          'CREATE INDEX idx_feedback_target ON feedback (target_kind, target_id)',
         );
       await migrationRunner.run();
       // A failed initialization can be retried without ever opting in a new site.
@@ -196,16 +256,40 @@ function parseDrillRow(row: DrillRow): DrillScenario | null {
   return drill;
 }
 
+// Per-invocation cache of parsed drill rows to avoid repeated JSON.parse inside one handler.
+const drillsCache = new Map<string, { invocationId: string; rows: DrillScenario[] }>();
+
+function currentInvocationId(): string | undefined {
+  try {
+    return getAppContext()?.invocationId;
+  } catch {
+    return undefined;
+  }
+}
+
+function invalidateDrillsCache(): void {
+  drillsCache.delete(installationKey());
+}
+
 export async function listDrills(filter?: {
   status?: DrillScenario['status'];
   service?: string;
   includeRetired?: boolean;
 }): Promise<DrillScenario[]> {
   await runMigrations();
-  // Apply the service and status filters after version selection. Otherwise a
-  // service rename or a retirement could bring back an obsolete publication.
-  const res = await sql.prepare<DrillRow>('SELECT drill_id, json FROM drills ORDER BY drill_id ASC').execute();
-  const rows = versions(res.rows.flatMap(row => parseDrillRow(row) ?? []));
+  const invId = currentInvocationId();
+  const site = installationKey();
+  const cached = invId ? drillsCache.get(site) : undefined;
+  let rows: DrillScenario[];
+  if (invId && cached?.invocationId === invId) {
+    rows = cached.rows;
+  } else {
+    // Apply the service and status filters after version selection. Otherwise a
+    // service rename or a retirement could bring back an obsolete publication.
+    const res = await sql.prepare<DrillRow>('SELECT drill_id, json FROM drills ORDER BY drill_id ASC').execute();
+    rows = versions(res.rows.flatMap(row => parseDrillRow(row) ?? []));
+    if (invId) drillsCache.set(site, { invocationId: invId, rows });
+  }
   return rows.filter(d =>
     (!filter?.service || d.serviceName.toLowerCase() === filter.service.toLowerCase()) &&
     (d.status === 'retired'
@@ -232,7 +316,9 @@ function drillParams(s: DrillScenario): unknown[] {
 /** Saves a new drill. Returns false, and changes nothing, if its ID is already taken. */
 export async function insertDrill(s: DrillScenario): Promise<boolean> {
   await runMigrations();
-  return insertNew(INSERT_DRILL, drillParams(s));
+  const inserted = await insertNew(INSERT_DRILL, drillParams(s));
+  if (inserted) invalidateDrillsCache();
+  return inserted;
 }
 
 export async function upsertDrill(s: DrillScenario): Promise<void> {
@@ -251,11 +337,13 @@ export async function upsertDrill(s: DrillScenario): Promise<void> {
     )
     .bindParams(...drillParams(s))
     .execute();
+  invalidateDrillsCache();
 }
 
 // A single conditional write prevents stale Publish requests from reviving a
 // withdrawn drill. Keep attempts and the reviewed scenario intact for audit.
 export async function changeDrillStatus(drill: DrillScenario, action: 'publish' | 'retire'): Promise<boolean> {
+  await runMigrations();
   const from = action === 'publish' ? 'draft' : 'published';
   if (drill.status !== from || drill.createdBy === 'demo') return false;
   const now = new Date().toISOString();
@@ -264,7 +352,11 @@ export async function changeDrillStatus(drill: DrillScenario, action: 'publish' 
   const result = await sql.prepare<UpdateQueryResponse>(
     'UPDATE drills SET status = ?, json = ?, updated_at = ? WHERE drill_id = ? AND status = ?',
   ).bindParams(status, JSON.stringify(next), now, drill.drillId, from).execute();
-  return result.rows.affectedRows === 1;
+  if (result.rows.affectedRows === 1) {
+    invalidateDrillsCache();
+    return true;
+  }
+  return false;
 }
 
 // The sample drills use the lowest IDs (BLUEPRINT section 21). New drafts start above them, so loading
@@ -315,8 +407,31 @@ export async function insertAttempt(a: DrillAttempt): Promise<void> {
     .execute();
 }
 
+/** Inserts an attempt once. Retries with the same attemptId keep the original row untouched. */
+export async function insertAttemptOnce(a: DrillAttempt): Promise<boolean> {
+  await runMigrations();
+  return insertNew(
+    `INSERT INTO attempts (attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      a.attemptId.slice(0, 40),
+      a.drillId.slice(0, 16),
+      a.accountId.slice(0, 128),
+      JSON.stringify(a.path),
+      a.simulatedMttrMinutes,
+      a.score,
+      a.band,
+      JSON.stringify(a.mistakesMade),
+      a.completedAt,
+    ],
+  );
+}
+
+const MAX_ATTEMPTS_LIMIT = 2000;
+
 export async function listAttempts(filter?: {
   drillIds?: string[];
+  limit?: number;
 }): Promise<DrillAttempt[]> {
   await runMigrations();
   if (filter?.drillIds && filter.drillIds.length === 0) {
@@ -333,10 +448,20 @@ export async function listAttempts(filter?: {
     params.push(...filter.drillIds);
   }
   query += ' ORDER BY completed_at DESC';
+  const capped =
+    typeof filter?.limit === 'number' && Number.isFinite(filter.limit)
+      ? Math.max(1, Math.min(MAX_ATTEMPTS_LIMIT, Math.floor(filter.limit)))
+      : undefined;
+  if (capped !== undefined) {
+    query += ` LIMIT ${capped}`;
+  }
 
   const stmt = sql.prepare<AttemptRow>(query);
   if (params.length > 0) stmt.bindParams(...params);
   const res = await stmt.execute();
+  if (capped !== undefined && res.rows.length >= capped) {
+    console.warn(`listAttempts truncated at ${capped} rows.`);
+  }
 
   return res.rows.map((r) => ({
     attemptId: r.attempt_id,
@@ -521,10 +646,22 @@ export async function getAllSettings(): Promise<SettingsMap> {
     .execute();
   const map = new Map(res.rows.map((r) => [r.k, r.v]));
 
+  const rawProjects = safeJsonParse<unknown>(map.get('commentProjectKeys') ?? '[]', []);
+  const commentProjectKeys = Array.isArray(rawProjects)
+    ? Array.from(
+        new Set(
+          rawProjects
+            .filter((k): k is string => typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/i.test(k.trim()))
+            .map((k) => k.trim().toUpperCase()),
+        ),
+      )
+    : [];
+
   const parsedThreshold = Number(map.get('matchThreshold'));
   return {
     demoMode: map.get('demoMode') === 'true',
     automaticComments: map.has('automaticComments') ? map.get('automaticComments') === 'true' : existingSite,
+    commentProjectKeys,
     matchThreshold:
       Number.isFinite(parsedThreshold) &&
       parsedThreshold >= 40 &&
@@ -545,4 +682,246 @@ export async function deleteDemoRows(): Promise<void> {
   await sql
     .prepare("DELETE FROM attempts WHERE attempt_id LIKE 'demo-%'")
     .execute();
+  invalidateDrillsCache();
+}
+
+export type TelemetryKind = 'audit' | 'live_mode' | 'mcp' | 'feedback' | 'error';
+export type TelemetryOutcome = 'ok' | 'hit' | 'miss' | 'skipped' | 'denied' | 'error';
+
+export interface TelemetryEvent {
+  eventId: string;
+  kind: TelemetryKind;
+  action: string;
+  outcome: TelemetryOutcome;
+  actorHash?: string | null;
+  targetRef?: string | null;
+  reasonCode?: string | null;
+  score?: number | null;
+  durationMs?: number | null;
+  metaJson?: string | null;
+  createdAt: string;
+}
+
+interface TelemetryRow {
+  event_id: string;
+  kind: string;
+  action: string;
+  outcome: string;
+  actor_hash: string | null;
+  target_ref: string | null;
+  reason_code: string | null;
+  score: number | null;
+  duration_ms: number | null;
+  meta_json: string | null;
+  created_at: string;
+}
+
+export async function insertTelemetryEvent(e: TelemetryEvent): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO telemetry_events
+       (event_id, kind, action, outcome, actor_hash, target_ref, reason_code, score, duration_ms, meta_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bindParams(
+      e.eventId.slice(0, 40),
+      e.kind.slice(0, 32),
+      e.action.slice(0, 64),
+      e.outcome.slice(0, 24),
+      e.actorHash ? e.actorHash.slice(0, 16) : null,
+      e.targetRef ? e.targetRef.slice(0, 64) : null,
+      e.reasonCode ? e.reasonCode.slice(0, 64) : null,
+      typeof e.score === 'number' && Number.isFinite(e.score) ? Math.round(e.score) : null,
+      typeof e.durationMs === 'number' && Number.isFinite(e.durationMs) ? Math.max(0, Math.round(e.durationMs)) : null,
+      e.metaJson ? e.metaJson.slice(0, 1024) : null,
+      e.createdAt.slice(0, 32),
+    )
+    .execute();
+}
+
+export async function listTelemetryEvents(filter?: {
+  kind?: TelemetryKind;
+  sinceIso?: string;
+  limit?: number;
+}): Promise<TelemetryEvent[]> {
+  await runMigrations();
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (filter?.kind) {
+    clauses.push('kind = ?');
+    params.push(filter.kind);
+  }
+  if (filter?.sinceIso) {
+    clauses.push('created_at >= ?');
+    params.push(filter.sinceIso);
+  }
+  const limit =
+    typeof filter?.limit === 'number' && Number.isFinite(filter.limit)
+      ? Math.max(1, Math.min(1000, Math.floor(filter.limit)))
+      : 200;
+  let query =
+    'SELECT event_id, kind, action, outcome, actor_hash, target_ref, reason_code, score, duration_ms, meta_json, created_at FROM telemetry_events';
+  if (clauses.length > 0) query += ` WHERE ${clauses.join(' AND ')}`;
+  query += ` ORDER BY created_at DESC LIMIT ${limit}`;
+
+  const stmt = sql.prepare<TelemetryRow>(query);
+  if (params.length > 0) stmt.bindParams(...params);
+  const res = await stmt.execute();
+  return res.rows.map((r) => ({
+    eventId: r.event_id,
+    kind: r.kind as TelemetryKind,
+    action: r.action,
+    outcome: r.outcome as TelemetryOutcome,
+    actorHash: r.actor_hash,
+    targetRef: r.target_ref,
+    reasonCode: r.reason_code,
+    score: r.score === null || r.score === undefined ? null : Number(r.score),
+    durationMs: r.duration_ms === null || r.duration_ms === undefined ? null : Number(r.duration_ms),
+    metaJson: r.meta_json,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function pruneOldTelemetryEvents(
+  maxDays = 90,
+  maxRows = 5000,
+  now: Date = new Date(),
+): Promise<void> {
+  await runMigrations();
+  const cutoff = new Date(now.getTime() - maxDays * 24 * 60 * 60 * 1000).toISOString();
+  await sql
+    .prepare('DELETE FROM telemetry_events WHERE created_at < ?')
+    .bindParams(cutoff)
+    .execute();
+
+  const boundary = await sql
+    .prepare<{ created_at: string }>(
+      `SELECT created_at FROM telemetry_events ORDER BY created_at DESC LIMIT 1 OFFSET ${Math.max(1, Math.floor(maxRows))}`,
+    )
+    .execute();
+  if (boundary.rows.length > 0) {
+    await sql
+      .prepare('DELETE FROM telemetry_events WHERE created_at <= ?')
+      .bindParams(boundary.rows[0].created_at)
+      .execute();
+  }
+}
+
+export type FeedbackTargetKind = 'drill' | 'match';
+export type FeedbackReason = 'helpful' | 'realistic' | 'outdated' | 'wrong_match' | 'too_easy' | 'too_hard';
+
+export interface FeedbackRecord {
+  feedbackId: string;
+  targetKind: FeedbackTargetKind;
+  targetId: string;
+  vote: 1 | -1;
+  reason: FeedbackReason;
+  confidence?: number | null;
+  actorHash: string;
+  createdAt: string;
+}
+
+export interface FeedbackTargetSummary {
+  targetKind: FeedbackTargetKind;
+  targetId: string;
+  upvotes: number;
+  downvotes: number;
+  outdatedCount: number;
+  wrongMatchCount: number;
+  avgConfidence: number | null;
+  needsReview: boolean;
+}
+
+interface FeedbackRow {
+  target_kind: string;
+  target_id: string;
+  vote: number;
+  reason: string;
+  confidence: number | null;
+}
+
+export async function upsertFeedback(rec: FeedbackRecord): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare(
+      `INSERT INTO feedback (feedback_id, target_kind, target_id, vote, reason, confidence, actor_hash, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         vote = VALUES(vote),
+         reason = VALUES(reason),
+         confidence = VALUES(confidence),
+         created_at = VALUES(created_at)`,
+    )
+    .bindParams(
+      rec.feedbackId.slice(0, 40),
+      rec.targetKind,
+      rec.targetId.slice(0, 64),
+      rec.vote,
+      rec.reason,
+      typeof rec.confidence === 'number' && Number.isFinite(rec.confidence) ? Math.round(rec.confidence) : null,
+      rec.actorHash.slice(0, 16),
+      rec.createdAt.slice(0, 32),
+    )
+    .execute();
+}
+
+export async function listFeedbackSummaries(
+  targetKind?: FeedbackTargetKind,
+): Promise<FeedbackTargetSummary[]> {
+  await runMigrations();
+  const query = targetKind
+    ? 'SELECT target_kind, target_id, vote, reason, confidence FROM feedback WHERE target_kind = ?'
+    : 'SELECT target_kind, target_id, vote, reason, confidence FROM feedback';
+  const stmt = sql.prepare<FeedbackRow>(query);
+  if (targetKind) stmt.bindParams(targetKind);
+  const res = await stmt.execute();
+
+  const grouped = new Map<
+    string,
+    {
+      targetKind: FeedbackTargetKind;
+      targetId: string;
+      upvotes: number;
+      downvotes: number;
+      outdatedCount: number;
+      wrongMatchCount: number;
+      confSum: number;
+      confCount: number;
+    }
+  >();
+
+  for (const row of res.rows) {
+    const key = `${row.target_kind}:${row.target_id}`;
+    const entry = grouped.get(key) ?? {
+      targetKind: row.target_kind as FeedbackTargetKind,
+      targetId: row.target_id,
+      upvotes: 0,
+      downvotes: 0,
+      outdatedCount: 0,
+      wrongMatchCount: 0,
+      confSum: 0,
+      confCount: 0,
+    };
+    if (Number(row.vote) > 0) entry.upvotes += 1;
+    else entry.downvotes += 1;
+    if (row.reason === 'outdated') entry.outdatedCount += 1;
+    if (row.reason === 'wrong_match') entry.wrongMatchCount += 1;
+    if (row.confidence !== null && row.confidence !== undefined && Number.isFinite(Number(row.confidence))) {
+      entry.confSum += Number(row.confidence);
+      entry.confCount += 1;
+    }
+    grouped.set(key, entry);
+  }
+
+  return Array.from(grouped.values()).map((g) => ({
+    targetKind: g.targetKind,
+    targetId: g.targetId,
+    upvotes: g.upvotes,
+    downvotes: g.downvotes,
+    outdatedCount: g.outdatedCount,
+    wrongMatchCount: g.wrongMatchCount,
+    avgConfidence: g.confCount > 0 ? Math.round((g.confSum / g.confCount) * 10) / 10 : null,
+    needsReview: g.outdatedCount >= 2,
+  }));
 }

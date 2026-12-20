@@ -1,6 +1,7 @@
 // Drafts a drill from an incident the signed-in person can open. No AI: src/shared/draft.ts builds
 // the drill from the incident's own text, validateScenario checks it, and a person publishes it.
 import { buildDraftScenario } from '../shared/draft';
+import { redactObjectStrings, redactSecrets } from '../shared/sanitize';
 import type { DrillScenario, IncidentMemory } from '../shared/types';
 import { validateScenario } from '../shared/validate';
 import { readablePages, sampleSource } from './access';
@@ -110,15 +111,16 @@ export async function saveDraftScenario(
     return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
   }
 
+  const cleanDraft = redactObjectStrings(draft).value;
   const candidate = {
-    ...draft,
+    ...cleanDraft,
     drillId: await nextDrillId(),
     sourceIncidentId: issueKey,
     status: 'draft' as const,
     createdBy,
     sampleSource: !jiraIssue,
     sourcePageId: jiraIssue ? origin?.sourcePageId : undefined,
-    createdAt: typeof draft.createdAt === 'string' ? draft.createdAt : new Date().toISOString(),
+    createdAt: typeof cleanDraft.createdAt === 'string' ? cleanDraft.createdAt : new Date().toISOString(),
   };
   const validation = validateScenario(candidate);
   if (!validation.ok) return { ok: false, errors: validation.errors };
@@ -132,7 +134,10 @@ export async function saveDraftScenario(
   // Only the drill stores proposed advice. Incident reads attach it after publication.
   // Leave existing incident and demo records intact when drafting a replacement.
   // People are looked up in Jira or the Teamwork Graph on every read, so keep no copy here.
-  if (!saved && jiraIssue) await upsertIncident({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] });
+  if (!saved && jiraIssue) {
+    const cleanIncident = redactObjectStrings({ ...mapJiraIssueToIncident(jiraIssue), resolvedBy: [] }).value;
+    await upsertIncident(cleanIncident);
+  }
 
   return { ok: true, drillId: scenario.drillId, title: scenario.title, serviceName: scenario.serviceName };
 }
@@ -146,10 +151,70 @@ export async function draftDrillFromIncident(issueKey: string): Promise<DraftOut
   if (!details) {
     return { ok: false, errors: [`Source incident '${key}' does not exist or you cannot open it in Jira.`] };
   }
+  const cleanIncident: IncidentMemory = {
+    ...details.incident,
+    title: redactSecrets(details.incident.title).text,
+    symptoms: redactSecrets(details.incident.symptoms).text,
+    trap: redactSecrets(details.incident.trap).text,
+    verifiedFix: redactSecrets(details.incident.verifiedFix).text,
+  };
+  const cleanPostmortem = redactSecrets(details.postmortem).text;
   const built = buildDraftScenario(
-    { incident: details.incident, postmortem: details.postmortem, knownServices: details.services },
+    { incident: cleanIncident, postmortem: cleanPostmortem, knownServices: details.services },
     { drillId: 'DRILL-000', createdAt: new Date().toISOString() },
   );
   if (!built.ok) return built;
   return saveDraftScenario(key, built.scenario as unknown as Record<string, unknown>, 'template', details);
+}
+
+/**
+ * Validates, redacts, and saves a custom (non-Jira) drill draft.
+ * Always forces status='draft', createdBy='human', sampleSource=true, and CUSTOM-* source ID
+ * so custom scenarios never leak into real Jira incident matching or Live Mode.
+ */
+export async function saveCustomScenario(
+  rawScenario: Record<string, unknown>,
+  replaceSourceId?: string,
+): Promise<DraftOutcome> {
+  if (!rawScenario || typeof rawScenario !== 'object' || Array.isArray(rawScenario)) {
+    return { ok: false, errors: ['Provide a valid scenario object.'] };
+  }
+  const clean = redactObjectStrings(rawScenario).value;
+  const {
+    drillId: _id,
+    status: _status,
+    createdBy: _by,
+    sampleSource: _sample,
+    sourcePageId: _page,
+    superseded: _sup,
+    retiredAt: _ret,
+    sourceIncidentId: _src,
+    ...rest
+  } = clean;
+
+  const trimmedReplace = typeof replaceSourceId === 'string' ? replaceSourceId.trim().toUpperCase() : '';
+  const sourceIncidentId = /^CUSTOM-[A-Z0-9_-]{3,20}$/.test(trimmedReplace)
+    ? trimmedReplace
+    : `CUSTOM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+  const candidate = {
+    ...rest,
+    drillId: await nextDrillId(),
+    sourceIncidentId,
+    status: 'draft' as const,
+    createdBy: 'human' as const,
+    sampleSource: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  const validation = validateScenario(candidate);
+  if (!validation.ok) return { ok: false, errors: validation.errors };
+
+  let scenario = candidate as unknown as DrillScenario;
+  for (let attempt = 1; !(await insertDrill(scenario)); attempt += 1) {
+    if (attempt === MAX_ID_ATTEMPTS) throw new Error('No free drill ID after repeated attempts.');
+    scenario = { ...scenario, drillId: await nextDrillId() };
+  }
+
+  return { ok: true, drillId: scenario.drillId, title: scenario.title, serviceName: scenario.serviceName };
 }

@@ -20,6 +20,12 @@ export interface ClueMetric {
   unit: string;
   /** Number as written in the clue, plus its unit: "812", "98%", "0.4 s", "1,240/min". */
   display: string;
+  /** Optional parenthetical baseline parsed from "(normal 120)" or "(baseline 0.4 s)". */
+  baseline?: number;
+  baselineDisplay?: string;
+  deltaPct?: number;
+  deltaDisplay?: string;
+  tone?: 'danger' | 'neutral' | 'good';
 }
 
 /** Ops nouns a bare number may attach to. Longest first so "queue depth" beats "queue". */
@@ -116,6 +122,54 @@ function overlaps(spans: Span[], start: number, end: number): boolean {
   return spans.some((s) => start < s.end && end > s.start);
 }
 
+const DESTRUCTIVE_RE = /\b(?:dropped|failed|fails|failing|lost|deleted|rejected|timed?\s+out|timeout|timeouts|error|errors|exhausted|saturated|crashed|killed|503|500)\b/i;
+const RECOVERY_RE = /\b(?:drop(?:s|ped)?\s+to|back\s+to|recovers?|recovered|stabilis|stabiliz|normalis|normaliz|drained|resolved)\b/i;
+
+function enrichMetricContext(text: string, start: number, end: number, metric: ClueMetric): ClueMetric {
+  const after = text.slice(end, end + 36);
+  const around = text.slice(Math.max(0, start - 28), Math.min(text.length, end + 36));
+  let baseline: number | undefined;
+  let baselineDisplay: string | undefined;
+  let deltaPct: number | undefined;
+  let deltaDisplay: string | undefined;
+
+  const baseMatch = /^\s*\(\s*(?:normal|baseline|usual|typically)\s+(?:is\s+)?(\d[\d,]*(?:\.\d+)?)\s*(%|ms\b|s\b|\/min|\/s)?\s*\)/i.exec(after);
+  if (baseMatch) {
+    const rawBase = baseMatch[1];
+    const baseUnit = baseMatch[2] ?? metric.unit;
+    const baseVal = toNumber(rawBase);
+    if (Number.isFinite(baseVal) && baseVal > 0) {
+      baseline = baseVal;
+      baselineDisplay = formatDisplay(rawBase, baseUnit);
+      const ratioScale =
+        metric.unit === 's' && baseUnit === 'ms' ? 1000 : metric.unit === 'ms' && baseUnit === 's' ? 0.001 : 1;
+      const comparableValue = metric.value * ratioScale;
+      deltaPct = Math.round(((comparableValue - baseVal) / baseVal) * 100);
+      const sign = deltaPct >= 0 ? '+' : '';
+      deltaDisplay = `${sign}${deltaPct}% vs ${baselineDisplay}`;
+    }
+  }
+
+  let tone: 'danger' | 'neutral' | 'good' = 'neutral';
+  if (RECOVERY_RE.test(around)) {
+    tone = 'good';
+  } else if (
+    DESTRUCTIVE_RE.test(around) ||
+    (deltaPct !== undefined && deltaPct >= 50) ||
+    (metric.unit === '%' && metric.value >= 90)
+  ) {
+    tone = 'danger';
+  } else if (deltaPct !== undefined && deltaPct <= -20) {
+    tone = 'good';
+  }
+
+  return {
+    ...metric,
+    ...(baseline !== undefined ? { baseline, baselineDisplay, deltaPct, deltaDisplay } : {}),
+    tone,
+  };
+}
+
 /**
  * Metrics named in one clue line, in the order they are written, at most two per line
  * so the log stays readable.
@@ -127,7 +181,7 @@ export function extractMetrics(message: string): ClueMetric[] {
   const add = (start: number, end: number, metric: ClueMetric): void => {
     if (['step', 'port', 'id'].includes(metric.key)) return;
     if (!Number.isFinite(metric.value) || overlaps(spans, start, end)) return;
-    spans.push({ start, end, metric });
+    spans.push({ start, end, metric: enrichMetricContext(text, start, end, metric) });
   };
 
   // 1. label=value  →  clients=812   (skips kid=2026-11: a dash after the number means it is an id)
