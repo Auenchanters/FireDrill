@@ -2,7 +2,6 @@
   "name": "firedrill",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
   "description": "Playable outage drills inside Jira: turn past incidents into practice and surface the verified fix in Jira and in coding agents (MCP). No AI service needed. Atlassian Forge app for Codegeist 2026.",
   "homepage": "https://github.com/Auenchanters/FireDrill#readme",
   "repository": {
