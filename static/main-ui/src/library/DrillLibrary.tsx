@@ -274,7 +274,7 @@ export function DrillLibrary({
           </button>
           {canManage && <button className="fd-btn" type="button" aria-expanded={archive !== null}
             disabled={busy} onClick={() => void showArchive()}>
-            {archiveBusy ? 'Loading history…' : archive ? 'Hide history' : 'Retired drills'}
+            {archiveBusy ? 'Loading retired drills…' : archive ? 'Hide retired drills' : 'Retired drills'}
           </button>}
           {canManage && demoMode && <ClearDemoButton busy={busy} onClear={onClearDemo} />}
         </div>
@@ -283,7 +283,7 @@ export function DrillLibrary({
       {canManage && archive && (
         <section className="fd-card fd-archive" aria-label="Retired drills">
           <h3>Retired drills</h3>
-          {archive.length === 0 && <p>No previous versions to show.</p>}
+          {archive.length === 0 && <p>No retired or replaced drills yet.</p>}
           {archive.map(d => <div key={d.drillId}>
             <strong>{d.drillId} · {d.title}</strong>
             <p>{d.sourceIncidentId} · {d.superseded ? 'Superseded' : 'Retired'}
