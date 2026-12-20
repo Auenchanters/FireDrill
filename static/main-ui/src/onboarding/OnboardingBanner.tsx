@@ -4,10 +4,11 @@ interface OnboardingBannerProps {
   busy: boolean;
   onTryDemo: () => Promise<void>;
   onUseOwnIncidents: () => void;
+  onBuildCustom?: () => void;
   onSkip: () => void;
 }
 
-export function OnboardingBanner({ busy, onTryDemo, onUseOwnIncidents, onSkip }: OnboardingBannerProps) {
+export function OnboardingBanner({ busy, onTryDemo, onUseOwnIncidents, onBuildCustom, onSkip }: OnboardingBannerProps) {
   return (
     <section className="fd-onboarding" aria-labelledby="setup-title">
       <div className="fd-page-head fd-welcome">
@@ -31,9 +32,16 @@ export function OnboardingBanner({ busy, onTryDemo, onUseOwnIncidents, onSkip }:
           <Icon name="warroom" size={22} />
           <h3>Explore a sample incident</h3>
           <p>Add three sample drills and fictional responders for everyone on this site. The first simulation opens immediately.</p>
-          <button type="button" className="fd-btn" disabled={busy} onClick={() => void onTryDemo()}>
-            {busy ? 'Loading sample drills…' : 'Load samples and start'}
-          </button>
+          <div className="fd-actions">
+            <button type="button" className="fd-btn" disabled={busy} onClick={() => void onTryDemo()}>
+              {busy ? 'Loading sample drills…' : 'Load samples and start'}
+            </button>
+            {onBuildCustom && (
+              <button type="button" className="fd-btn fd-btn-link" disabled={busy} onClick={onBuildCustom}>
+                Create your own scenario
+              </button>
+            )}
+          </div>
         </div>
       </div>
       <p className="fd-help">Jira administrators manage drills and site settings. Team members can run published drills and check service readiness.</p>

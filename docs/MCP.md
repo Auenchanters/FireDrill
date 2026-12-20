@@ -63,6 +63,7 @@ their returned text and JSON. A response from the model alone does not establish
 | `get-verified-runbook` | `serviceName` = `checkout-api` | Retry jitter, the known trap and the checkout runbook reference |
 | `find-service-responders` | `serviceName` = `checkout-api` | Five demo responders in alphabetical order, two marked drilled |
 | `get-service-readiness` | `serviceName` = `checkout-api` | Two of five drilled in the last 90 days, with the same responders and the published drill |
+| `check-change-risk` | `serviceName` = `checkout-api`, `changedPaths` = `src/redis/client.ts`, `diffSummary` = `reduce retry backoff and remove jitter` | `HIGH` risk with matching past incident, `RETRY_JITTER` guardrail, known trap, readiness count, and recommended drill ID |
 
 The two roster tools use the same Readiness calculation as the project page. They count unique assignees from up to 50 incidents per service among the 500 most recently resolved incidents visible to you on the site. This can exclude older responders. When a service has multiple recorded fixes, match the symptoms to the cited source. The JSON `verifiedSteps` field can contain independent remedies.
 

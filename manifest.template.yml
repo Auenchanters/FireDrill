@@ -50,6 +50,7 @@ modules:
         - get-verified-runbook
         - find-service-responders
         - get-service-readiness
+        - check-change-risk
   action:
     - key: match-past-incident
       name: Match Past Incident
@@ -95,6 +96,27 @@ modules:
           type: string
           required: true
           description: Service or component name, e.g. auth-service
+    - key: check-change-risk
+      name: Check Change Risk
+      function: check-change-risk-fn
+      actionVerb: GET
+      description: Checks planned code changes, file paths, or a diff summary against past incidents, known traps, config flags, and team drill readiness before merging or deploying.
+      inputs:
+        serviceName:
+          title: Service name
+          type: string
+          required: true
+          description: Service or component name, e.g. checkout-api
+        changedPaths:
+          title: Changed file paths
+          type: string
+          required: false
+          description: Comma- or newline-separated file paths, e.g. src/redis/client.ts, config/retry.yaml
+        diffSummary:
+          title: Diff or change summary
+          type: string
+          required: false
+          description: Short summary of what the pull request or edit changes
   function:
     - key: main-resolver
       handler: resolvers/index.handler
@@ -110,6 +132,8 @@ modules:
       handler: actions/findServiceResponders.handler
     - key: service-readiness-fn
       handler: actions/getServiceReadiness.handler
+    - key: check-change-risk-fn
+      handler: actions/checkChangeRisk.handler
 
 resources:
   - key: main-ui

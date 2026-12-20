@@ -131,3 +131,32 @@ it('normalizes compatible times, separates counts and excludes unrelated numbers
   expect(extractMetrics('step: 3 and errors: none; port 8080 and 1,,2 orders')).toEqual([]);
   expect(extractMetrics('rate=500 per second')[0].display).toBe('500/s');
 });
+
+describe('metric baselines and semantic tone (FX-022)', () => {
+  it('parses parenthetical baselines, computes deltaPct, and flags danger/good tones', () => {
+    const clients = extractMetrics('[02:13] redis-cache clients=812 (normal 120).')[0];
+    expect(clients).toMatchObject({
+      key: 'clients',
+      value: 812,
+      baseline: 120,
+      deltaPct: 577,
+      deltaDisplay: '+577% vs 120',
+      tone: 'danger',
+    });
+
+    const latency = extractMetrics('checkout-api latency 2.1 s (baseline 0.4 s).')[0];
+    expect(latency).toMatchObject({
+      key: 'latency',
+      baseline: 0.4,
+      deltaPct: 425,
+      tone: 'danger',
+    });
+
+    const dropped = extractMetrics('400 in-flight orders dropped.')[0];
+    expect(dropped.tone).toBe('danger');
+
+    const recovered = extractMetrics('Redis clients drop to 130. Latency is back to 0.4 s.');
+    expect(recovered[0].tone).toBe('good');
+    expect(recovered[1].tone).toBe('good');
+  });
+});

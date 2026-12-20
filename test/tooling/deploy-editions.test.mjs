@@ -9,7 +9,7 @@ const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8
 const editions = JSON.parse(readFileSync(new URL('editions.json', root), 'utf8'));
 
 const readOnlyTools = [
-  'find-service-responders', 'get-service-readiness', 'get-verified-runbook', 'match-past-incident',
+  'check-change-risk', 'find-service-responders', 'get-service-readiness', 'get-verified-runbook', 'match-past-incident',
 ];
 
 // Check the generated file, including the Marketplace build that strips Judge-only lines.

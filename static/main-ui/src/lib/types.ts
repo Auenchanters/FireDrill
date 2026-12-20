@@ -1,3 +1,4 @@
+import type { MatchExplanation, ThresholdPoint } from '@shared/matcher';
 import type { MatchResult } from '@shared/types';
 
 export interface ContextInfo {
@@ -12,6 +13,7 @@ export interface ContextInfo {
 export interface FireDrillSettings {
   readonly canManage: boolean;
   automaticComments: boolean;
+  commentProjectKeys?: string[];
   demoMode: boolean;
   matchThreshold: number;
   incidentIssueType: string;
@@ -31,7 +33,16 @@ export interface IncidentIssueOption {
 export interface IssueMatchResponse {
   isResolved: boolean;
   matches: MatchResult[];
+  explanations?: MatchExplanation[];
   isIncident: boolean;
+}
+
+export interface SimulateMatchResponse {
+  matches: MatchExplanation[];
+  memoryCount: number;
+  isSampleOnly: boolean;
+  corpusDistribution: ThresholdPoint[];
+  evaluatedAt: string;
 }
 
 export interface LoadDemoCounts {
@@ -42,3 +53,17 @@ export interface LoadDemoCounts {
 export type DraftOutcome =
   | { ok: true; drillId: string; title: string; serviceName: string }
   | { ok: false; errors: string[] };
+
+export type FeedbackTargetKind = 'drill' | 'match';
+export type FeedbackReason = 'helpful' | 'realistic' | 'outdated' | 'wrong_match' | 'too_easy' | 'too_hard';
+
+export interface FeedbackSummary {
+  targetKind: FeedbackTargetKind;
+  targetId: string;
+  upvotes: number;
+  downvotes: number;
+  outdatedCount: number;
+  wrongMatchCount: number;
+  avgConfidence: number | null;
+  needsReview: boolean;
+}

@@ -1,7 +1,7 @@
 import { useId, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrillService, ServiceStatus } from '@shared/types';
 import { Icon } from '../Icon';
-import { BOX_H, BOX_W, computeBlastLayout } from './blastLayout';
+import { BOX_H, BOX_W, computeBlastLayout, computeBlastRadius } from './blastLayout';
 
 interface BlastMapProps {
   primaryService: string;
@@ -29,6 +29,7 @@ export function BlastMap({
 }: BlastMapProps) {
   const prevStatusRef = useRef<Record<string, ServiceStatus>>({});
   const [pulsing, setPulsing] = useState<Record<string, boolean>>({});
+  const [selectedNode, setSelectedNode] = useState<string | null>(null);
 
   useEffect(() => {
     const prev = prevStatusRef.current;
@@ -48,13 +49,36 @@ export function BlastMap({
     return () => window.clearTimeout(timer);
   }, [serviceStatus]);
 
+  useEffect(() => {
+    if (selectedNode && !services.some((s) => s.name === selectedNode)) {
+      setSelectedNode(null);
+    }
+  }, [services, selectedNode]);
+
+  useEffect(() => {
+    if (!selectedNode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedNode(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedNode]);
+
   const { nodes, edges, width, height } = useMemo(
     () => computeBlastLayout(primaryService, services),
     [primaryService, services],
   );
 
+  const inspector = useMemo(
+    () => (selectedNode ? computeBlastRadius(selectedNode, services) : null),
+    [selectedNode, services],
+  );
+
   const arrowId = useId().replace(/:/g, '');
   const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
+  const downCount = services.filter(({ name }) => statusOf(name) === 'down').length;
+  const downPct = services.length > 0 ? Math.round((downCount / services.length) * 100) : 0;
+
   const serviceList = services.map(({ name, dependsOn }) => (
     <div key={name}>
       <strong>{name}</strong> · {statusOf(name)}
@@ -67,12 +91,19 @@ export function BlastMap({
     <div className="bm-panel" aria-label="Service dependencies">
       <div className="bm-heading">
         <h3><Icon name="network" /> Service dependencies</h3>
-        <span>{services.length} {services.length === 1 ? 'service' : 'services'}</span>
+        <div className="bm-head-meta">
+          {downCount > 0 && (
+            <span className="bm-impact-badge" role="status">
+              {downPct}% impacted · {downCount}/{services.length} down
+            </span>
+          )}
+          <span>{services.length} {services.length === 1 ? 'service' : 'services'}</span>
+        </div>
       </div>
       <svg
         className="bm-canvas"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
+        role="group"
         aria-label={`Service dependency and outage status map. ${summary}`}
       >
         <defs>
@@ -81,17 +112,13 @@ export function BlastMap({
           </marker>
         </defs>
         {edges.map((edge) => {
-          const direction = Math.sign(edge.to.y - edge.from.y);
-          const y1 = edge.from.y + direction * BOX_H / 2;
-          const y2 = edge.to.y - direction * (BOX_H / 2 + 3);
-          const mid = (y1 + y2) / 2;
           const fromDown =
             serviceStatus[edge.from.name] === 'down' ||
             serviceStatus[edge.to.name] === 'down';
           return (
             <path
               key={`${edge.from.name}->${edge.to.name}`}
-              d={`M${edge.from.x},${y1} C${edge.from.x},${mid} ${edge.to.x},${mid} ${edge.to.x},${y2}`}
+              d={edge.path}
               markerEnd={`url(#${arrowId})`}
               fill="none"
               stroke={fromDown ? '#ff747b' : '#6584a5'}
@@ -105,13 +132,24 @@ export function BlastMap({
           const status = statusOf(node.name);
           const palette = STATUS_STYLE[status];
           const isPulsing = Boolean(pulsing[node.name]);
+          const isSelected = selectedNode === node.name;
           return (
             <g
               key={node.name}
-              className={isPulsing ? 'bm-node-pulse' : undefined}
+              className={`bm-node${isPulsing ? ' bm-node-pulse' : ''}${isSelected ? ' bm-node-selected' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={isSelected}
+              onClick={() => setSelectedNode(isSelected ? null : node.name)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedNode(isSelected ? null : node.name);
+                }
+              }}
             >
               <title>
-                {node.name} ({status})
+                {node.name} ({status}) — click to inspect dependencies
               </title>
               <rect
                 className="bm-node-rect"
@@ -121,8 +159,8 @@ export function BlastMap({
                 height={BOX_H}
                 rx={8}
                 fill={palette.fill}
-                stroke={palette.stroke}
-                strokeWidth={1.6}
+                stroke={isSelected ? '#ffffff' : palette.stroke}
+                strokeWidth={isSelected ? 2.4 : 1.6}
               />
               <text
                 x={node.x}
@@ -143,6 +181,37 @@ export function BlastMap({
         })}
       </svg>
 
+      {inspector && (
+        <div className="bm-inspector" role="region" aria-label={`Details for ${inspector.service}`}>
+          <div className="bm-inspector-head">
+            <div>
+              <strong>{inspector.service}</strong>{' '}
+              <span className={`bm-status-chip bm-status-${statusOf(inspector.service)}`}>
+                {statusOf(inspector.service)}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="fd-btn fd-btn-link"
+              onClick={() => setSelectedNode(null)}
+            >
+              Close
+            </button>
+          </div>
+          <p className="bm-inspector-line">
+            <strong>Blast radius if down:</strong> {inspector.impactedPct}% ({inspector.impactedCount}/{inspector.totalServices} services)
+          </p>
+          <p className="bm-inspector-line">
+            <strong>Upstream callers:</strong>{' '}
+            {inspector.upstreamCallers.length > 0 ? inspector.upstreamCallers.join(', ') : 'None'}
+          </p>
+          <p className="bm-inspector-line">
+            <strong>Depends on:</strong>{' '}
+            {inspector.downstreamDeps.length > 0 ? inspector.downstreamDeps.join(', ') : 'None (leaf dependency)'}
+          </p>
+        </div>
+      )}
+
       <div
         className={`bm-blast-note${recovered ? ' recovered' : ''}`}
         aria-live="polite"
@@ -151,7 +220,7 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
-        <span>Service → dependency</span>
+        <span>Service → dependency (click node to inspect)</span>
         {(['down', 'degraded', 'healthy'] as const).map((status) => (
           <span key={status}>
             <span className="bm-dot" style={{ background: STATUS_STYLE[status].stroke }} />

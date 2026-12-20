@@ -133,11 +133,99 @@ function buildTfIdfVector(
   return { vec, norm: Math.sqrt(sumSq) };
 }
 
-export function matchIncidents(
+export interface MatchExplanation {
+  result: MatchResult;
+  breakdown: {
+    textSimPoints: number;
+    clueBoostPoints: number;
+    serviceBonusPoints: number;
+    errorTokenBonusPoints: number;
+    rawScore: number;
+    cappedByInsufficientClues: boolean;
+    independentClueCount: number;
+    matchedErrorTokens: string[];
+    termWeights: { term: string; sharePct: number }[];
+  };
+  matchedSpans: { field: 'title' | 'symptoms'; snippet: string; terms: string[] }[];
+}
+
+export interface ThresholdPoint {
+  threshold: number;
+  qualifyingCount: number;
+  strongCount: number;
+}
+
+export interface CorpusThresholdPoint {
+  threshold: number;
+  truePositives: number;
+  falsePositives: number;
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function highlightTokens(
+  text: string,
+  matchedTerms: readonly string[],
+): { text: string; matched: boolean }[] {
+  if (!text) return [];
+  const terms = Array.from(
+    new Set(
+      matchedTerms
+        .map((t) => t.trim().toLowerCase())
+        .filter((t) => t.length >= 2),
+    ),
+  );
+  if (terms.length === 0) return [{ text, matched: false }];
+
+  // Expand canonical forms back to inflections so highlighted words match real text.
+  const expanded = new Set<string>(terms);
+  for (const [surface, canon] of Object.entries(forms)) {
+    if (expanded.has(canon)) expanded.add(surface);
+  }
+  const ordered = [...expanded].sort((a, b) => b.length - a.length);
+  const re = new RegExp(`(${ordered.map(escapeRegex).join('|')})`, 'gi');
+  const out: { text: string; matched: boolean }[] = [];
+  let cursor = 0;
+  for (const m of text.matchAll(re)) {
+    const idx = m.index ?? 0;
+    const raw = m[0];
+    // Respect word/separator boundaries so "db" doesn't highlight inside "debug".
+    const prev = idx > 0 ? text[idx - 1] : '';
+    const next = idx + raw.length < text.length ? text[idx + raw.length] : '';
+    const isWordBoundary =
+      (!prev || !/[A-Za-z0-9]/.test(prev) || (/[a-z]/.test(prev) && /[A-Z]/.test(raw[0]))) &&
+      (!next || !/[A-Za-z0-9]/.test(next) || (/[a-z]/.test(raw[raw.length - 1]) && /[A-Z]/.test(next)));
+    if (!isWordBoundary) continue;
+    if (idx > cursor) out.push({ text: text.slice(cursor, idx), matched: false });
+    out.push({ text: raw, matched: true });
+    cursor = idx + raw.length;
+  }
+  if (cursor < text.length) out.push({ text: text.slice(cursor), matched: false });
+  return out.length > 0 ? out : [{ text, matched: false }];
+}
+
+function extractSnippet(text: string, terms: readonly string[], maxLen = 180): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const lower = clean.toLowerCase();
+  let bestIdx = -1;
+  for (const t of terms) {
+    const idx = lower.indexOf(t.toLowerCase());
+    if (idx >= 0 && (bestIdx === -1 || idx < bestIdx)) bestIdx = idx;
+  }
+  if (bestIdx <= 40) return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
+  const start = Math.max(0, bestIdx - 40);
+  const slice = clean.slice(start, start + maxLen - 2).trim();
+  return `${start > 0 ? '…' : ''}${slice}${start + maxLen - 2 < clean.length ? '…' : ''}`;
+}
+
+function scoreCandidates(
   symptom: string,
   memory: IncidentMemory[],
   opts?: { service?: string; limit?: number },
-): MatchResult[] {
+): MatchExplanation[] {
   if (memory.length === 0) return [];
 
   const limit = opts?.limit ?? 3;
@@ -180,7 +268,7 @@ export function matchIncidents(
   const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
   const errorTokens = new Set(symptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
 
-  const results: MatchResult[] = [];
+  const explanations: MatchExplanation[] = [];
 
   for (let i = 0; i < memory.length; i++) {
     const inc = memory[i];
@@ -210,8 +298,15 @@ export function matchIncidents(
 
     const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
     const svc = !!service && (optServiceLower === service || queryWords.has(service));
-    const err = errorTokens.size > 0 && ((inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
-      .some(tok => errorTokens.has(tok));
+    const matchedErrorTokens = errorTokens.size > 0
+      ? Array.from(
+          new Set(
+            ((inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
+              .filter(tok => errorTokens.has(tok)),
+          ),
+        )
+      : [];
+    const err = matchedErrorTokens.length > 0;
     if (!svc && !err && dot === 0) continue;
     // Component names identify where a problem occurred, not what failed. Count
     // independent symptom terms before boosting a match into the panel or Live Mode.
@@ -219,26 +314,130 @@ export function matchIncidents(
     const clues = matchedWithWeight.filter(({ term }) =>
       !serviceTerms.has(term) && !GENERIC.has(term) && !term.includes('-')).length;
     const evidence = Math.min(1, textSim + Math.min(0.36, 0.14 * Math.max(0, clues - 1)));
-    let score = Math.round(60 * evidence + (svc ? 30 : 0) + (err ? 10 : 0));
-    if (!err && (clues === 0 || (clues === 1 && textSim < 0.18))) score = Math.min(29, score);
+    const serviceBonusPoints = svc ? 30 : 0;
+    const errorTokenBonusPoints = err ? 10 : 0;
+    const rawScore = Math.round(60 * evidence + serviceBonusPoints + errorTokenBonusPoints);
+    const cappedByInsufficientClues = !err && (clues === 0 || (clues === 1 && textSim < 0.18));
+    const score = cappedByInsufficientClues ? Math.min(29, rawScore) : rawScore;
     if (score <= 0) continue;
+
+    const evidencePoints = rawScore - serviceBonusPoints - errorTokenBonusPoints;
+    const textSimPoints = Math.min(evidencePoints, Math.round(60 * Math.min(1, textSim)));
+    const clueBoostPoints = Math.max(0, evidencePoints - textSimPoints);
 
     matchedWithWeight.sort((a, b) => b.weight - a.weight);
     const matchedTerms = matchedWithWeight.slice(0, 6).map((m) => m.term);
+    const totalWeight = matchedWithWeight.reduce((acc, item) => acc + item.weight, 0);
+    const termWeights = matchedWithWeight.slice(0, 8).map((item) => ({
+      term: item.term,
+      sharePct: totalWeight > 0 ? Math.round((item.weight / totalWeight) * 100) : 0,
+    }));
 
-    results.push({
-      incidentId: inc.id,
-      title: inc.title,
-      score,
-      matchedTerms,
-      service: inc.service,
-      trap: inc.trap,
-      verifiedFix: inc.verifiedFix,
-      ...(inc.runbookRef !== undefined ? { runbookRef: inc.runbookRef } : {}),
-      ...(inc.drillId !== undefined ? { drillId: inc.drillId } : {}),
+    const matchedSpans: MatchExplanation['matchedSpans'] = [];
+    if (inc.title) {
+      matchedSpans.push({
+        field: 'title',
+        snippet: extractSnippet(inc.title, matchedTerms, 160),
+        terms: matchedTerms,
+      });
+    }
+    if (inc.symptoms && inc.symptoms !== inc.title) {
+      matchedSpans.push({
+        field: 'symptoms',
+        snippet: extractSnippet(inc.symptoms, matchedTerms, 200),
+        terms: matchedTerms,
+      });
+    }
+
+    explanations.push({
+      result: {
+        incidentId: inc.id,
+        title: inc.title,
+        score,
+        matchedTerms,
+        service: inc.service,
+        trap: inc.trap,
+        verifiedFix: inc.verifiedFix,
+        ...(inc.runbookRef !== undefined ? { runbookRef: inc.runbookRef } : {}),
+        ...(inc.drillId !== undefined ? { drillId: inc.drillId } : {}),
+      },
+      breakdown: {
+        textSimPoints,
+        clueBoostPoints,
+        serviceBonusPoints,
+        errorTokenBonusPoints,
+        rawScore,
+        cappedByInsufficientClues,
+        independentClueCount: clues,
+        matchedErrorTokens,
+        termWeights,
+      },
+      matchedSpans,
     });
   }
 
-  results.sort((a, b) => b.score - a.score || a.incidentId.localeCompare(b.incidentId));
-  return results.slice(0, limit);
+  explanations.sort((a, b) => b.result.score - a.result.score || a.result.incidentId.localeCompare(b.result.incidentId));
+  return explanations.slice(0, limit);
+}
+
+export function matchIncidents(
+  symptom: string,
+  memory: IncidentMemory[],
+  opts?: { service?: string; limit?: number },
+): MatchResult[] {
+  return scoreCandidates(symptom, memory, opts).map((item) => item.result);
+}
+
+export function explainMatches(
+  symptom: string,
+  memory: IncidentMemory[],
+  opts?: { service?: string; limit?: number },
+): MatchExplanation[] {
+  return scoreCandidates(symptom, memory, opts);
+}
+
+export function sweepThresholds(
+  scores: readonly number[],
+  min = 40,
+  max = 90,
+  step = 5,
+): ThresholdPoint[] {
+  const safeStep = Math.max(1, Math.floor(step));
+  const points: ThresholdPoint[] = [];
+  for (let t = min; t <= max; t += safeStep) {
+    let qualifyingCount = 0;
+    let strongCount = 0;
+    for (const s of scores) {
+      if (s >= t) qualifyingCount += 1;
+      if (s >= Math.max(t, 60)) strongCount += 1;
+    }
+    points.push({ threshold: t, qualifyingCount, strongCount });
+  }
+  return points;
+}
+
+export function evaluateCorpusThresholds(
+  queries: readonly { symptom: string; service?: string; expectedIncidentId: string | null }[],
+  memory: IncidentMemory[],
+  min = 40,
+  max = 90,
+  step = 5,
+): CorpusThresholdPoint[] {
+  const tops = queries.map((q) => ({
+    expected: q.expectedIncidentId,
+    top: matchIncidents(q.symptom, memory, { service: q.service, limit: 1 })[0] ?? null,
+  }));
+  const safeStep = Math.max(1, Math.floor(step));
+  const out: CorpusThresholdPoint[] = [];
+  for (let t = min; t <= max; t += safeStep) {
+    let truePositives = 0;
+    let falsePositives = 0;
+    for (const { expected, top } of tops) {
+      if (!top || top.score < t) continue;
+      if (expected && top.incidentId === expected) truePositives += 1;
+      else falsePositives += 1;
+    }
+    out.push({ threshold: t, truePositives, falsePositives });
+  }
+  return out;
 }

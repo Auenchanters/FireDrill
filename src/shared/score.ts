@@ -55,15 +55,32 @@ export function scoreAttempt(
   const over = Math.max(0, state.clockMinutes - s.targetMttrMinutes);
   const overPenalty = Math.floor(over / 5) * 10;
   const trapPenalty = 25 * state.trapsHit.length;
+
+  const seenChoices = new Set<string>();
+  const repeatedChoices: string[] = [];
+  for (const id of state.path) {
+    if (seenChoices.has(id) && !state.trapsHit.includes(id)) {
+      repeatedChoices.push(id);
+    }
+    seenChoices.add(id);
+  }
+  const repeatPenalty = repeatedChoices.length * 5;
   const bonus = state.consultedBeforeTrapOrFix ? 5 : 0;
 
-  const score = clamp(100 - trapPenalty - overPenalty + bonus, 0, 100);
+  const score = clamp(100 - trapPenalty - overPenalty - repeatPenalty + bonus, 0, 100);
   const deductions: { points: number; reason: string }[] = [];
 
   for (const trapId of state.trapsHit) {
     deductions.push({
       points: -25,
       reason: `Service disruption: ${findChoiceLabel(s, state, trapId)}`,
+    });
+  }
+
+  for (const repId of repeatedChoices) {
+    deductions.push({
+      points: -5,
+      reason: `Repeated action without new evidence: ${findChoiceLabel(s, state, repId)}`,
     });
   }
 
@@ -74,7 +91,7 @@ export function scoreAttempt(
     });
   }
 
-  if (bonus && (trapPenalty || overPenalty)) {
+  if (bonus && (trapPenalty || overPenalty || repeatPenalty)) {
     deductions.push({ points: bonus, reason: 'Consulted guidance before disruption or recovery' });
   }
   return {

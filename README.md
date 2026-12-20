@@ -53,7 +53,7 @@ The cost is real. In Uptime Institute's *Annual outage analysis 2026*, 57% of op
 | Feature | What happens | Where |
 |---|---|---|
 | **Incident simulation** | Investigate an outage, inspect dependencies and compare simulated recovery time with the target. | Simulation |
-| **Incident search** | Compare symptoms against past incidents and review the historical resolution. | Jira issue panel and four read-only MCP tools |
+| **Incident search** | Compare symptoms against past incidents, check pre-flight change risk, and review historical resolutions. | Jira issue panel and five read-only MCP tools |
 | **Drill authoring** | Jira administrators create a draft from a resolved incident and review the decisions before publishing. | Drill library |
 | **Service readiness** | See how many listed assignees scored at least 85 on a published service drill in the last 90 days. | Readiness |
 | **Automatic comments** | When enabled, a qualifying repeat incident receives one prompt to open the issue panel. | Site settings |
@@ -68,7 +68,7 @@ Every number here comes from a test or a recorded live check. None is a projecti
 |---|---|---|
 | **Drill scoring**, DRILL-101 trap path → expert path | **55 → 100** (restart the primary DB costs −25 and −20 for time) | [`test/shared/score.test.ts`](test/shared/score.test.ts) |
 | **MCP matcher, 13 Dec live build** (Claude Code → Judge app), 5 independent calls | `RedisTimeoutError checkout-api` → **INC-204 at 86%, 5 out of 5**, with the trap and `RETRY_JITTER=true` | [Terminal report](docs/evidence/fd-004-mcp.png) · [MCP guide](docs/MCP.md) |
-| **MCP surface** | Exactly **4 read-only tools** exposed; write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
+| **MCP surface** | Exactly **5 read-only tools** exposed (including `check-change-risk`); write actions never reach agents | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) |
 | **Drafts without AI** | Every demo incident and the judge sample become valid drills that score 100 clean and under 70 with the wrong move; a 1,500-case fuzz never yields an invalid drill | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
 | **UI smoke test** | 104 checks covering training, retirement, source navigation, settings and incident guidance | [Product review](docs/qa/FD_062.md) |
 | **Unit and integration tests** | **333 passing** across 26 files | [Test suite](test/) |
@@ -88,14 +88,14 @@ Every number here comes from a test or a recorded live check. None is a projecti
 
 ## How FireDrill works
 
-Jira screens call resolvers. Coding agents use four read-only MCP actions. The Live Mode trigger uses the same matcher and leaves source details in the permission-checked panel.
+Jira screens call resolvers. Coding agents use five read-only MCP actions. The Live Mode trigger uses the same matcher and leaves source details in the permission-checked panel.
 
 ![FireDrill architecture: Jira screens, drafting, four read-only MCP actions and Live Mode, a pure TypeScript core, Atlassian platform](docs/img/architecture.svg)
 
 **Design principles**
 
 - **Fixed rules draft, code decides, a human publishes.** `buildDraftScenario` turns an incident's own text into a drill with no AI; `validateScenario` checks the scenario (a reachable root fix, no trap without an escape, every service declared); only a person publishes.
-- **Agents read, never write.** MCP exposes only the four read-only actions.
+- **Agents read, never write.** MCP exposes only the five read-only actions.
 - **Runs on Atlassian, no paid AI.** No external servers, no third-party fetches, no Forge LLM calls and no Rovo; data stays in Forge SQL.
 - **Permission-aware.** Interactive searches use the caller's Jira access. Readiness falls back to Jira when Graph cannot identify the assignee reliably. [Drill sharing and Live Mode](SECURITY.md) have different visibility rules.
 - **Two editions, one codebase.** `npm run build:judge` (Jira + Teamwork Graph + Confluence) and `npm run build:marketplace` (free, Jira + Teamwork Graph, no Confluence) generate the manifest from [`manifest.template.yml`](manifest.template.yml).
@@ -106,7 +106,7 @@ Incident tools *manage* incidents, and game-day tools run *outside* the tracker.
 
 | Codegeist bonus | FireDrill module | Proof |
 |---|---|---|
-| Best app with Atlassian MCP | `rovo:mcp` with 4 read-only tools, verified live from Claude Code | [MCP guide](docs/MCP.md) |
+| Best app with Atlassian MCP | `rovo:mcp` with 5 read-only tools (incident match, runbook, responders, readiness, pre-flight change risk) | [MCP guide](docs/MCP.md) |
 | Best Teamwork Graph integration | Consumes the Graph (as the user) for responders per service | [Graph notes](docs/GRAPH_NOTES.md) |
 | Best Marketplace app | Free, Jira-only Marketplace edition | [Listing copy](docs/LISTING.md) · [Privacy](https://auenchanters.github.io/FireDrill/privacy.html) |
 
@@ -217,7 +217,7 @@ See the [product review](docs/qa/FD_062.md) for local results, known limits and 
 ```
 src/
   shared/        pure TypeScript core: types (frozen contract), engine, score, validate, draft, matcher, readiness, format
-  actions/       the 4 read-only MCP actions
+  actions/       the 5 read-only MCP actions
   resolvers/     backends for the Jira screens
   services/      Forge-facing data access: Forge SQL, Jira, Confluence, Teamwork Graph, demo data
   triggers/      Live Mode (avi:jira:created:issue)
