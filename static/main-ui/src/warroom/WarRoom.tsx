@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { sampleSource } from '@shared/provenance';
 import { applyChoice, startState } from '@shared/engine';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
@@ -6,6 +7,7 @@ import { finishAttempt, startAttempt } from '../lib/api';
 import { Icon } from '../Icon';
 import { BlastMap } from './BlastMap';
 import { DebriefPanel } from './DebriefPanel';
+import { MiniTopology } from './MiniTopology';
 import { metricsForLog, stripClueTimestamp } from './metrics';
 import { Sparkline } from './Sparkline';
 import { submitMove } from './submitMove';
@@ -208,7 +210,7 @@ export function WarRoom({
     return (
       <div className="wr-shell">
         <div className="fd-skeleton" style={{ height: 34, width: '55%', marginBottom: 16 }} />
-        <div className="fd-skeleton" style={{ height: 220, width: '100%' }} />
+        <div className="fd-skeleton" style={{ height: 260, width: '100%' }} />
       </div>
     );
   }
@@ -240,27 +242,41 @@ export function WarRoom({
               )}
             </div>
           ) : (
-            <div style={{ textAlign: 'center', padding: '28px 16px' }}>
-              <p style={{ color: 'var(--fd-text-subtle)', marginBottom: 16 }}>
-                {canManage ? 'No published drills yet. Publish a draft in the drill library or load sample drills for everyone on this site.'
+            <div className="fd-empty">
+              <p style={{ marginBottom: 16 }}>
+                {canManage
+                  ? 'No published drills yet. Publish a draft in the drill library or load sample drills for everyone on this site.'
                   : 'No published drills available. Ask a Jira administrator to publish a drill from an issue you can open.'}
               </p>
-              {canManage && <button
-                type="button"
-                className="fd-btn fd-btn-primary"
-                disabled={demoBusy}
-                onClick={() => void onLoadDemo()}
-              >
-                {demoBusy ? 'Loading samples…' : 'Load sample drills'}
-              </button>}
+              {canManage && (
+                <button
+                  type="button"
+                  className="fd-btn fd-btn-primary"
+                  disabled={demoBusy}
+                  onClick={() => void onLoadDemo()}
+                >
+                  {demoBusy ? 'Loading samples…' : 'Load sample drills'}
+                </button>
+              )}
             </div>
           )
         ) : (
           <div className="fd-grid-3">
-            {publishedDrills.map((drill) => (
-              <div className="wr-picker-card" key={drill.drillId}>
+            {publishedDrills.map((drill, idx) => (
+              <m.div
+                className="wr-picker-card"
+                key={drill.drillId}
+                initial={{ y: 8 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.18), ease: [0.24, 1, 0.4, 1] }}
+              >
                 <div>
-                  <div className="wr-kicker">
+                  <MiniTopology
+                    primaryService={drill.serviceName}
+                    services={drill.services}
+                    initialDegraded={drill.initialDegraded}
+                  />
+                  <div className="wr-kicker" style={{ marginTop: 12 }}>
                     {sampleSource(drill) && 'Sample · '}{drill.drillId} · {drill.serviceName} · <span className="fd-nowrap">{drill.alert.severity}</span>
                   </div>
                   <h3>{drill.title}</h3>
@@ -275,10 +291,11 @@ export function WarRoom({
                     className="fd-btn fd-btn-primary"
                     onClick={() => onSelectDrill(drill)}
                   >
-                    Start drill <span className="fd-sr-only"> · {drill.title} ({drill.drillId})</span><Icon name="arrow" />
+                    Start drill <span className="fd-sr-only"> · {drill.title} ({drill.drillId})</span>
+                    <Icon name="arrow" size={15} />
                   </button>
                 </div>
-              </div>
+              </m.div>
             ))}
           </div>
         )}
@@ -296,6 +313,12 @@ export function WarRoom({
   const lastTrapEntry = playState
     ? [...playState.log].reverse().find((e) => e.outcomeType === 'cascade_trap')
     : undefined;
+
+  const elapsedMin = playState?.clockMinutes ?? 0;
+  const targetMin = Math.max(1, selectedDrill.targetMttrMinutes);
+  const ratio = elapsedMin / targetMin;
+  const fillScale = Math.min(1, Math.max(0.02, ratio));
+  const mttrTone = ratio > 1 ? ' over' : ratio >= 0.8 ? ' warn' : '';
 
   return (
     <div>
@@ -338,20 +361,49 @@ export function WarRoom({
 
           <div className="wr-telemetry">
             {selectedDrill.status === 'published' && !playState?.resolved && (
-              <button type="button" className="fd-btn" disabled={busy} onClick={() =>
-                logEntries.length ? setConfirmExit(true) : onSelectDrill(null)
-              }>{embedded ? 'Back to incident' : 'Change drill'}</button>
+              <button
+                type="button"
+                className="fd-btn"
+                disabled={busy}
+                onClick={() => (logEntries.length ? setConfirmExit(true) : onSelectDrill(null))}
+              >
+                {embedded ? 'Back to incident' : 'Change drill'}
+              </button>
             )}
-            <div className="wr-clock-box">
-              <div className="wr-kicker" style={{ marginBottom: 2 }}>
-                Elapsed · target {selectedDrill.targetMttrMinutes} min
+
+            <div className="wr-mttr-strip">
+              <div className="wr-mttr-meta">
+                <div className="wr-mttr-label">
+                  <span>Elapsed</span>
+                  <span>Target {selectedDrill.targetMttrMinutes} min</span>
+                </div>
+                <div className="wr-mttr-track" aria-hidden="true">
+                  <div
+                    className={`wr-mttr-fill${mttrTone}`}
+                    style={{ transform: `scaleX(${fillScale})` }}
+                  />
+                  {logEntries.map((entry, idx) => {
+                    const pct = Math.min(98, (entry.clockAfter / targetMin) * 100);
+                    return (
+                      <span
+                        key={`${entry.choiceId}-tick-${idx}`}
+                        className="wr-mttr-tick"
+                        style={{ left: `${pct}%` }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
-              <div className={`wr-clock${playState?.resolved ? ' resolved' : ''}`}>
-                {formatClock(playState?.clockMinutes ?? 0)}
+              <div className="wr-clock-box">
+                <div className={`wr-clock${playState?.resolved ? ' resolved' : ''}`}>
+                  {formatClock(elapsedMin)}
+                </div>
               </div>
             </div>
+
             {!!playState?.trapsHit.length && (
               <span className="wr-trap-pill has-traps" aria-live="polite">
+                <Icon name="warning" size={13} />
                 {playState.trapsHit.length} disruptive {playState.trapsHit.length === 1 ? 'action' : 'actions'}
               </span>
             )}
@@ -371,7 +423,8 @@ export function WarRoom({
         {playState?.resolved && (
           <>
             <h3 ref={promptRef} tabIndex={-1} className="wr-resolved">
-              <Icon name="check" />Simulation complete
+              <Icon name="checkCircle" size={17} />
+              Simulation complete
             </h3>
             {debrief ? (
               <DebriefPanel
@@ -398,11 +451,11 @@ export function WarRoom({
         )}
 
         <div className="wr-grid">
-          <div>
+          <div className="wr-rail">
             {!playState?.resolved && (
               <div className="wr-alert">
                 <div className="wr-alert-meta">
-                  <Icon name="warning" /> Simulated alert · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
+                  <Icon name="warning" size={14} /> Simulated alert · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
                 </div>
                 <p className="wr-alert-text">{selectedDrill.alert.text}</p>
               </div>
@@ -411,14 +464,19 @@ export function WarRoom({
             {!playState && error ? null : !playState ? (
               <div style={{ marginBottom: 16 }}>
                 <div className="fd-skeleton" style={{ height: 22, width: '60%', marginBottom: 10 }} />
-                <div className="fd-skeleton" style={{ height: 42, marginBottom: 8 }} />
-                <div className="fd-skeleton" style={{ height: 42, marginBottom: 8 }} />
-                <div className="fd-skeleton" style={{ height: 42 }} />
+                <div className="fd-skeleton" style={{ height: 48, marginBottom: 9 }} />
+                <div className="fd-skeleton" style={{ height: 48, marginBottom: 9 }} />
+                <div className="fd-skeleton" style={{ height: 48 }} />
               </div>
             ) : currentNode && !playState.resolved ? (
-              <>
+              <m.div
+                key={`${currentNode.nodeId}-${decision}`}
+                initial={{ y: 6 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.22, ease: [0.24, 1, 0.4, 1] }}
+              >
                 {logEntries.length > 0 && (
-                  <div className="wr-latest" key={decision}>
+                  <div className="wr-latest">
                     <strong>Latest result</strong>
                     <p>{stripClueTimestamp(logEntries[logEntries.length - 1].message)}</p>
                   </div>
@@ -427,21 +485,21 @@ export function WarRoom({
                   <span>Decision {decision}</span>
                 </div>
                 <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
-                <div className="wr-choices" key={currentNode.nodeId}>
+                <div className="wr-choices">
                   {displayChoices(selectedDrill, currentNode.nodeId).map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        className="wr-choice-btn"
-                        disabled={busy || confirmExit}
-                        onClick={() => void handleChoice(choice)}
-                      >
-                        <span>{choice.label}</span>
-                        <Icon name="arrow" />
-                      </button>
+                    <button
+                      key={choice.id}
+                      type="button"
+                      className="wr-choice-btn"
+                      disabled={busy || confirmExit}
+                      onClick={() => void handleChoice(choice)}
+                    >
+                      <span>{choice.label}</span>
+                      <Icon name="arrow" size={16} />
+                    </button>
                   ))}
                 </div>
-              </>
+              </m.div>
             ) : null}
 
             <div className="wr-log-label wr-kicker">

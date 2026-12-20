@@ -1,49 +1,42 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~11:25 IST · Pratun · deployed `c1ac3bc` across all editions · **333/333 tests green**, `typecheck` + `ui:build` + `forge lint` (0 issues on both editions) + 13/13 listing checks OK.
-- **Deployed & promoted `c1ac3bc` (Retired drills labels):**
-  - Judge `development` **`v3.12.0`** (Runs on Atlassian eligible; `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`).
-  - Judge `production` **`v3.3.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged).
-  - Marketplace `production` **`v2.3.0`** (Runs on Atlassian eligible; `Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
-- **Prior live check (20 Dec, Aayush):** Judge production `v3.2.0` tested end to end on `chowdharyapoorv26txg` (`KAN`): no functional bugs, 0 console errors. `c1ac3bc` adds only the two `DrillLibrary.tsx` Retired drills labels.
-- **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` **`v3.12.0`**, same `c1ac3bc` code as `v3.3.0`): OAuth 2.1 listed **only 4 read-only tools** and passed **10/10 live calls** (`isError: false`); verified sample isolation, multi-remedy pairing (`INC-251` + `INC-204`/`DRILL-101`, `RB-checkout step 4`), and unified Readiness coverage (`2 of 5 scored 85+ in 90 days` + 50/500 scope disclosure matching Jira Readiness).
-- **UI redesign branch (off `main`):** Pushed ElevenLabs × Blender frontend redesign to separate branch `feat/elevenlabs-blender-ui` (`49c1a2b`, `main` untouched under feature freeze): `333/333` tests on both editions, `16/16` Forge linters, `104/104` Playwright smoke, `16/16` axe-core WCAG scans, `0` npm audit vulns, `1.49 MB` bundle.
-- **FD-006 Partner Portal:** Validated `13/13` copy blocks & `12` PNGs, confirmed `8fba85a1-...` (`v2.3.0`) is `Not sharing` and `Not currently listed on Marketplace`; Partner Portal paused at Atlassian 2-step email verification + Partner/Vendor account creation.
+20 Dec 2026, ~12:20 IST · Pratun · shipped & promoted ElevenLabs × Blender UI redesign across all editions · **333/333 tests green**, `0` npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` issues on both editions), `13/13` listing checks OK.
+- **Deployed & promoted ElevenLabs × Blender UI redesign (`static/main-ui/` + dark-mode `docs/listing/` captures):**
+  - Judge `development` **`v3.13.0`** (Runs on Atlassian eligible; `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; verified live on `one-atlas-snol` with 0 `forge logs` errors).
+  - Judge `production` **`v3.4.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged, 0 `forge logs` errors).
+  - Marketplace `production` **`v2.4.0`** (Runs on Atlassian eligible; `Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
+- **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` `v3.12.0`, identical backend to `v3.4.0`): OAuth 2.1 listed **only 4 read-only tools** and passed **10/10 live calls** (`isError: false`); verified sample isolation, multi-remedy pairing (`INC-251` + `INC-204`/`DRILL-101`, `RB-checkout step 4`), and unified Readiness coverage (`2 of 5 scored 85+ in 90 days` + 50/500 scope disclosure matching Jira Readiness).
+- **FD-006 Partner Portal:** Validated `13/13` copy blocks & `12` PNGs, confirmed `8fba85a1-...` (`v2.4.0`) stays `Not sharing`; Partner Portal paused at Atlassian 2-step email verification + Partner/Vendor account creation.
 
 ## 2. Goal right now
-Hold **feature freeze** on `main` (`v3.3.0` / `v2.3.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.3.0`), two-user checks (Satwik),
-`v3.3.0` MCP re-check, demo video (`FD-056`, recording `v3.3.0`) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
+Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.4.0`), two-user checks (Satwik),
+demo video (`FD-056`, recording `v3.4.0` ElevenLabs × Blender UI) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · Pravardhan (Antigravity):**
-  - Pushed ElevenLabs × Blender UI redesign to separate branch `feat/elevenlabs-blender-ui` (`49c1a2b`, keeping `main` on feature freeze): `333/333` tests on both editions, `16/16` Forge linters (`0` issues), `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `0` npm audit vulns, `1.49 MB` bundle (`@xyflow/react` lazy-loaded).
-  - Re-verified External MCP live over OAuth 2.1 on `pravardhan26` (`development` **`v3.12.0`**, `c1ac3bc`): **4** read-only tools exposed, **10/10** calls `isError: false`, verified sample-vs-real isolation (`match-past-incident`), multi-remedy pairing + practice-only disclaimer (`get-verified-runbook`), and unified `2 of 5` Readiness + 50/500 scope disclosure (`find-service-responders`, `get-service-readiness`).
-  - Checked `FD-006`: validated `13/13` listing blocks + `12` PNGs, confirmed `8fba85a1-...` (`v2.3.0`) stays `Not sharing`; Partner Portal paused for Atlassian 2SV code & Partner profile setup.
-- **20 Dec · Pratun · deployed and promoted `c1ac3bc` (`Retired drills` labels) across both editions:**
-  - Verified 333/333 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), and `forge lint` (0 issues on Judge & Marketplace).
-  - Deployed Judge `development` **`v3.12.0`**, Judge `production` **`v3.3.0`**, and Marketplace `production` **`v2.3.0`** (all three Runs on Atlassian eligible; 0 errors in `forge logs`). Restored Judge locally (`npm run build:judge`) and confirmed all 5 Judge installations `Up-to-date` on Version `3`.
-- **20 Dec · Aayush (Claude Code) · live judge-path test of production `v3.2.0`** on `chowdharyapoorv26txg` `KAN`: all paths passed, 0 console errors; pushed `4e9d93e` (Task/Bug wording) and `c1ac3bc` (Retired drills labels).
-- 18 Dec (Pratun): promoted FD-062 to production (`v3.2.0` / `v2.2.0`) and refreshed live issue-panel captures.
+- **20 Dec · Pratun · ElevenLabs × Blender UI redesign (`static/main-ui/`) + full multi-edition promotion (`v3.13.0` / `v3.4.0` / `v2.4.0`):**
+  - Self-hosted Latin Geist + Geist Mono fonts, dual-mode Alabaster Light / Obsidian Matte Dark tokens, Lucide icons, lazy-loaded Blender `@xyflow/react` dependency graph with custom shader nodes/sockets/animated noodles/shockwave & recovery choreography/controls/inspector, `MiniTopology` thumbnails, hero-canvas War Room + MTTR telemetry strip, SVG radial Readiness rings + monogram responder chips, interactive Onboarding preview, Settings toggle/segmented presets/68-pt gauge, and lazy-split featherweight Issue Panel (`1.7 MB` total `dist/`).
+  - Verified `0` audit vulns, `333/333` tests on both editions, `104/104` `ui-smoke.mjs` checks, `16/16` `a11y-scan.mjs` WCAG scans, `0` `forge lint` issues, refreshed dark-mode `docs/listing/` captures (kept live `highlight-2-issue-panel*.png`), promoted Judge `development` `v3.13.0`, Judge `production` `v3.4.0`, and Marketplace `production` `v2.4.0` (`Runs on Atlassian` eligible, 0 log errors), and restored Judge locally.
+- **20 Dec · Pravardhan (Antigravity):** Re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools), checked `FD-006` Partner Portal readiness, and pushed parallel UI branch `feat/elevenlabs-blender-ui` (`49c1a2b`).
+- **20 Dec · Pratun (`091e582`):** Deployed `c1ac3bc` (`Retired drills` labels) to Judge `v3.12.0`/`v3.3.0` and Marketplace `v2.3.0`.
+- **20 Dec · Aayush:** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 functional bugs, 0 console errors; pushed `4e9d93e` and `c1ac3bc`.
 
 ## 4. In progress
-Nothing half done on `main`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
+Nothing half done on `main`. Demo video production (`FD-056`) is initialized outside the repo. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
 (published from `KAN-15`, has saved attempts), **`KAN-16`** (Task, `incident`, To Do, one FireDrill comment). Site settings untouched
 (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
-**Feature freeze:** no product/UI rewrites to `main` unless a live submission check finds a blocker.
-1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.3.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.12.0` (Satwik).
-3. Re-verify the four MCP tools on `v3.3.0` (coverage matches Jira Readiness).
-4. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
-5. Record/publish the `v3.3.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
+**Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
+1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.4.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
+2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
+3. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
+4. Record/render/publish the `v3.4.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
 
 ## 6. Decisions and facts learned
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
-  window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow. Forge docs list no resize
-  call or `viewportSize` for this module; `layout: blank` is untested and would drop Jira's page header. Left as is during the freeze.
+  window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow.
 - Team-managed Jira projects (like `KAN`) have only Task and Epic; a Task labelled `incident` works exactly like a Bug.
 - The Retired drills panel lists both retired and superseded drills.
 - Administrator checks are mandatory on management operations (including `retireDrill`).
@@ -51,13 +44,13 @@ Nothing half done on `main`. Test data left on `chowdharyapoorv26txg` `KAN`: **`
 - Keep the root reference files and archives untouched.
 
 ## 7. Waiting on a human
-- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.3.0`) and the `v3.3.0` MCP re-check.
-- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.12.0`.
-- Aayush: remaining Devpost handles, video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`).
+- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.4.0`, Atlassian 2SV + Partner profile).
+- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
+- Pratun & Aayush: video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`, remaining Devpost handles).
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.12.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.3.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.3.0`, 0 installs (`Not sharing`).
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0`, 0 installs (`Not sharing`).
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.
