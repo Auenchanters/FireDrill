@@ -1,7 +1,7 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~18:50 IST · Pratun · aligned `docs/DEVPOST.md` (333 CI tests, removed shipped admin item from roadmap) and recorded `FD-056` demo video live & public on YouTube · **333/333 tests green**, `0` npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` issues on both editions), `13/13` listing checks OK.
+20 Dec 2026, ~18:52 IST · Pratun · **`FD-056` done** — public YouTube demo URL (`https://www.youtube.com/watch?v=T8srFiB_VK0`) added to `docs/DEVPOST.md` alongside CI test count (`333`) and roadmap alignment · **333/333 tests green**, `0` npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` issues on both editions), `13/13` listing checks OK.
 - **Deployed & promoted ElevenLabs × Blender UI redesign (`static/main-ui/` + dark-mode `docs/listing/` captures):**
   - Judge `development` **`v3.13.0`** (Runs on Atlassian eligible; `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; verified live on `one-atlas-snol` with 0 `forge logs` errors).
   - Judge `production` **`v3.4.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged, 0 `forge logs` errors).
@@ -10,11 +10,11 @@
 - **FD-006 Partner Portal — SUBMITTED (20 Dec, Pravardhan):** Submitted free Jira-only **FireDrill** (`com.auenchanters.firedrill`, Marketplace App ID `3864066550`, Forge `8fba85a1-...`, production `v2.4.0` build `2004000`, Vendor `Auenchanters FireDrill`, `Commercial - no charge` + standard EULA) for Atlassian Marketplace approval. Status: **`Submitted` / `pending approval`** — review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing URL `https://marketplace.atlassian.com/apps/3864066550`. Developer Console confirmed install links automatically disabled (`No link available`).
 
 ## 2. Goal right now
-Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the remaining submission items: paste the public YouTube demo URL (`FD-056`, live on YouTube) + remaining team handles into Devpost (`FD-008` / `FD-009`, due 22 Dec), and two-user checks (Satwik). `FD-006` Marketplace submission is in review (`ECOHELP-200503`).
+Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the last submission steps: add remaining team handles, review narrative sections, and submit Devpost (`FD-008` / `FD-009`, due 22 Dec — demo video `https://www.youtube.com/watch?v=T8srFiB_VK0` and Marketplace ticket `ECOHELP-200503` are both filled in), plus Satwik's two-user checks.
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · Pratun (`FD-008` / `FD-056`):** Delivered 4K demo video master + VO handoff pack to Aayush; demo video is now live and public on YouTube. Updated `docs/DEVPOST.md` test count (`314` → `333`, verified against CI `a067009`), removed already-shipped admin-only bullet from *What's next*, and updated `docs/STATUS.md` & `HANDOFF.md`.
+- **20 Dec · Pratun (`FD-008` / `FD-056`):** Delivered 4K demo video master + VO handoff pack to Aayush; published demo video live & public on YouTube (`https://www.youtube.com/watch?v=T8srFiB_VK0`) and added it to `docs/DEVPOST.md`. Updated `docs/DEVPOST.md` test count (`314` → `333`, verified against CI `a067009`), removed already-shipped admin-only bullet from *What's next*, and marked `FD-056` `done` in `docs/STATUS.md`.
 - **20 Dec · Pratun · ElevenLabs × Blender UI redesign (`static/main-ui/`) + full multi-edition promotion (`v3.13.0` / `v3.4.0` / `v2.4.0`):**
   - Self-hosted Latin Geist + Geist Mono fonts, dual-mode Alabaster Light / Obsidian Matte Dark tokens, Lucide icons, lazy-loaded Blender `@xyflow/react` dependency graph with custom shader nodes/sockets/animated noodles/shockwave & recovery choreography/controls/inspector, `MiniTopology` thumbnails, hero-canvas War Room + MTTR telemetry strip, SVG radial Readiness rings + monogram responder chips, interactive Onboarding preview, Settings toggle/segmented presets/68-pt gauge, and lazy-split featherweight Issue Panel (`1.7 MB` total `dist/`).
   - Verified `0` audit vulns, `333/333` tests on both editions, `104/104` `ui-smoke.mjs` checks, `16/16` `a11y-scan.mjs` WCAG scans, `0` `forge lint` issues, refreshed dark-mode `docs/listing/` captures (kept live `highlight-2-issue-panel*.png`), promoted Judge `development` `v3.13.0`, Judge `production` `v3.4.0`, and Marketplace `production` `v2.4.0` (`Runs on Atlassian` eligible, 0 log errors), and restored Judge locally.
@@ -23,13 +23,13 @@ Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.m
 - **20 Dec · Aayush:** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 functional bugs, 0 console errors; pushed `4e9d93e` and `c1ac3bc`.
 
 ## 4. In progress
-Nothing half done on `main`. Demo video (`FD-056`) is live and public on YouTube; URL just needs to be pasted into `docs/DEVPOST.md`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
+Nothing half done on `main`. Demo video (`FD-056`) is done and linked in `docs/DEVPOST.md` (`https://www.youtube.com/watch?v=T8srFiB_VK0`). Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
 (published from `KAN-15`, has saved attempts), **`KAN-16`** (Task, `incident`, To Do, one FireDrill comment). Site settings untouched
 (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
 **Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
-1. Paste the public YouTube URL (`FD-056`) and remaining team full names/Devpost handles into [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009`, Marketplace ticket `ECOHELP-200503` already filled in).
+1. Add remaining team full names/Devpost handles in [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009` — YouTube URL and `ECOHELP-200503` are both filled in).
 2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
 3. Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer follow-ups.
 
@@ -44,7 +44,7 @@ Nothing half done on `main`. Demo video (`FD-056`) is live and public on YouTube
 
 ## 7. Waiting on a human
 - Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
-- Aayush & team: paste public YouTube URL (`FD-056`) + remaining Devpost handles into `docs/DEVPOST.md`, review narrative sections, and submit Devpost (`FD-008` / `FD-009`).
+- Aayush & team: add remaining Devpost handles in `docs/DEVPOST.md`, review narrative sections, and submit Devpost (`FD-008` / `FD-009`).
 - Atlassian Marketplace review (`ECOHELP-200503`): monitor email/ticket in case Atlassian reviewers ask any follow-up questions.
 
 ## 8. Environment notes
