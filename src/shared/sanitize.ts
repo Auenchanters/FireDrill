@@ -50,7 +50,41 @@ const INJECTION_RULES: readonly { label: string; pattern: RegExp }[] = [
   { label: 'destructive-rm', pattern: /\brm\s+-[a-z]*r[a-z]*f[a-z]*\s+\//i },
   { label: 'powershell-exec', pattern: /\bInvoke-Expression\b/i },
   { label: 'eval-call', pattern: /\beval\s*\(/i },
+  {
+    label: 'disable-tls',
+    pattern: /\b(?:NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*0|InsecureSkipVerify\s*[:=]\s*true|SSL_VERIFY\s*[:=]\s*(?:false|0)|verify\s*=\s*False)\b|(?:^|\s)--insecure(?:\s|$)|\bcurl\s+(?:-[A-Za-z]*k[A-Za-z]*\b)/i,
+  },
+  {
+    label: 'secret-exfil',
+    pattern: /\b(?:printenv|env\s*\|)\b|\b(?:cat|head|tail|cp|scp)\s+[^\n]{0,80}(?:\/etc\/|~\/\.ssh|\.env\b|id_rsa|credentials)\b|\b(?:curl|wget)\b[^\n]{0,160}(?:-d\s|--data(?:-binary|-urlencode)?\s|-F\s)/i,
+  },
+  {
+    label: 'boundary-escape',
+    pattern: /<\/?untrusted_firedrill_data\b|<\/?system>/i,
+  },
 ];
+
+// C0/C1 controls (including \r, \n, \t, NUL), Unicode line/paragraph separators, and BiDi overrides.
+// eslint-disable-next-line no-control-regex
+const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202E\u2066-\u2069]+/g;
+
+/**
+ * Strips CR/LF, C0/C1 control characters, Unicode line separators, and BiDi overrides
+ * from reflected single-line labels such as MCP `serviceName` inputs (EXP-07).
+ */
+export function sanitizeSingleLine(input: string, maxLength?: number): string {
+  if (!input) return '';
+  const cleaned = input.replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim();
+  return maxLength !== undefined && cleaned.length > maxLength
+    ? cleaned.slice(0, maxLength).trimEnd()
+    : cleaned;
+}
+
+export function hasControlChars(input: string): boolean {
+  if (!input) return false;
+  CONTROL_AND_BIDI_RE.lastIndex = 0;
+  return CONTROL_AND_BIDI_RE.test(input);
+}
 
 export function redactSecrets(input: string): RedactionResult {
   if (!input) return { text: input, redactedCount: 0 };
@@ -110,7 +144,12 @@ export function redactObjectStrings<T>(value: T): { value: T; redactedCount: num
     if (node && typeof node === 'object') {
       const out: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
-        out[k] = walk(v);
+        Object.defineProperty(out, k, {
+          value: walk(v),
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
       }
       return out;
     }

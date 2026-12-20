@@ -1,4 +1,4 @@
-import { matchIncidents } from '../shared/matcher';
+import { capSymptomText, matchIncidents } from '../shared/matcher';
 import {
   claimLiveComment,
   getAllSettings,
@@ -82,7 +82,7 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
 
     const summary = issue.fields?.summary ?? '';
     const descText = adfToText(issue.fields?.description);
-    const symptomText = `${summary}\n${descText}`.trim();
+    const symptomText = capSymptomText(`${summary}\n${descText}`.trim());
     if (!symptomText) {
       await trace('skipped', 'empty_symptom');
       return;

@@ -1,7 +1,9 @@
 // Builds a draft drill from one resolved incident with fixed rules and no AI.
 // The draft only uses what the incident says (its symptoms, wrong move, verified fix, runbook and
 // services). validateScenario still decides if it is legal, and a person still publishes it.
+import { sanitizeSingleLine } from './sanitize';
 import type { DrillChoice, DrillNode, DrillScenario, DrillService, IncidentMemory } from './types';
+import { isReservedIdentifier, MAX_SERVICE_NAME_LENGTH } from './validate';
 
 export interface DraftSource {
   incident: IncidentMemory;
@@ -136,11 +138,20 @@ function mentions(text: string, name: string): boolean {
   return new RegExp(`(^|[^a-z0-9_-])${escapeRe(name)}($|[^a-z0-9_-])`, 'i').test(text);
 }
 
+function safeServiceName(raw: string | undefined): string {
+  const clean = sanitizeSingleLine(raw ?? '', MAX_SERVICE_NAME_LENGTH);
+  if (!clean || isReservedIdentifier(clean)) return '';
+  return clean;
+}
+
 /** "search-api depends on search-index and product-db." or "promo-service (depends on promo-redis, promo-db)." */
 export function parseServicesLine(line: string): { primary?: string; dependsOn: string[]; all: string[] } {
   const clean = stripEnd(line);
   const split = (s: string) =>
-    s.split(/,|\band\b|&/i).map((x) => stripEnd(x).replace(/^the\s+/i, '')).filter((x) => /^[\w.-]{2,40}$/.test(x));
+    s
+      .split(/,|\band\b|&/i)
+      .map((x) => stripEnd(x).replace(/^the\s+/i, ''))
+      .filter((x) => /^[\w.-]{2,40}$/.test(x) && !isReservedIdentifier(x));
   const dep = /^(.+?)\s+(?:depends|relies)\s+on\s+(.+)$/i.exec(clean)
     ?? /^(.+?)\s*\(\s*(?:depends|relies)\s+on\s+([^)]+)\)\s*$/i.exec(clean);
   if (dep) {
@@ -228,8 +239,10 @@ function buildServices(source: DraftSource, text: string, trap: string): {
   primary: string; services: DrillService[]; trapAffected: string[];
 } {
   const listed = parseServicesLine(firstLabeled(text, 'services'));
-  const known = (source.knownServices ?? []).filter((s) => s && s !== UNKNOWN_SERVICE);
-  const own = source.incident.service?.trim();
+  const known = (source.knownServices ?? [])
+    .map((s) => safeServiceName(s))
+    .filter((s) => s && s !== UNKNOWN_SERVICE);
+  const own = safeServiceName(source.incident.service);
   const mentioned = known.filter((s) => mentions(text, s));
   const primary =
     (own && own !== UNKNOWN_SERVICE ? own : '') || listed.primary || mentioned[0] || UNKNOWN_SERVICE;

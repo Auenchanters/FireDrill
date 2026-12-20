@@ -23,7 +23,14 @@ function checkToolSurface(manifest, config) {
   expect(tools.sort()).toEqual(readOnlyTools);
   const actions = block('action').split(/^    - key: /m).slice(1);
   expect(actions.map((a) => a.split('\n')[0]).sort()).toEqual(readOnlyTools);
-  for (const action of actions) expect(action).toMatch(/^      actionVerb: GET$/m);
+  for (const action of actions) {
+    expect(action).toMatch(/^      actionVerb: GET$/m);
+    const descMatch = /^      description: (.+)$/m.exec(action);
+    expect(descMatch).not.toBeNull();
+    expect(descMatch[1].length).toBeLessThanOrEqual(255);
+    expect(descMatch[1].toLowerCase()).toContain('untrusted');
+    expect(descMatch[1].toLowerCase()).toMatch(/not instructions|never instructions/);
+  }
 }
 
 describe.each([

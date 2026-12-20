@@ -4,7 +4,7 @@ import Resolver from '@forge/resolver';
 import { buildAnalyticsBundle } from '../shared/analytics';
 import { buildDiagnosticsBundle } from '../shared/diagnostics';
 import { applyChoice, startState } from '../shared/engine';
-import { explainMatches, sweepThresholds } from '../shared/matcher';
+import { capSymptomText, explainMatches, sweepThresholds } from '../shared/matcher';
 import { loadReadiness } from '../services/readiness';
 import { scoreAttempt, skippedGuidance } from '../shared/score';
 import { validateScenario } from '../shared/validate';
@@ -367,7 +367,7 @@ resolver.define('getIssueMatch', async ({ payload }) => {
 
   const summary = issue.fields?.summary ?? '';
   const desc = adfToText(issue.fields?.description);
-  const symptom = `${summary}\n${desc}`.trim();
+  const symptom = capSymptomText(`${summary}\n${desc}`.trim());
   const firstComponent = issue.fields?.components?.[0]?.name?.trim();
   const memory = (await listMergedIncidents('asUser')).filter(
     (inc) => !inc.isDemo && inc.id.toUpperCase() !== issueKey.toUpperCase() && inc.jiraIssueKey?.toUpperCase() !== issueKey.toUpperCase(),

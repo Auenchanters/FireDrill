@@ -2,6 +2,7 @@ import {
   formatActionOutput,
   formatRespondersSummary,
 } from '../shared/format';
+import { sanitizeSingleLine } from '../shared/sanitize';
 import { logEvent } from '../services/logger';
 import { loadReadiness } from '../services/readiness';
 
@@ -16,12 +17,9 @@ export async function handler(
 ): Promise<string> {
   const started = Date.now();
   try {
-    const serviceName = (
-      payload?.serviceName ??
-      payload?.inputs?.serviceName ??
-      ''
-    ).trim();
-    if (!serviceName || serviceName.length > 255) {
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
+    const serviceName = typeof rawServiceName === 'string' ? sanitizeSingleLine(rawServiceName) : '';
+    if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
       return "FireDrill couldn't find service responders because no serviceName was provided. Try passing a service name.";
     }
 
@@ -34,7 +32,7 @@ export async function handler(
       durationMs: Date.now() - started,
     });
     const text = formatRespondersSummary(result);
-    return formatActionOutput(text, result);
+    return formatActionOutput(text, result, { untrustedEvidence: true });
   } catch (err) {
     console.error('find-service-responders failed:', err);
     await logEvent({

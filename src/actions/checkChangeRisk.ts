@@ -1,5 +1,6 @@
 import { evaluateChangeRisk } from '../shared/changeRisk';
 import { formatActionOutput, formatChangeRiskSummary } from '../shared/format';
+import { sanitizeSingleLine } from '../shared/sanitize';
 import { listMergedIncidents } from '../services/incidents';
 import { logEvent } from '../services/logger';
 import { loadReadiness } from '../services/readiness';
@@ -22,8 +23,8 @@ export async function handler(
   const started = Date.now();
   try {
     const rawService = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
-    const serviceName = typeof rawService === 'string' ? rawService.trim() : '';
-    if (!serviceName || serviceName.length > 255) {
+    const serviceName = typeof rawService === 'string' ? sanitizeSingleLine(rawService) : '';
+    if (!serviceName || (typeof rawService === 'string' && rawService.trim().length > 255) || serviceName.length > 255) {
       return "FireDrill couldn't check change risk because no serviceName was provided. Try passing a service name.";
     }
 

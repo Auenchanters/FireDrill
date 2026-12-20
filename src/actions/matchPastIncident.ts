@@ -3,7 +3,7 @@ import {
   formatMatchPastIncidentText,
   usableMatches,
 } from '../shared/format';
-import { matchIncidents } from '../shared/matcher';
+import { MAX_SYMPTOM_CHARS, matchIncidents } from '../shared/matcher';
 import { listMergedIncidents } from '../services/incidents';
 import { logEvent } from '../services/logger';
 
@@ -16,7 +16,7 @@ export async function handler(payload: MatchPayload): Promise<string> {
   const started = Date.now();
   try {
     const symptom = (payload?.symptom ?? payload?.inputs?.symptom ?? '').trim();
-    if (symptom.length > 16000) return 'Shorten the symptom to at most 16,000 characters.';
+    if (symptom.length > MAX_SYMPTOM_CHARS) return 'Shorten the symptom to at most 16,000 characters.';
     if (!symptom) {
       return "FireDrill couldn't match past incidents because no error or symptom was provided. Try passing a symptom like an error name or service name.";
     }

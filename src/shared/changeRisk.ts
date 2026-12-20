@@ -1,7 +1,8 @@
 // Pure pre-flight code-review risk engine for the `check-change-risk` read-only MCP tool.
 // Zero @forge/* or DOM imports.
 import { usableMatches } from './format';
-import { matchIncidents, normalise } from './matcher';
+import { capSymptomText, matchIncidents, normalise } from './matcher';
+import { sanitizeSingleLine } from './sanitize';
 import type { IncidentMemory, MatchResult, ServiceReadiness } from './types';
 
 export type ChangeRiskLevel = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -68,10 +69,10 @@ export function evaluateChangeRisk(
   readiness: ServiceReadiness | null,
   isSampleOnly: boolean,
 ): ChangeRiskResult {
-  const service = input.serviceName.trim();
+  const service = sanitizeSingleLine(input.serviceName, 255);
   const pathTokens = tokenizePaths(input.changedPaths);
   const diffText = (input.diffSummary ?? '').trim();
-  const query = [service, pathTokens, diffText].filter(Boolean).join(' ').trim();
+  const query = capSymptomText([service, pathTokens, diffText].filter(Boolean).join(' ').trim());
 
   const scored = query
     ? usableMatches(matchIncidents(query, memory, { service, limit: 3 }))

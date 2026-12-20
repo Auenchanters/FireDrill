@@ -2,6 +2,7 @@ import {
   formatActionOutput,
   formatRunbookSummary,
 } from '../shared/format';
+import { sanitizeSingleLine } from '../shared/sanitize';
 import { findConfluencePage } from '../services/confluence';
 import { filterVisibleDrills, sampleSource } from '../services/access';
 import { getAllSettings, listDrills } from '../services/db';
@@ -17,12 +18,9 @@ interface RunbookPayload {
 export async function handler(payload: RunbookPayload): Promise<string> {
   const started = Date.now();
   try {
-    const serviceName = (
-      payload?.serviceName ??
-      payload?.inputs?.serviceName ??
-      ''
-    ).trim();
-    if (!serviceName || serviceName.length > 255) {
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
+    const serviceName = typeof rawServiceName === 'string' ? sanitizeSingleLine(rawServiceName) : '';
+    if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
       return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
     }
 

@@ -33,9 +33,29 @@ const ISO_TS_RE =
 const CLOCK_TS_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
 const PURE_NUMBER_RE = /^\d+$/;
 const HEX_6_PLUS_RE = /^[0-9a-f]{8,}$/i;
-const THREE_DIGITS_RE = /(?:\D*\d){3,}/;
 const ERROR_TOKEN_RE = /\b(?:\w+(?:error|exception)|oomkilled|crashloopbackoff|econnrefused|etimedout)\b/gi;
 const GENERIC = new Set(['error', 'errors', 'after', 'before', 'failed', 'api', 'service', 'http', 'during', 'normal', 'new', 'when', 'all', 'user', 'users', 'getting', 'partner']);
+
+/** Upper bound on symptom/incident text passed into the matcher to keep CPU linear and bounded (EXP-01). */
+export const MAX_SYMPTOM_CHARS = 16_000;
+
+export function capSymptomText(text: string, maxChars: number = MAX_SYMPTOM_CHARS): string {
+  if (!text) return '';
+  return text.length > maxChars ? text.slice(0, maxChars) : text;
+}
+
+/** O(n) digit check replacing catastrophic-backtracking regex `/(?:\D*\d){3,}/` (EXP-01). */
+function hasThreeOrMoreDigits(token: string): boolean {
+  let digits = 0;
+  for (let i = 0; i < token.length; i += 1) {
+    const code = token.charCodeAt(i);
+    if (code >= 48 && code <= 57) {
+      digits += 1;
+      if (digits >= 3) return true;
+    }
+  }
+  return false;
+}
 
 // Normalize common operational inflections without rewriting arbitrary identifiers.
 const forms: Record<string, string> = {
@@ -47,13 +67,37 @@ const forms: Record<string, string> = {
 };
 const canonical = (term: string) => Object.hasOwn(forms, term) ? forms[term] : term;
 
+function isUpper(code: number): boolean {
+  return code >= 65 && code <= 90;
+}
+
+function isLower(code: number): boolean {
+  return code >= 97 && code <= 122;
+}
+
+function isDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+/** Strictly O(n) camelCase/acronym splitter with zero regex backtracking. */
 function splitCamelCase(token: string): string[] {
-  if (!/[A-Z]/.test(token)) return [token];
-  return token
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .split(/\s+/)
-    .filter(Boolean);
+  if (!token) return [];
+  const parts: string[] = [];
+  let start = 0;
+  for (let i = 1; i < token.length; i += 1) {
+    const curr = token.charCodeAt(i);
+    if (!isUpper(curr)) continue;
+    const prev = token.charCodeAt(i - 1);
+    const splitAfterLowerOrDigit = isLower(prev) || isDigit(prev);
+    const splitBeforeAcronymEnd =
+      isUpper(prev) && i + 1 < token.length && isLower(token.charCodeAt(i + 1));
+    if (splitAfterLowerOrDigit || splitBeforeAcronymEnd) {
+      parts.push(token.slice(start, i));
+      start = i;
+    }
+  }
+  parts.push(token.slice(start));
+  return parts;
 }
 
 function shouldKeepToken(token: string): boolean {
@@ -62,14 +106,15 @@ function shouldKeepToken(token: string): boolean {
   if (/^(?:[45]\d{2}|\d{4,5}|x509|sha256|p999)$/.test(token)) return true;
   if (PURE_NUMBER_RE.test(token)) return false;
   if (HEX_6_PLUS_RE.test(token)) return false;
-  if (THREE_DIGITS_RE.test(token)) return false;
+  if (hasThreeOrMoreDigits(token)) return false;
   return true;
 }
 
 export function normalise(text: string): string[] {
   if (!text) return [];
+  const bounded = capSymptomText(text);
 
-  const cleaned = text
+  const cleaned = bounded
     .replace(UUID_RE, ' ')
     .replace(ISO_TS_RE, ' ')
     .replace(CLOCK_TS_RE, ' ')
@@ -231,17 +276,19 @@ function scoreCandidates(
   const limit = opts?.limit ?? 3;
   if (limit <= 0) return [];
 
-  const queryTokens = normalise(symptom);
+  const boundedSymptom = capSymptomText(symptom);
+  const queryTokens = normalise(boundedSymptom);
   const queryTf = termFrequencies(queryTokens);
 
   // Alerts repeat service names, titles and boilerplate. Reuse work only inside
   // this call, so no Jira text or caller permissions survive across requests.
   const parsed = new Map<string, string[]>();
   function tokens(text: string) {
-    let value = parsed.get(text);
+    const bounded = capSymptomText(text);
+    let value = parsed.get(bounded);
     if (!value) {
-      value = normalise(text).map(canonical);
-      parsed.set(text, value);
+      value = normalise(bounded).map(canonical);
+      parsed.set(bounded, value);
     }
     return value;
   }
@@ -264,9 +311,9 @@ function scoreCandidates(
   const idf = (term: string) => weights.get(term) ?? unknownWeight;
 
   const queryVec = buildTfIdfVector(queryTf, idf);
-  const queryWords = new Set(symptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
+  const queryWords = new Set(boundedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
   const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
-  const errorTokens = new Set(symptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
+  const errorTokens = new Set(boundedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
 
   const explanations: MatchExplanation[] = [];
 
@@ -301,7 +348,7 @@ function scoreCandidates(
     const matchedErrorTokens = errorTokens.size > 0
       ? Array.from(
           new Set(
-            ((inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
+            (capSymptomText(inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
               .filter(tok => errorTokens.has(tok)),
           ),
         )
