@@ -13,27 +13,33 @@ import { BlastMap } from '../warroom/BlastMap';
 
 interface ScenarioStudioProps {
   initialDrill?: DrillScenario | null;
+  initialService?: string | null;
   onSaved: (drillId: string, title: string) => Promise<void>;
   onClose: () => void;
 }
 
-function makeStarterScenario(): DrillScenario {
+function makeStarterScenario(initialService?: string | null): DrillScenario {
+  const svc = initialService?.trim() && /^[a-z0-9][a-z0-9._-]{0,59}$/i.test(initialService.trim())
+    ? initialService.trim()
+    : 'edge-api';
   const createdAt = new Date().toISOString();
   const res = buildCustomScenario(
     {
-      title: 'Cache latency spike after config deploy',
-      serviceName: 'edge-api',
+      title: svc === 'edge-api'
+        ? 'Cache latency spike after config deploy'
+        : `${svc}: latency spike after config deploy`,
+      serviceName: svc,
       severity: 'Sev-2',
       targetMttrMinutes: 10,
-      alertText: 'edge-api p95 latency climbed to 3.2s with timeout errors spiking',
+      alertText: `${svc} p95 latency climbed to 3.2s with timeout errors spiking`,
       symptoms: 'Connection pool saturated after retry policy update',
       cause: 'Retries fired in lockstep without backoff jitter',
       wrongMove: 'Restarted primary-db under load, dropping active writes',
       trapAffectedServices: ['primary-db', 'orders-worker'],
       verifiedFix: 'Enable retry jitter and cap retry attempts to 2',
-      runbookRef: 'RB-edge-api',
+      runbookRef: `RB-${svc}`,
       services: [
-        { name: 'edge-api', dependsOn: ['cache-redis', 'primary-db'] },
+        { name: svc, dependsOn: ['cache-redis', 'primary-db'] },
         { name: 'cache-redis', dependsOn: [] },
         { name: 'primary-db', dependsOn: [] },
         { name: 'orders-worker', dependsOn: ['primary-db'] },
@@ -45,12 +51,12 @@ function makeStarterScenario(): DrillScenario {
   throw new Error('Starter scenario failed validation.');
 }
 
-export function ScenarioStudio({ initialDrill, onSaved, onClose }: ScenarioStudioProps) {
-  const [pane, setPane] = useState<'paste' | 'details' | 'decisions'>(initialDrill ? 'details' : 'paste');
+export function ScenarioStudio({ initialDrill, initialService, onSaved, onClose }: ScenarioStudioProps) {
+  const [pane, setPane] = useState<'paste' | 'details' | 'decisions'>(initialDrill || initialService ? 'details' : 'paste');
   const [scenario, setScenario] = useState<DrillScenario>(() =>
     initialDrill
       ? JSON.parse(JSON.stringify({ ...initialDrill, drillId: 'DRILL-000', status: 'draft', createdBy: 'human', sampleSource: true }))
-      : makeStarterScenario(),
+      : makeStarterScenario(initialService),
   );
   const [pasteText, setPasteText] = useState('');
   const [pasteNote, setPasteNote] = useState<string | null>(null);
@@ -372,14 +378,26 @@ export function ScenarioStudio({ initialDrill, onSaved, onClose }: ScenarioStudi
               ['paste', '1. Quick paste'],
               ['details', '2. Details & services'],
               ['decisions', '3. Decisions & outcomes'],
-            ] as const).map(([key, label]) => (
+            ] as const).map(([key, label], idx, tabs) => (
               <button
                 key={key}
+                id={`studio-tab-${key}`}
                 type="button"
                 role="tab"
                 aria-selected={pane === key}
+                aria-controls={`studio-panel-${key}`}
+                tabIndex={pane === key ? 0 : -1}
                 className={`fd-btn${pane === key ? ' fd-btn-primary' : ''}`}
                 onClick={() => setPane(key)}
+                onKeyDown={(e) => {
+                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                  const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : idx + step;
+                  if (target === idx || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                  e.preventDefault();
+                  const [next] = tabs[(target + tabs.length) % tabs.length];
+                  setPane(next);
+                  document.getElementById(`studio-tab-${next}`)?.focus();
+                }}
               >
                 {label}
               </button>
@@ -387,7 +405,7 @@ export function ScenarioStudio({ initialDrill, onSaved, onClose }: ScenarioStudi
           </div>
 
           {pane === 'paste' && (
-            <div className="fd-studio-pane">
+            <div id="studio-panel-paste" role="tabpanel" aria-labelledby="studio-tab-paste" className="fd-studio-pane">
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ fontWeight: 600, fontSize: 13 }}>Paste logs, Slack thread, or outage description</span>
                 <textarea
@@ -411,7 +429,7 @@ export function ScenarioStudio({ initialDrill, onSaved, onClose }: ScenarioStudi
           )}
 
           {pane === 'details' && (
-            <div className="fd-studio-pane">
+            <div id="studio-panel-details" role="tabpanel" aria-labelledby="studio-tab-details" className="fd-studio-pane">
               <label className="fd-studio-field">
                 <span>Drill title</span>
                 <input
@@ -562,7 +580,7 @@ export function ScenarioStudio({ initialDrill, onSaved, onClose }: ScenarioStudi
           )}
 
           {pane === 'decisions' && (
-            <div className="fd-studio-pane">
+            <div id="studio-panel-decisions" role="tabpanel" aria-labelledby="studio-tab-decisions" className="fd-studio-pane">
               <div className="fd-actions" style={{ justifyContent: 'space-between' }}>
                 <strong>Decision nodes ({nodeIds.length}/6)</strong>
                 <button type="button" className="fd-btn" disabled={nodeIds.length >= 6} onClick={addNode}>

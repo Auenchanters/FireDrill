@@ -11,12 +11,12 @@ that isn't in one of those.
 Anything still unchecked means deleting or changing the text it names.
 
 - [x] **Install link** verified 18 Dec IST on `firedrill-au.atlassian.net` (Jira + Confluence, Distribution link installation `5157055e-a885-4ba5-aa2b-dfc41c84e23d`, auto-upgraded to Judge `production` `v3.6.0` on 20 Dec IST with `FX-001`–`FX-024`, ElevenLabs × Blender UI redesign, and `61fec51` security hardening): first-run SQL migrations (`v007a`–`v009b`), `fireflies.webm` intro (`HTTP 206`), **FireDrill** navigation title, Settings + Matcher Lab + Diagnostics (`v006` upgrade retention), Readiness + Risk Heatmaps (`85+ / 90 days`), real incident draft & publish (`KAN-3` → `DRILL-104`), and real-match Issue Panel (`KAN-4` → `KAN-3` `100/100` + `Start related drill` `DRILL-104`) verified live with 0 `forge logs -e production` errors; clean-site first-run Onboarding → `DRILL-101` walkthrough also passed via this exact signed link, and 20 Dec full judge walkthrough on `chowdharyapoorv26txg` (`KAN-15` → `DRILL-104` → `KAN-16`) passed with 0 console errors.
-- [x] **Your own incident → drill, no AI (FD-059)**, verified live 14 Dec on `firedrill-au.atlassian.net` (Judge `development` `v3.6.0`, demo data cleared): Bug `KAN-3` (`Done`) → **Turn into drill** (no AI) → `DRILL-104` (green validator ticks, Preview, Publish) → Play clean path (score `100`) → same-project follow-up `KAN-4` received 1 automatic Live Mode comment (`KAN-3` 93%, `DRILL-104`) + FireDrill issue panel match; **Turn into drill** from `KAN-3`'s issue panel also verified. Re-verified on FD-062 `v3.11.0` dev (`PLAT-33512` → `DRILL-105` inline preview, `Open in Jira`, Publish, Retire) and `v3.2.0` prod (`KAN-3` → `DRILL-104` → `KAN-4`, 18 Dec IST). (Prior Rovo proof on 13 Dec: `PLAT-33510` → `DRILL-104` → `100` → `PLAT-33511`.)
+- [x] **Your own incident → drill, no AI (FD-059)**, verified live 14 Dec on `firedrill-au.atlassian.net` (Judge `development` `v3.6.0`, demo data cleared): Bug `KAN-3` (`Done`) → **Create draft** (no AI) → `DRILL-104` (green validator ticks, Preview, Publish) → Play clean path (score `100`) → same-project follow-up `KAN-4` received 1 automatic Live Mode comment (`KAN-3` 93%, `DRILL-104`) + FireDrill issue panel match; **Create draft** from `KAN-3`'s issue panel also verified. Re-verified on FD-062 `v3.11.0` dev (`PLAT-33512` → `DRILL-105` inline preview, `Open in Jira`, Publish, Retire) and `v3.2.0` prod (`KAN-3` → `DRILL-104` → `KAN-4`, 18 Dec IST). (Prior Rovo proof on 13 Dec: `PLAT-33510` → `DRILL-104` → `100` → `PLAT-33511`.)
 - [x] **Teamwork Graph (V7)** returned a real person (13 Dec, `one-atlas-lyot.atlassian.net`, `v3.5.0`: `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` × 5; re-verified 18 Dec on `v3.11.0` `one-atlas-snol`: `{ issues: 1, responders: 1, errors: 0 }`).
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [x] **Marketplace** review-ticket link is in ([`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503) · listing `https://marketplace.atlassian.com/apps/3864066550`, submitted 20 Dec IST for free Jira-only `v2.4.0` build `2004000`, `pending approval`, install links disabled).
-- [x] Confirm the test count against CI on the submitted revision (384 passing across 35 files on both editions after `61fec51`).
+- [x] Confirm the test count against CI on the submitted revision (388 passing across 36 files on both editions, plus 104 Playwright smoke checks and 24 axe-core WCAG 2.1 AA scans).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
 
@@ -56,14 +56,17 @@ built from a team's own incidents.
 FireDrill is a flight simulator for on-call engineers, and for the leads who get them ready.
 
 - **Play an outage.** An alert fires and the clock runs. Checks reveal clues. Wrong moves spread the outage to other services
-  on the service dependency map. The results explain each deduction and the recovery time.
-- **Build drills from your own incidents.** Pick a resolved Jira incident and choose **Create draft**. FireDrill reads
-  what went wrong and what fixed it, from the incident and its linked Confluence postmortem, and builds a three-step drill
-  with fixed rules. No AI service is involved. Our validator checks the draft, and a person reviews and publishes it.
-- **Recall the fix.** When enabled, a matching real incident prompts a single comment directing readers to the issue panel.
-  The panel and read-only MCP tools show advice within the reader's access.
-- **See which services are ready.** Readiness counts listed responders who scored 85+ in the last 90 days. It never ranks
-  individual people.
+  on the interactive `@xyflow/react` service dependency map. The debrief shows your exact **Visual Path-Diff** against the
+  fastest clean path, optional **Hard Mode** replay, Markdown export, and realistic/outdated feedback voting.
+- **Build drills from your own incidents—or from scratch.** Pick a resolved Jira incident and choose **Create draft**
+  (fixed deterministic rules read the issue and linked Confluence postmortem with zero AI), or open **Custom Scenario Studio**
+  to paste outage notes, edit decisions with live topology validation, and import/export **Drills-as-Code** JSON.
+- **Recall the fix & check pre-flight change risk.** When enabled, a matching real incident prompts a single comment
+  (scoped by threshold and optional project-key allowlist) directing readers to the issue panel. Coding agents connect over
+  OAuth 2.1 to **five read-only MCP tools** (including `check-change-risk`), all framed against prompt injection.
+- **See which services are ready.** Readiness counts listed responders who scored 85+ in the last 90 days alongside
+  **three blame-free Risk Heatmaps** (Coverage Decay, Incident Risk Quadrant, Dependency Fragility & Runbook Footguns),
+  an in-app **Matcher Lab** (Score X-Ray + threshold sweep), and **Diagnostics & Agent Radar**. It never ranks individuals.
 
 It surfaces the right knowledge at the right moment, so engineers and their coding agents can ship with confidence.
 
@@ -78,8 +81,9 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator and matcher are plain TypeScript. The suite has 384 automated tests,
-including one that plays the whole judge walkthrough against a simulated Jira and an in-memory SQL database.
+draft can be played. The drill engine, draft builder, scoring, validator, linear O(n) matcher, change-risk evaluator, analytics
+heatmaps, and secret sanitizer are pure TypeScript. The suite has **388 automated tests across 36 files**, **104 Playwright smoke checks**,
+and **24 axe-core WCAG 2.1 AA scans**, including end-to-end multi-user walkthroughs against a simulated Jira and SQLite database.
 
 ## Challenges we ran into
 

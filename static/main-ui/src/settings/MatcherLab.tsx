@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { highlightTokens, type MatchExplanation } from '@shared/matcher';
 import { listIncidentIssues, simulateMatch } from '../lib/api';
 import type { SimulateMatchResponse } from '../lib/types';
@@ -75,6 +75,9 @@ export function MatcherLab({ threshold, demoMode }: MatcherLabProps) {
   const [symptom, setSymptom] = useState('');
   const [service, setService] = useState('');
   const [includeSamples, setIncludeSamples] = useState(demoMode);
+  useEffect(() => {
+    setIncludeSamples(demoMode);
+  }, [demoMode]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SimulateMatchResponse | null>(null);

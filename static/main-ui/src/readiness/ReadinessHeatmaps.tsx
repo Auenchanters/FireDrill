@@ -67,8 +67,8 @@ export function ReadinessHeatmaps({
   const maxIncidents = Math.max(1, ...analytics.riskQuadrant.map((p) => p.incidentCount));
   const svgW = 460;
   const svgH = 220;
-  const padL = 44;
-  const padR = 20;
+  const padL = 48;
+  const padR = 28;
   const padT = 18;
   const padB = 34;
   const plotW = svgW - padL - padR;
@@ -130,11 +130,13 @@ export function ReadinessHeatmaps({
                             <button
                               type="button"
                               className={`hm-cell ${heatClass(cell.count, total, cell.stale)}`}
-                              aria-label={`${row.service}, ${cell.label}: ${cell.count} of ${total} responders (${pct}%). Open drills.`}
                               onClick={() => onOpenLibrary(row.service)}
                             >
                               <strong>{cell.count}</strong>
                               <span>{pct}%</span>
+                              <span className="fd-sr-only">
+                                {` — ${row.service}, ${cell.label} (${cell.count} of ${total} responders). Open drills.`}
+                              </span>
                             </button>
                           </td>
                         );
@@ -166,7 +168,7 @@ export function ReadinessHeatmaps({
             <svg
               className="hm-quadrant-svg"
               viewBox={`0 0 ${svgW} ${svgH}`}
-              role="img"
+              role="group"
               aria-label={`Risk quadrant across ${analytics.riskQuadrant.length} services.`}
             >
               {/* Top-left "Drill now" highlight zone (readiness < 60, upper half) */}
@@ -204,6 +206,8 @@ export function ReadinessHeatmaps({
                 const cy = padT + plotH - (pt.incidentCount / maxIncidents) * (plotH - 16) - 8;
                 const r = Math.min(13, 5 + pt.publishedDrillCount * 2);
                 const labelY = cy - r - 4 < padT + 12 ? cy + r + 12 : cy - r - 4;
+                const labelAnchor = xPct >= 82 ? 'end' : xPct <= 18 ? 'start' : 'middle';
+                const labelX = xPct >= 82 ? cx + r : xPct <= 18 ? Math.max(padL + 4, cx - r) : cx;
                 return (
                   <g
                     key={`${pt.service}-${idx}`}
@@ -221,7 +225,7 @@ export function ReadinessHeatmaps({
                   >
                     <title>{`${pt.service} — ${pt.incidentCount} incidents, ${pt.readinessPct ?? 'N/A'}% ready (${QUADRANT_LABEL[pt.quadrant]})`}</title>
                     <circle cx={cx} cy={cy} r={r} />
-                    <text x={cx} y={labelY} textAnchor="middle" className="hm-dot-label">
+                    <text x={labelX} y={labelY} textAnchor={labelAnchor} className="hm-dot-label">
                       {pt.service}
                     </text>
                   </g>
@@ -267,7 +271,14 @@ export function ReadinessHeatmaps({
                     {dep.drillPresenceCount} {dep.drillPresenceCount === 1 ? 'drill' : 'drills'} · {dep.trapBlastCount} trap {dep.trapBlastCount === 1 ? 'link' : 'links'} · {dep.observedDownHits} observed down {dep.observedDownHits === 1 ? 'hit' : 'hits'}
                   </span>
                 </div>
-                <div className="hm-bar-track" aria-label={`${dep.dependency} fragility score ${dep.fragilityScore} of 100`}>
+                <div
+                  className="hm-bar-track"
+                  role="progressbar"
+                  aria-valuenow={dep.fragilityScore}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label={`${dep.dependency} fragility score ${dep.fragilityScore} of 100`}
+                >
                   <span className="hm-bar-fill" style={{ width: `${Math.max(4, dep.fragilityScore)}%` }} />
                 </div>
               </div>

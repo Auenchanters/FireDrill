@@ -43,6 +43,7 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
   const [libraryFilter, setLibraryFilter] = useState('');
   const [openPicker, setOpenPicker] = useState(false);
   const [openStudio, setOpenStudio] = useState(false);
+  const [studioService, setStudioService] = useState<string | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -238,6 +239,7 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   }}
                   onBuildCustom={() => {
                     void markOnboarded();
+                    setStudioService(null);
                     setOpenStudio(true);
                     setTab('library');
                   }}
@@ -277,6 +279,7 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   openPicker={openPicker}
                   onPickerOpened={() => setOpenPicker(false)}
                   openStudio={openStudio}
+                  studioService={studioService}
                   onStudioOpened={() => setOpenStudio(false)}
                   canManage={settings?.canManage === true}
                   key={settings?.demoMode ? 'demo' : 'site'}
@@ -323,8 +326,9 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                     setOpenPicker(true);
                     setTab('library');
                   }}
-                  onBuildCustomDrill={() => {
+                  onBuildCustomDrill={(service) => {
                     setLibraryFilter('');
+                    setStudioService(service ?? null);
                     setOpenStudio(true);
                     setTab('library');
                   }}

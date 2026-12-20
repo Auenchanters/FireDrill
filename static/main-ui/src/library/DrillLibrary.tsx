@@ -20,6 +20,7 @@ interface DrillLibraryProps {
   openPicker: boolean;
   onPickerOpened: () => void;
   openStudio?: boolean;
+  studioService?: string | null;
   onStudioOpened?: () => void;
   drills: DrillScenario[];
   loading: boolean;
@@ -67,6 +68,7 @@ export function DrillLibrary({
   openPicker,
   onPickerOpened,
   openStudio = false,
+  studioService = null,
   onStudioOpened,
   drills,
   loading,
@@ -94,6 +96,7 @@ export function DrillLibrary({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
   const [studioSeed, setStudioSeed] = useState<DrillScenario | null>(null);
+  const [activeStudioService, setActiveStudioService] = useState<string | null>(null);
   const [copiedJsonId, setCopiedJsonId] = useState<string | null>(null);
   const [facet, setFacet] = useState<'all' | 'published' | 'draft' | 'jira' | 'custom' | 'sample' | 'flagged'>('all');
   const [sevFilter, setSevFilter] = useState<'all' | 'Sev-1' | 'Sev-2' | 'Sev-3'>('all');
@@ -243,10 +246,11 @@ export function DrillLibrary({
   useEffect(() => {
     if (!openStudio || !canManage) return;
     setStudioSeed(null);
+    setActiveStudioService(studioService ?? null);
     setStudioOpen(true);
     setPickerOpen(false);
     onStudioOpened?.();
-  }, [openStudio, canManage]);
+  }, [openStudio, canManage, studioService]);
 
   function toggleIncidentPicker() {
     setTypedKey('');
@@ -413,11 +417,14 @@ export function DrillLibrary({
 
       {canManage && studioOpen && (
         <ScenarioStudio
+          key={studioSeed?.drillId ?? activeStudioService ?? 'starter'}
           initialDrill={studioSeed}
-          onClose={() => { setStudioOpen(false); setStudioSeed(null); }}
+          initialService={activeStudioService}
+          onClose={() => { setStudioOpen(false); setStudioSeed(null); setActiveStudioService(null); }}
           onSaved={async (drillId, title) => {
             setStudioOpen(false);
             setStudioSeed(null);
+            setActiveStudioService(null);
             onFilter('');
             setInfoMsg(`Custom draft ${drillId} (${title}) saved. Preview and review it before publishing.`);
             await onRefresh();

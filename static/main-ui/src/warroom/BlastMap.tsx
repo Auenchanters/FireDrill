@@ -88,7 +88,7 @@ export function BlastMap({
   const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
 
   return (
-    <div className="bm-panel" aria-label="Service dependencies">
+    <section className="bm-panel" aria-label="Service dependencies">
       <div className="bm-heading">
         <h3>
           <Icon name="network" size={15} /> Service dependencies
@@ -139,6 +139,6 @@ export function BlastMap({
         <summary>Service details</summary>
         {serviceList}
       </details>
-    </div>
+    </section>
   );
 }

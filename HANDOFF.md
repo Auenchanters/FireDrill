@@ -1,8 +1,9 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~22:32 IST · Pratun · deployed & live-verified merged `main` (`FX-001`–`FX-024` + `61fec51` security hardening + cold-start SQL migration bootstrap fix) across all Forge targets · **384/384 tests green** (35 files, both editions), `0` npm audit vulns, `forge lint` (`0` issues on both editions), `Runs on Atlassian` eligible on all targets.
-- **Live deployments (20 Dec, Pratun):**
+21 Dec 2026, ~00:45 IST · Utkarsh (Antigravity) · audited all branches, fixed CI & audit findings, refreshed dark-mode listing + `FX` screenshots, and synchronized `README.md` and docs for both AI and human judges · **388/388 tests green** (36 files, both editions), `0` npm audit vulns, `16/16` Forge AST linters (`0` issues on both editions), `104/104` Playwright smoke (`0` console errors), `24/24` axe-core WCAG 2.1 AA scans (`0` violations), `13/13` listing checks OK.
+- **Branch audit:** `main` already includes `feat/fx-plan` (PR #2 `d56a087`), the shipped ElevenLabs × Blender UI redesign (`37cc496`), and `61fec51` security hardening. `feat/elevenlabs-blender-ui` (superseded parallel draft) and `claude/firedrill-admin-guard` (superseded optional admin setting) were intentionally NOT merged to avoid regressions.
+- **Live deployments (20 Dec, Pratun — note: minor UI/ARIA & `getFeedbackSummary` visibility fixes below will ship in the final post-pentest deploy):**
   - Judge `development` **`v3.16.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; all 4 tabs + `FX` features live-verified on `one-atlas-snol`).
   - Judge `production` **`v3.6.0`** (`firedrill-au`, `chowdharyapoorv26txg` `Up-to-date`; live-verified on `firedrill-au` across Simulation, Library, Readiness + Risk Heatmaps, Settings + Matcher Lab + Diagnostics, and `KAN-4` Issue Panel — first-run SQL migrations `v007a`–`v009b` completed with 0 timeout banners, 0 console errors, 0 `forge logs -e production` errors, and `5/5` Teamwork Graph lookups `errors: 0`).
   - Marketplace `production` **`v2.7.0`** (`8fba85a1-...`, `Not sharing`, 0 installs, 0 new scopes, `Runs on Atlassian` eligible). Local `manifest.yml` restored to Judge.
@@ -15,6 +16,11 @@ Hold backend & UI freeze on `main` (`v3.6.0` / `v2.7.0`) and finish the last sub
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
+- **21 Dec · Utkarsh (Antigravity · `FD-008` / QA & Judge Readiness):**
+  - Audited all remote branches and fast-forwarded local `main`; ran full dual-edition verification + fresh-context AI & human judge audit.
+  - Fixed GitHub Actions CI (`test/shared/security-hardening.test.ts` EXP-01 cold-JIT timing, `.github/workflows/ci.yml` `permissions: contents: read`, `.github/workflows/handoff-bot.yml` `set -o pipefail`).
+  - Fixed real bugs & ARIA issues: `api.ts` `'getIssueMatches'` → `'getIssueMatch'` typo (+ `test/tooling/resolver-keys.test.mjs`), caller-visibility scoping on `getFeedbackSummary` (`src/resolvers/index.ts` + integration test), `DiagnosticsPanel` → `ScenarioStudio` service pre-fill, `MatcherLab` `demoMode` sync, `ReadinessHeatmaps` WCAG 2.5.3 + quadrant clipping + progressbar/group ARIA, `BlastMap` landmark, `ScenarioStudio` keyboard tablist, and expanded `scripts/a11y-scan.mjs` from 16 to **24** WCAG scans (`0` violations).
+  - Refreshed all dark-mode listing captures (`docs/listing/*.png`, updated `mcp.html` to 5-tool framed view), re-rendered `docs/img/architecture.svg` + `architecture.png` (`1920×1160`), added `FX` showcase captures (`docs/img/shots/*.png`), and synchronized `README.md`, `SECURITY.md`, `docs/MCP.md`, `docs/DEVPOST.md`, `docs/LISTING.md`, `docs/VIDEO.md`, `docs/privacy.html`, and `AGENTS.md`.
 - **20 Dec · Pratun (`FD-005` / `FD-006` / `FD-007` / `FD-008`):**
   - Deployed merged `main` (`FX-001`–`FX-024` + `61fec51` EXP-01/03/04/07 hardening) across Judge `dev` (`v3.16.0`), Judge `prod` (`v3.6.0`), and Marketplace `prod` (`v2.7.0`); restored Judge locally (`384/384` tests on both editions, `0` audit vulns, `0` `forge lint` issues, `Runs on Atlassian` eligible).
   - Caught & fixed a cold-start 25 s Forge timeout during first-run `v007a`–`v009b` SQL migrations (`static/main-ui/src/ProjectApp.tsx`: warm `getSettings()` sequentially before parallel `listDrills()`/`getReadiness()`; `static/main-ui/src/lib/api.ts`: one silent retry on Forge timeout for read-only bootstrap resolvers). Verified zero-timeout first-run migration and all 5 surfaces live on `firedrill-au.atlassian.net` (`v3.5.0` & `v3.6.0`, 0 `forge logs -e production` errors).
@@ -27,10 +33,10 @@ Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.m
 Nothing half done on `main`. All merged features + security hardening are deployed and live-verified (`v3.16.0` / `v3.6.0` / `v2.7.0`). Demo video (`FD-056`) is live and linked in `docs/DEVPOST.md`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`**, **`DRILL-104`**, **`KAN-16`** (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
-**Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
-1. Add remaining team full names/Devpost handles in [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009` — YouTube URL and `ECOHELP-200503` are both filled in).
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.16.0` (Satwik) + quick live MCP check of 5th tool `check-change-risk` (`pravardhan26` `v3.16.0`).
-3. Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer follow-ups.
+1. Land teammate's remaining ethical-hacking security push on `main`, then run one final `deploy:judge` + `deploy:marketplace` so live Forge targets include the `getFeedbackSummary` visibility scoping, `getIssueMatch` retry fix, and `FX` UI/ARIA polish.
+2. Add remaining team full names/Devpost handles in [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009` — YouTube URL and `ECOHELP-200503` are both filled in).
+3. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` (Satwik) + quick live MCP check of 5th tool `check-change-risk` (`pravardhan26`).
+4. Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer follow-ups.
 
 ## 6. Decisions and facts learned
 - **Cold-start SQL migrations:** `ProjectApp` now fetches `getSettings()` sequentially before `listDrills()`/`getReadiness()`, and read-only bootstrap resolvers silently retry once on a 25 s Forge cold-start timeout — preventing 3-way Forge SQL migration lock contention on fresh or upgraded sites.

@@ -48,7 +48,7 @@ const RETRYABLE_BOOTSTRAP_RESOLVERS = new Set([
   'getSettings',
   'listDrills',
   'getReadiness',
-  'getIssueMatches',
+  'getIssueMatch',
 ]);
 
 function isColdStartTimeout(err: unknown): boolean {

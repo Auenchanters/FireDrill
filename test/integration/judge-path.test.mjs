@@ -1208,5 +1208,28 @@ describe('judge walkthrough, end to end', () => {
       const summaries = await call('getFeedbackSummary', { targetKind: 'drill' });
       expect(summaries.find((s) => s.targetId === 'DRILL-101')?.needsReview).toBe(true);
     });
+
+    it('scopes getFeedbackSummary by caller visibility so restricted issue keys and drills never leak', async () => {
+      world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
+      const restricted = createBug(101, summary, { project: 'PRIVATE', done: true, body: description });
+      const drafted = await call('draftDrillFromIncident', { issueKey: restricted });
+      expect(drafted.ok).toBe(true);
+      await call('publishDrill', { drillId: drafted.drillId });
+
+      await call('submitFeedback', {
+        targetKind: 'drill', targetId: drafted.drillId, vote: -1, reason: 'outdated',
+      });
+      await call('submitFeedback', {
+        targetKind: 'match', targetId: restricted, vote: 1, reason: 'helpful',
+      });
+
+      const ownerAll = await call('getFeedbackSummary', {});
+      expect(ownerAll.map((s) => s.targetId)).toContain(drafted.drillId);
+      expect(ownerAll.map((s) => s.targetId)).toContain(restricted);
+
+      const otherAll = await caller.run('player-2', () => call('getFeedbackSummary', {}, 'player-2'));
+      expect(otherAll.map((s) => s.targetId)).not.toContain(drafted.drillId);
+      expect(otherAll.map((s) => s.targetId)).not.toContain(restricted);
+    });
   });
 });

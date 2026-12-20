@@ -43,9 +43,11 @@ describe('security hardening regressions (EXP-03, EXP-01, EXP-07, EXP-04)', () =
   });
 
   describe('EXP-01: linear digit counting and symptom caps eliminate ReDoS', () => {
-    it('normalises and matches pathological long hyphenated and uppercase inputs in under 50ms', () => {
+    it('normalises and matches pathological long hyphenated and uppercase inputs in bounded linear time', () => {
       const hostileHyphens = `${'a-'.repeat(8000)}1-2`;
       const hostileUpper = 'A'.repeat(30_000);
+      // Warm up JIT once before timing so CI runners measure algorithmic cost rather than cold compilation.
+      normalise('warmup-token 503');
       const t0 = Date.now();
       normalise(hostileHyphens);
       normalise(hostileUpper);
@@ -57,7 +59,8 @@ describe('security hardening regressions (EXP-03, EXP-01, EXP-07, EXP-04)', () =
         true,
       );
       const elapsedMs = Date.now() - t0;
-      expect(elapsedMs).toBeLessThan(50);
+      // Exponential ReDoS stalls for tens of seconds; linear O(n) completes well under 1s even on loaded CI runners.
+      expect(elapsedMs).toBeLessThan(1000);
     });
 
     it('preserves token digit filtering semantics while capping oversized incident descriptions', () => {

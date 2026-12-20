@@ -525,7 +525,25 @@ resolver.define('getFeedbackSummary', async ({ payload }) => {
   if (kind !== undefined && (typeof kind !== 'string' || !VALID_FEEDBACK_KINDS.has(kind as FeedbackTargetKind))) {
     throw new Error('Invalid feedback target kind.');
   }
-  return listFeedbackSummaries(kind as FeedbackTargetKind | undefined);
+  const targetKind = kind as FeedbackTargetKind | undefined;
+  const rows = await listFeedbackSummaries(targetKind);
+  if (rows.length === 0) return rows;
+
+  const needDrills = rows.some((r) => r.targetKind === 'drill');
+  const needMatches = rows.some((r) => r.targetKind === 'match');
+  const [visibleDrillRows, visibleIncidentRows] = await Promise.all([
+    needDrills ? listDrills() : Promise.resolve([]),
+    needMatches ? listMergedIncidents('asUser') : Promise.resolve([]),
+  ]);
+  const allowedDrillIds = new Set(visibleDrillRows.map((d) => d.drillId));
+  const allowedMatchIds = new Set<string>();
+  for (const inc of visibleIncidentRows) {
+    allowedMatchIds.add(inc.id);
+    if (inc.jiraIssueKey) allowedMatchIds.add(inc.jiraIssueKey);
+  }
+  return rows.filter((r) =>
+    r.targetKind === 'drill' ? allowedDrillIds.has(r.targetId) : allowedMatchIds.has(r.targetId),
+  );
 });
 
 resolver.define('getSettings', async () => {

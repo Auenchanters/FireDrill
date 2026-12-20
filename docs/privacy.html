@@ -62,15 +62,16 @@
   <body>
     <main>
       <h1>FireDrill — Privacy Policy</h1>
-      <p class="meta">Last updated 16 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
+      <p class="meta">Last updated 20 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
 
       <div class="card">
         <p>
-          <strong>In short:</strong> FireDrill runs entirely on Atlassian Forge. Your drills, drill attempts and
-          incident notes are stored in Forge SQL inside Atlassian's cloud. The app sends no data to any server
-          outside Atlassian — there are no external services, no analytics and no tracking. The only personal
-          data it records is the Atlassian account ID of each person who played a drill. Drill text can also name
-          colleagues. It does not collect email addresses. Nothing is ever sold or used for marketing.
+          <strong>In short:</strong> FireDrill runs entirely on Atlassian Forge. Your drills, drill attempts,
+          incident notes, and local non-PII operational diagnostics are stored in Forge SQL inside Atlassian's cloud.
+          The app sends no data to any server outside Atlassian — there are no external services, no third-party
+          analytics, and no cross-site tracking. The only personal data it records is the Atlassian account ID of each
+          person who played a drill. Drill text can also name colleagues. It does not collect email addresses.
+          Nothing is ever sold or used for marketing.
         </p>
       </div>
 
@@ -80,8 +81,8 @@
         <tr>
           <th>Drills</th>
           <td>Drill title, service name, the scenario itself (steps, choices, clues, blast effects), its status
-            (draft or published), whether it came from the demo set, the draft builder or a person (a label, not an identity),
-            and the ID of the incident it came from.</td>
+            (draft, published, or retired), whether it came from the demo set, the draft builder, or Custom Scenario Studio
+            (a label, not an identity), and the ID of the incident it came from.</td>
         </tr>
         <tr>
           <th>Drill attempts</th>
@@ -101,8 +102,14 @@
         </tr>
         <tr>
           <th>Settings</th>
-          <td>Your choices for how an incident is recognised (issue type and label), the match threshold for live
-            mode, and whether demo data and the welcome message are on.</td>
+          <td>Your choices for how an incident is recognised (issue type and label), the match threshold and optional
+            project-key allowlist for live mode, and whether demo data and the welcome message are on.</td>
+        </tr>
+        <tr>
+          <th>Operational diagnostics &amp; feedback</th>
+          <td>Aggregated local operational records (MCP tool hit/miss latency, Live Mode skip reasons, admin audit actions,
+            and drill/match helpfulness votes) stored inside your site's Forge SQL with an installation-salted hash
+            (<code>actor_hash</code>), zero raw incident text, and automatic pruning after 90 days or 5,000 rows.</td>
         </tr>
       </table>
       <p>
@@ -158,9 +165,9 @@
       <h2>Nothing leaves Atlassian</h2>
       <p>
         FireDrill has no servers of its own. All code runs in Atlassian's Forge runtime and all data is stored by
-        Atlassian. The app makes no network requests to non-Atlassian hosts, and it contains no analytics,
-        telemetry, advertising or tracking of any kind. No data is sold, shared with third parties or used to
-        market anything to you.
+        Atlassian. The app makes no network requests to non-Atlassian hosts, and it contains no external analytics,
+        third-party telemetry, advertising, or tracking of any kind. Local operational diagnostics stay inside your
+        site's Forge SQL. No data is sold, shared with third parties, or used to market anything to you.
       </p>
       <p>
         Data residency, encryption in transit and at rest, and backups are handled by the Atlassian Forge
@@ -192,7 +199,7 @@
           period so an accidental uninstall can be reversed, and then destroys it. See
           <a href="https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/">Data
           lifecycle for Forge-hosted storage</a>.</li>
-        <li><strong>Clear demo data</strong>, in the app's Settings tab, removes everything the demo seeder
+        <li><strong>Remove sample data</strong>, in the app's Settings tab or Drill library, removes everything the demo seeder
           created, at any time. Attempts people made on demo drills stay.</li>
         <li>Removing FireDrill's data never changes the Jira issues it came from.</li>
       </ul>
