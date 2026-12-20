@@ -236,6 +236,8 @@ export async function getJiraIssue(
   issueKey: string,
   mode: AuthMode = 'asUser',
 ): Promise<JiraIssueLike | null> {
+  // Forge route blocks path chars but lets control chars through; validate the key here too.
+  if (!validIssueKey(issueKey)) return null;
   try {
     const fields =
       'summary,description,issuetype,labels,components,assignee,status,created,resolutiondate';
@@ -253,6 +255,7 @@ export async function getJiraIssue(
 
 /** Web addresses linked to an issue, including its Confluence pages. */
 export async function getLinkedUrls(issueKey: string, mode: AuthMode = 'asUser'): Promise<string[]> {
+  if (!validIssueKey(issueKey)) return [];
   try {
     const res = await getClient(mode).requestJira(
       route`/rest/api/3/issue/${issueKey}/remotelink`,
@@ -390,6 +393,7 @@ export async function postJiraComment(
   text: string,
   mode: AuthMode = 'asApp',
 ): Promise<boolean> {
+  if (!validIssueKey(issueKey)) return false;
   try {
     const res = await getClient(mode).requestJira(
       route`/rest/api/3/issue/${issueKey}/comment`,

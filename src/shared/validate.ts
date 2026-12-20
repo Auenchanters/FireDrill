@@ -42,6 +42,43 @@ const VALID_STATUSES = new Set(['draft', 'published', 'retired']);
 const VALID_CREATED_BY = new Set(['demo', 'template', 'human', 'rovo']);
 // nextDrillId keeps counting past DRILL-9999; the database column holds up to 10 digits.
 const DRILL_ID_RE = /^DRILL-\d{3,10}$/;
+// Property names that would collide with Object.prototype members when a drill's
+// service or node names are used as object keys (EXP-04). Kept lowercase because
+// isReservedName() normalises candidates with .trim().toLowerCase().
+const RESERVED_NAMES = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
+const MAX_CHOICE_ID_CHARS = 100;
+const MAX_TITLE_CHARS = 300;
+const MAX_SERVICE_NAME_CHARS = 200;
+const MAX_INCIDENT_ID_CHARS = 100;
+const MAX_NODE_ID_CHARS = 100;
+const MAX_CREATED_AT_CHARS = 64;
+const MAX_RUNBOOK_REF_CHARS = 4000;
+const MAX_ALERT_TIME_CHARS = 40;
+const MAX_ALERT_TEXT_CHARS = 2000;
+const MAX_SUMMARY_CHARS = 8000;
+const MAX_SERVICES = 50;
+const MAX_DEPENDS_ON = 20;
+const MAX_CHOICE_LABEL_CHARS = 90;
+const MAX_CHOICE_MESSAGE_CHARS = 280;
+const MAX_NODE_PROMPT_CHARS = 240;
+
+export function isReservedName(name: string): boolean {
+  return RESERVED_NAMES.has(name.trim().toLowerCase());
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,21 +99,25 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
   }
 
   let shapeOk = true;
-  const reqString = (field: string) => {
-    if (!isNonEmptyString(input[field])) {
+  const reqString = (field: string, maxLen?: number) => {
+    const val = input[field];
+    if (!isNonEmptyString(val)) {
       errors.push(`Field '${field}' is required and must be a non-empty string.`);
+      shapeOk = false;
+    } else if (maxLen !== undefined && val.length > maxLen) {
+      errors.push(`Field '${field}' exceeds ${maxLen} characters.`);
       shapeOk = false;
     }
   };
 
   reqString('drillId');
-  reqString('title');
-  reqString('serviceName');
-  reqString('sourceIncidentId');
-  reqString('startNodeId');
+  reqString('title', MAX_TITLE_CHARS);
+  reqString('serviceName', MAX_SERVICE_NAME_CHARS);
+  reqString('sourceIncidentId', MAX_INCIDENT_ID_CHARS);
+  reqString('startNodeId', MAX_NODE_ID_CHARS);
   reqString('verifiedFixSummary');
   reqString('doNotRepeatWarning');
-  reqString('createdAt');
+  reqString('createdAt', MAX_CREATED_AT_CHARS);
 
   if (
     typeof input.targetMttrMinutes !== 'number' ||
@@ -90,7 +131,13 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
     errors.push("Field 'services' must be an array.");
     shapeOk = false;
   } else {
-    input.services.forEach((svc, idx) => {
+    if (input.services.length > MAX_SERVICES) {
+      errors.push(
+        `Field 'services' exceeds ${MAX_SERVICES} services (found ${input.services.length}).`,
+      );
+      shapeOk = false;
+    }
+    input.services.slice(0, MAX_SERVICES).forEach((svc, idx) => {
       if (
         !isRecord(svc) ||
         !isNonEmptyString(svc.name) ||
@@ -100,12 +147,29 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
           `Service at index ${idx} must have a non-empty 'name' and a 'dependsOn' string array.`,
         );
         shapeOk = false;
+      } else {
+        if (svc.name.length > MAX_SERVICE_NAME_CHARS) {
+          errors.push(
+            `Service at index ${idx}: 'name' exceeds ${MAX_SERVICE_NAME_CHARS} characters.`,
+          );
+          shapeOk = false;
+        }
+        if (svc.dependsOn.length > MAX_DEPENDS_ON) {
+          errors.push(
+            `Service at index ${idx}: 'dependsOn' exceeds ${MAX_DEPENDS_ON} entries (found ${svc.dependsOn.length}).`,
+          );
+          shapeOk = false;
+        }
       }
     });
   }
-
   if (!isStringArray(input.initialDegraded)) {
     errors.push("Field 'initialDegraded' must be an array of service names.");
+    shapeOk = false;
+  } else if (input.initialDegraded.length > MAX_SERVICES) {
+    errors.push(
+      `Field 'initialDegraded' exceeds ${MAX_SERVICES} entries (found ${input.initialDegraded.length}).`,
+    );
     shapeOk = false;
   }
 
@@ -123,15 +187,27 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
     if (!isNonEmptyString(input.alert.time)) {
       errors.push("Field 'alert.time' must be a non-empty string.");
       shapeOk = false;
+    } else if (input.alert.time.length > MAX_ALERT_TIME_CHARS) {
+      errors.push(`Field 'alert.time' exceeds ${MAX_ALERT_TIME_CHARS} characters.`);
+      shapeOk = false;
     }
     if (!isNonEmptyString(input.alert.text)) {
       errors.push("Field 'alert.text' must be a non-empty string.");
+      shapeOk = false;
+    } else if (input.alert.text.length > MAX_ALERT_TEXT_CHARS) {
+      errors.push(`Field 'alert.text' exceeds ${MAX_ALERT_TEXT_CHARS} characters.`);
       shapeOk = false;
     }
   }
 
   if (input.runbookRef !== undefined && typeof input.runbookRef !== 'string') {
     errors.push("Field 'runbookRef' must be a string when provided.");
+    shapeOk = false;
+  } else if (
+    typeof input.runbookRef === 'string' &&
+    input.runbookRef.length > MAX_RUNBOOK_REF_CHARS
+  ) {
+    errors.push(`Field 'runbookRef' exceeds ${MAX_RUNBOOK_REF_CHARS} characters.`);
     shapeOk = false;
   }
 
@@ -156,7 +232,12 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
     errors.push("Field 'nodes' must be an object mapping nodeIds to nodes.");
     shapeOk = false;
   } else {
-    for (const [key, node] of Object.entries(input.nodes)) {
+    const nodeEntries = Object.entries(input.nodes);
+    if (nodeEntries.length > 50) {
+      errors.push(`Field 'nodes' exceeds 50 entries (found ${nodeEntries.length}).`);
+      shapeOk = false;
+    }
+    for (const [key, node] of nodeEntries.slice(0, 50)) {
       if (!isRecord(node)) {
         errors.push(`Node '${key}' must be an object.`);
         shapeOk = false;
@@ -164,6 +245,9 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
       }
       if (!isNonEmptyString(node.nodeId)) {
         errors.push(`Node '${key}' must have a non-empty string 'nodeId'.`);
+        shapeOk = false;
+      } else if (node.nodeId.length > MAX_NODE_ID_CHARS) {
+        errors.push(`Node '${key}': 'nodeId' exceeds ${MAX_NODE_ID_CHARS} characters.`);
         shapeOk = false;
       }
       if (!isNonEmptyString(node.prompt)) {
@@ -174,7 +258,11 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
         errors.push(`Node '${key}' must have a 'choices' array.`);
         shapeOk = false;
       } else {
-        node.choices.forEach((choice, idx) => {
+        if (node.choices.length > 20) {
+          errors.push(`Node '${key}': 'choices' exceeds 20 entries (found ${node.choices.length}).`);
+          shapeOk = false;
+        }
+        node.choices.slice(0, 20).forEach((choice, idx) => {
           if (!isRecord(choice)) {
             errors.push(`Node ${key} choice at index ${idx} must be an object.`);
             shapeOk = false;
@@ -182,6 +270,11 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
           }
           if (!isNonEmptyString(choice.id)) {
             errors.push(`Node ${key} choice at index ${idx} must have a non-empty 'id'.`);
+            shapeOk = false;
+          } else if (choice.id.length > MAX_CHOICE_ID_CHARS) {
+            errors.push(
+              `Node ${key} choice at index ${idx}: 'id' exceeds ${MAX_CHOICE_ID_CHARS} characters.`,
+            );
             shapeOk = false;
           }
           if (!isNonEmptyString(choice.label)) {
@@ -215,6 +308,11 @@ function checkShape(input: unknown, errors: string[]): input is DrillScenario {
           if (!isStringArray(choice.affectedServices)) {
             errors.push(
               `Node ${key} choice ${String(choice.id ?? idx)}: 'affectedServices' must be a string array.`,
+            );
+            shapeOk = false;
+          } else if (choice.affectedServices.length > MAX_SERVICES) {
+            errors.push(
+              `Node ${key} choice ${String(choice.id ?? idx)}: 'affectedServices' exceeds ${MAX_SERVICES} entries.`,
             );
             shapeOk = false;
           }
@@ -401,14 +499,14 @@ function validateChoiceRules(
     );
   }
 
-  if (choice.label.length > 90) {
+  if (choice.label.length > MAX_CHOICE_LABEL_CHARS) {
     errors.push(
-      `Node ${nodeKey} choice ${choice.id}: label exceeds 90 characters (${choice.label.length}).`,
+      `Node ${nodeKey} choice ${choice.id}: label exceeds ${MAX_CHOICE_LABEL_CHARS} characters (${choice.label.length}).`,
     );
   }
-  if (choice.clueOrBlastMessage.length > 280) {
+  if (choice.clueOrBlastMessage.length > MAX_CHOICE_MESSAGE_CHARS) {
     errors.push(
-      `Node ${nodeKey} choice ${choice.id}: clueOrBlastMessage exceeds 280 characters (${choice.clueOrBlastMessage.length}).`,
+      `Node ${nodeKey} choice ${choice.id}: clueOrBlastMessage exceeds ${MAX_CHOICE_MESSAGE_CHARS} characters (${choice.clueOrBlastMessage.length}).`,
     );
   }
 }
@@ -438,9 +536,19 @@ export function validateScenario(input: unknown): ValidationResult {
     errors.push('createdAt must be an ISO timestamp.');
   }
   for (const key of ['verifiedFixSummary', 'doNotRepeatWarning'] as const) {
-    if (scenario[key].length > 8000) errors.push(`${key} exceeds 8000 characters.`);
+    if (scenario[key].length > MAX_SUMMARY_CHARS) {
+      errors.push(`${key} exceeds ${MAX_SUMMARY_CHARS} characters.`);
+    }
   }
   const serviceNames = new Set(scenario.services.map((s) => s.name));
+  for (const svc of scenario.services) {
+    if (isReservedName(svc.name)) {
+      errors.push(`Service name '${svc.name}' is a reserved property name.`);
+    }
+  }
+  for (const key of Object.keys(scenario.nodes)) {
+    if (isReservedName(key)) errors.push(`Node key '${key}' is a reserved property name.`);
+  }
   if (!serviceNames.has(scenario.serviceName)) errors.push('serviceName must name a service in services.');
   if (isReservedIdentifier(scenario.serviceName)) {
     errors.push(`serviceName '${scenario.serviceName}' is a reserved identifier and is not allowed.`);
@@ -499,9 +607,9 @@ export function validateScenario(input: unknown): ValidationResult {
     }
     const labels = new Set(node.choices.map(c => c.label.trim().toLowerCase().replace(/\s+/g, ' ')));
     if (labels.size !== node.choices.length) errors.push(`Node ${key}: duplicate choice labels.`);
-    if (node.prompt.length > 240) {
+    if (node.prompt.length > MAX_NODE_PROMPT_CHARS) {
       errors.push(
-        `Node ${key}: prompt exceeds 240 characters (${node.prompt.length}).`,
+        `Node ${key}: prompt exceeds ${MAX_NODE_PROMPT_CHARS} characters (${node.prompt.length}).`,
       );
     }
     if (node.choices.length < 2 || node.choices.length > 4) {

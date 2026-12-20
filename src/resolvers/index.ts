@@ -4,6 +4,7 @@ import Resolver from '@forge/resolver';
 import { buildAnalyticsBundle } from '../shared/analytics';
 import { buildDiagnosticsBundle } from '../shared/diagnostics';
 import { applyChoice, startState } from '../shared/engine';
+import { capSymptom, matchIncidents } from '../shared/matcher';
 import { capSymptomText, explainMatches, sweepThresholds } from '../shared/matcher';
 import { loadReadiness } from '../services/readiness';
 import { scoreAttempt, skippedGuidance } from '../shared/score';
@@ -102,7 +103,7 @@ function extractAppId(): string | undefined {
   }
 }
 
-resolver.define('getContextInfo', async ({ context }) => {
+define('getContextInfo', async ({ context }) => {
   const settings = await getAllSettings();
   const ext = (context.extension ?? {}) as {
     issue?: { key?: string };
@@ -118,9 +119,7 @@ resolver.define('getContextInfo', async ({ context }) => {
   };
 });
 
-// Policy (SECURITY.md): non-admins may list and preview source-checked published and draft
-// drills; retired drills are strictly admin-only.
-resolver.define('listDrills', async ({ payload }) => {
+define('listDrills', async ({ payload }) => {
   const p = (payload ?? {}) as { status?: DrillScenario['status']; service?: string };
   if (p.status === 'retired') await requireAdmin();
   if (p.status !== undefined && !['draft', 'published', 'retired'].includes(p.status)) throw new Error('Invalid drill status.');
@@ -128,6 +127,8 @@ resolver.define('listDrills', async ({ payload }) => {
   return listDrills({ status: p.status, service: p.service });
 });
 
+define('getDrill', async ({ payload }) => {
+  const { drillId } = (payload ?? {}) as { drillId: string };
 resolver.define('getDrill', async ({ payload }) => {
   const { drillId } = (payload ?? {}) as { drillId?: unknown };
   if (typeof drillId !== 'string' || drillId.length > 64) {
@@ -141,7 +142,7 @@ resolver.define('getDrill', async ({ payload }) => {
 });
 
 // Return identifiers, never caller-supplied URLs. Recheck visibility at click time.
-resolver.define('resolveSource', async ({ payload }) => {
+define('resolveSource', async ({ payload }) => {
   const p = (payload ?? {}) as { kind?: string; issueKey?: string; drillId?: string };
   if (p.kind === 'issue' && validIssueKey(p.issueKey)) {
     const issue = await getJiraIssue(p.issueKey, 'asUser');
@@ -161,7 +162,7 @@ resolver.define('resolveSource', async ({ payload }) => {
   return { kind: 'page', id: page.id };
 });
 
-resolver.define('startAttempt', async ({ payload }) => {
+define('startAttempt', async ({ payload }) => {
   const { drillId } = (payload ?? {}) as { drillId: string };
   const drill = await getDrill(drillId);
   if (!drill) {
@@ -170,7 +171,7 @@ resolver.define('startAttempt', async ({ payload }) => {
   return startState(drill);
 });
 
-resolver.define('choose', async ({ payload }) => {
+define('choose', async ({ payload }) => {
   const { drillId, state, choiceId } = (payload ?? {}) as {
     drillId: string;
     state: PlayState;
@@ -184,6 +185,8 @@ resolver.define('choose', async ({ payload }) => {
   return replay(drill, state, choiceId);
 });
 
+define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
+  const { drillId, state, preview } = (payload ?? {}) as {
 resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
   const { drillId, state, preview, attemptKey } = (payload ?? {}) as {
     preview?: boolean;
@@ -256,6 +259,8 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
 });
 
 // Bring your own incident: builds a draft from the incident's own text, with no AI. A person publishes it.
+define('draftDrillFromIncident', async ({ payload }) => {
+  await requireAdmin();
 resolver.define('draftDrillFromIncident', async ({ payload, context }) => {
   const { issueKey } = (payload ?? {}) as { issueKey?: string };
   await requireAdminAudited('draftDrillFromIncident', context.accountId, typeof issueKey === 'string' ? issueKey : undefined);
@@ -271,6 +276,8 @@ resolver.define('draftDrillFromIncident', async ({ payload, context }) => {
   return result;
 });
 
+define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
+  await requireAdmin();
 resolver.define('saveCustomDrill', async ({ payload, context }) => {
   await requireAdminAudited('saveCustomDrill', context.accountId);
   const { scenario, replaceSourceId } = (payload ?? {}) as {
@@ -323,6 +330,9 @@ resolver.define('publishDrill', async ({ payload, context }): Promise<{ ok: bool
   return { ok };
 });
 
+define('retireDrill', async ({ payload }) => {
+  await requireAdmin();
+  const drill = await getDrill((payload as { drillId?: string } | undefined)?.drillId);
 resolver.define('retireDrill', async ({ payload, context }) => {
   const drillId = (payload as { drillId?: string } | undefined)?.drillId;
   await requireAdminAudited('retireDrill', context.accountId, drillId);
@@ -339,12 +349,13 @@ resolver.define('retireDrill', async ({ payload, context }) => {
   return { ok };
 });
 
-resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
+define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
   const { service } = (payload ?? {}) as { service?: string };
   if (service !== undefined && (typeof service !== 'string' || service.length > 255)) throw new Error('Invalid service.');
   return loadReadiness(service, context.cloudId);
 });
 
+define('getIssueMatch', async ({ payload }) => {
 resolver.define('getAnalytics', async ({ context }) => {
   const [readinessRows, drills, incidents] = await Promise.all([
     loadReadiness(undefined, context.cloudId),
@@ -366,6 +377,9 @@ resolver.define('getIssueMatch', async ({ payload }) => {
   }
 
   const summary = issue.fields?.summary ?? '';
+  // Descriptions are attacker-editable: cap them like the MCP tool does (EXP-01).
+  const desc = capSymptom(adfToText(issue.fields?.description));
+  const symptom = `${summary}\n${desc}`.trim();
   const desc = adfToText(issue.fields?.description);
   const symptom = capSymptomText(`${summary}\n${desc}`.trim());
   const firstComponent = issue.fields?.components?.[0]?.name?.trim();
@@ -438,6 +452,14 @@ resolver.define('loadDemoDrills', async ({ context }) => {
   return res;
 });
 
+define('loadDemoDrills', async () => {
+  await requireAdmin();
+  return loadDemo();
+});
+
+define('clearDemo', async () => {
+  await requireAdmin();
+  return clearDemo();
 resolver.define('clearDemo', async ({ context }) => {
   await requireAdminAudited('clearDemo', context.accountId);
   const res = await clearDemo();
@@ -546,7 +568,7 @@ resolver.define('getFeedbackSummary', async ({ payload }) => {
   );
 });
 
-resolver.define('getSettings', async () => {
+define('getSettings', async () => {
   const [settings, issueTypes, canManage] = await Promise.all([
     getAllSettings(),
     getSiteIssueTypes('asUser'),
@@ -565,6 +587,8 @@ resolver.define('getSettings', async () => {
   };
 });
 
+define('saveSettings', async ({ payload }) => {
+  await requireAdmin();
 resolver.define('saveSettings', async ({ payload, context }) => {
   await requireAdminAudited('saveSettings', context.accountId);
   const p = (payload ?? {}) as {
@@ -635,7 +659,7 @@ resolver.define('saveSettings', async ({ payload, context }) => {
   return { ok: true };
 });
 
-resolver.define('listIncidentIssues', async () => {
+define('listIncidentIssues', async () => {
   const settings = await getAllSettings();
   const jiraIssues = await listRecentIncidentIssues(settings, 'asUser');
   if (jiraIssues.length > 0 || !settings.demoMode) {

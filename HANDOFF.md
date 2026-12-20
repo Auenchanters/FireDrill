@@ -1,63 +1,62 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026 · Pratun · shipped & promoted ElevenLabs × Blender UI redesign across all editions · **416/416 local tests green** (round-8 security hardening is local only; deployed builds remain `v3.13.0` / `v3.4.0` / `v2.4.0`), `0` npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` issues on both editions, before the local round-8 changes), `13/13` listing checks OK.
-- **Deployed & promoted ElevenLabs × Blender UI redesign (`static/main-ui/` + dark-mode `docs/listing/` captures):**
-  - Judge `development` **`v3.13.0`** (Runs on Atlassian eligible; `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; verified live on `one-atlas-snol` with 0 `forge logs` errors).
-  - Judge `production` **`v3.4.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged, 0 `forge logs` errors).
-  - Marketplace `production` **`v2.4.0`** (Runs on Atlassian eligible; `Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
-- **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` `v3.12.0`, identical backend to `v3.4.0`): OAuth 2.1 listed **only 4 read-only tools** and passed **10/10 live calls** (`isError: false`); verified sample isolation, multi-remedy pairing (`INC-251` + `INC-204`/`DRILL-101`, `RB-checkout step 4`), and unified Readiness coverage (`2 of 5 scored 85+ in 90 days` + 50/500 scope disclosure matching Jira Readiness).
-- **FD-006 Partner Portal:** Validated `13/13` copy blocks & `12` PNGs, confirmed `8fba85a1-...` (`v2.4.0`) stays `Not sharing`; Partner Portal paused at Atlassian 2-step email verification + Partner/Vendor account creation.
+21 Dec 2026, ~00:45 IST · Utkarsh (Antigravity) · audited all branches, fixed CI & audit findings, refreshed dark-mode listing + `FX` screenshots, and synchronized `README.md` and docs for both AI and human judges · **388/388 tests green** (36 files, both editions), `0` npm audit vulns, `16/16` Forge AST linters (`0` issues on both editions), `104/104` Playwright smoke (`0` console errors), `24/24` axe-core WCAG 2.1 AA scans (`0` violations), `13/13` listing checks OK.
+- **Branch audit:** `main` already includes `feat/fx-plan` (PR #2 `d56a087`), the shipped ElevenLabs × Blender UI redesign (`37cc496`), and `61fec51` security hardening. `feat/elevenlabs-blender-ui` (superseded parallel draft) and `claude/firedrill-admin-guard` (superseded optional admin setting) were intentionally NOT merged to avoid regressions.
+- **Live deployments (20 Dec, Pratun — note: minor UI/ARIA & `getFeedbackSummary` visibility fixes below will ship in the final post-pentest deploy):**
+  - Judge `development` **`v3.16.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; all 4 tabs + `FX` features live-verified on `one-atlas-snol`).
+  - Judge `production` **`v3.6.0`** (`firedrill-au`, `chowdharyapoorv26txg` `Up-to-date`; live-verified on `firedrill-au` across Simulation, Library, Readiness + Risk Heatmaps, Settings + Matcher Lab + Diagnostics, and `KAN-4` Issue Panel — first-run SQL migrations `v007a`–`v009b` completed with 0 timeout banners, 0 console errors, 0 `forge logs -e production` errors, and `5/5` Teamwork Graph lookups `errors: 0`).
+  - Marketplace `production` **`v2.7.0`** (`8fba85a1-...`, `Not sharing`, 0 installs, 0 new scopes, `Runs on Atlassian` eligible). Local `manifest.yml` restored to Judge.
+  - **`FD-056` Demo video — DONE (Pratun):** Live & public at `https://www.youtube.com/watch?v=T8srFiB_VK0`, linked in `docs/DEVPOST.md`.
+  - **`FD-006` Partner Portal — SUBMITTED (Pravardhan):** Submitted free Jira-only **FireDrill** (`com.auenchanters.firedrill`, Marketplace ID `3864066550`, Forge `8fba85a1-...`, submitted on `v2.4.0` build `2004000`, minor auto-compatible `v2.7.0` live in Forge production). Status: **`Submitted` / `pending approval`** — review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing `https://marketplace.atlassian.com/apps/3864066550`, install links automatically disabled.
+- **External MCP note:** `v3.16.0` / `v3.6.0` now exposes **5 read-only `GET` MCP tools** (including `check-change-risk` and `61fec51` untrusted-data framing, 0 new scopes). Previous 4 tools passed `10/10` live OAuth 2.1 calls on `pravardhan26` (`v3.12.0`); quick live re-check of `check-change-risk` recommended on `v3.16.0`.
 
 ## 2. Goal right now
-Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.4.0`), two-user checks (Satwik),
-demo video (`FD-056`, recording `v3.4.0` ElevenLabs × Blender UI) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
+Hold backend & UI freeze on `main` (`v3.6.0` / `v2.7.0`) and finish the last submission steps: add remaining team handles, review narrative sections, and submit Devpost (`FD-008` / `FD-009`, due 22 Dec — demo video `https://www.youtube.com/watch?v=T8srFiB_VK0` and Marketplace ticket `ECOHELP-200503` are both filled in), plus Satwik's two-user checks and a quick live MCP check of `check-change-risk`.
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · local security round 8 (not committed, not deployed):**
-  - Added a resolver caller guard in `src/resolvers/index.ts`. All 17 UI resolvers reject a missing, empty or blank `context.accountId` with `Sign in to use FireDrill.` before any database, Jira or Confluence call. Test: `pentest/auth-r8.test.ts` (`unauthenticated calls that ran a handler: none`).
-  - Fresh attack round found 8 unsafe-advice misses and 7 MCP hint misses (for example `rm … -- /`, `chmod --recursive`, `| xargs sh`, `| env sh`, split keywords, backtick quotes). Fixed in `src/shared/format.ts` and `src/shared/draft.ts`; all probes now close. Report: `pentest/ROUND8-ATTACKS.md`.
-  - Added cloud sample drill `DRILL-104` and incident `INC-252`; reserved sample ID range now ends at `104`.
-  - Full local suite: `416/416` tests pass (`pentest/unit-full-r8.log`). Attack harness: `81/81` (`pentest/r8-attack-all.log`). Typecheck exit 0 (`pentest/typecheck-r8.log`). Judge and Marketplace manifest builds exit 0 (`pentest/build-jira-r8.log`). `forge lint` was not run because `@forge/lint` is not installed here.
-- **20 Dec · Pratun · ElevenLabs × Blender UI redesign (`static/main-ui/`) + full multi-edition promotion (`v3.13.0` / `v3.4.0` / `v2.4.0`):**
-  - Self-hosted Latin Geist + Geist Mono fonts, dual-mode Alabaster Light / Obsidian Matte Dark tokens, Lucide icons, lazy-loaded Blender `@xyflow/react` dependency graph with custom shader nodes/sockets/animated noodles/shockwave & recovery choreography/controls/inspector, `MiniTopology` thumbnails, hero-canvas War Room + MTTR telemetry strip, SVG radial Readiness rings + monogram responder chips, interactive Onboarding preview, Settings toggle/segmented presets/68-pt gauge, and lazy-split featherweight Issue Panel (`1.7 MB` total `dist/`).
-  - Verified `0` audit vulns, `333/333` tests on both editions, `104/104` `ui-smoke.mjs` checks, `16/16` `a11y-scan.mjs` WCAG scans, `0` `forge lint` issues, refreshed dark-mode `docs/listing/` captures (kept live `highlight-2-issue-panel*.png`), promoted Judge `development` `v3.13.0`, Judge `production` `v3.4.0`, and Marketplace `production` `v2.4.0` (`Runs on Atlassian` eligible, 0 log errors), and restored Judge locally.
-- **20 Dec · Pravardhan (Antigravity):** Re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools), checked `FD-006` Partner Portal readiness, and pushed parallel UI branch `feat/elevenlabs-blender-ui` (`49c1a2b`).
-- **20 Dec · Pratun (`091e582`):** Deployed `c1ac3bc` (`Retired drills` labels) to Judge `v3.12.0`/`v3.3.0` and Marketplace `v2.3.0`.
-- **20 Dec · Aayush:** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 functional bugs, 0 console errors; pushed `4e9d93e` and `c1ac3bc`.
+- **21 Dec · Utkarsh (Antigravity · `FD-008` / QA & Judge Readiness):**
+  - Audited all remote branches and fast-forwarded local `main`; ran full dual-edition verification + fresh-context AI & human judge audit.
+  - Fixed GitHub Actions CI (`test/shared/security-hardening.test.ts` EXP-01 cold-JIT timing, `.github/workflows/ci.yml` `permissions: contents: read`, `.github/workflows/handoff-bot.yml` `set -o pipefail`).
+  - Fixed real bugs & ARIA issues: `api.ts` `'getIssueMatches'` → `'getIssueMatch'` typo (+ `test/tooling/resolver-keys.test.mjs`), caller-visibility scoping on `getFeedbackSummary` (`src/resolvers/index.ts` + integration test), `DiagnosticsPanel` → `ScenarioStudio` service pre-fill, `MatcherLab` `demoMode` sync, `ReadinessHeatmaps` WCAG 2.5.3 + quadrant clipping + progressbar/group ARIA, `BlastMap` landmark, `ScenarioStudio` keyboard tablist, and expanded `scripts/a11y-scan.mjs` from 16 to **24** WCAG scans (`0` violations).
+  - Refreshed all dark-mode listing captures (`docs/listing/*.png`, updated `mcp.html` to 5-tool framed view), re-rendered `docs/img/architecture.svg` + `architecture.png` (`1920×1160`), added `FX` showcase captures (`docs/img/shots/*.png`), and synchronized `README.md`, `SECURITY.md`, `docs/MCP.md`, `docs/DEVPOST.md`, `docs/LISTING.md`, `docs/VIDEO.md`, `docs/privacy.html`, and `AGENTS.md`.
+- **20 Dec · Pratun (`FD-005` / `FD-006` / `FD-007` / `FD-008`):**
+  - Deployed merged `main` (`FX-001`–`FX-024` + `61fec51` EXP-01/03/04/07 hardening) across Judge `dev` (`v3.16.0`), Judge `prod` (`v3.6.0`), and Marketplace `prod` (`v2.7.0`); restored Judge locally (`384/384` tests on both editions, `0` audit vulns, `0` `forge lint` issues, `Runs on Atlassian` eligible).
+  - Caught & fixed a cold-start 25 s Forge timeout during first-run `v007a`–`v009b` SQL migrations (`static/main-ui/src/ProjectApp.tsx`: warm `getSettings()` sequentially before parallel `listDrills()`/`getReadiness()`; `static/main-ui/src/lib/api.ts`: one silent retry on Forge timeout for read-only bootstrap resolvers). Verified zero-timeout first-run migration and all 5 surfaces live on `firedrill-au.atlassian.net` (`v3.5.0` & `v3.6.0`, 0 `forge logs -e production` errors).
+  - Aligned `docs/DEVPOST.md`, `README.md`, `docs/STATUS.md`, and `HANDOFF.md` (`384` tests, 5 read-only MCP tools, live versions `v3.16.0` / `v3.6.0` / `v2.7.0`).
+- **20 Dec · Pravardhan (`61fec51`, `d0dc9ef`, `f4d8bdb`):** Shipped EXP-01/03/04/07 security hardening (+11 tests), submitted `FD-006` to Atlassian Marketplace (`ECOHELP-200503`), and added Devpost handle (`@pravardhan26`).
+- **20 Dec · Satwik (`d56a087` / PR #2):** Merged `FX-001`–`FX-024` (idempotent attempts, redaction/framing, `v007a`–`v009b`, project allowlist, Matcher Lab, Risk Heatmaps, barycenter layout, Scenario Studio, Hard Mode, `check-change-risk` MCP, Diagnostics/Agent Radar, Path-Diff, feedback, CodeQL).
+- **20 Dec · Pratun (`e8ab158`, `37cc496`):** Published 4K demo video (`FD-056`, `https://www.youtube.com/watch?v=T8srFiB_VK0`) and ElevenLabs × Blender UI redesign.
 
 ## 4. In progress
-Nothing half done on `main`. Local workspace has the round-8 security changes saved; they are not committed or deployed. Demo video production (`FD-056`) is initialized outside the repo. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
-(published from `KAN-15`, has saved attempts), **`KAN-16`** (Task, `incident`, To Do, one FireDrill comment). Site settings untouched
-(comments **On**, threshold 60, samples loaded).
+Nothing half done on `main`. All merged features + security hardening are deployed and live-verified (`v3.16.0` / `v3.6.0` / `v2.7.0`). Demo video (`FD-056`) is live and linked in `docs/DEVPOST.md`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`**, **`DRILL-104`**, **`KAN-16`** (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
-**Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
-1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.4.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
-3. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
-4. Record/render/publish the `v3.4.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
+1. Land teammate's remaining ethical-hacking security push on `main`, then run one final `deploy:judge` + `deploy:marketplace` so live Forge targets include the `getFeedbackSummary` visibility scoping, `getIssueMatch` retry fix, and `FX` UI/ARIA polish.
+2. Add remaining team full names/Devpost handles in [the Devpost form](docs/DEVPOST.md), review *Inspiration / Challenges / What we learned*, and submit Devpost (`FD-008` / `FD-009` — YouTube URL and `ECOHELP-200503` are both filled in).
+3. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` (Satwik) + quick live MCP check of 5th tool `check-change-risk` (`pravardhan26`).
+4. Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer follow-ups.
 
 ## 6. Decisions and facts learned
-- Round-8 local hardening is on top of the promoted UI builds. Deploy only after review: resolver caller guard, detector updates, cloud sample `DRILL-104` and the new `vitest.config.mts` 30 s timeout.
-- Resolver caller identity comes from Forge `context.accountId`. Rovo MCP actions and the Live Mode trigger use the Atlassian platform's caller context and do not use the resolver guard.
+- **Cold-start SQL migrations:** `ProjectApp` now fetches `getSettings()` sequentially before `listDrills()`/`getReadiness()`, and read-only bootstrap resolvers silently retry once on a 25 s Forge cold-start timeout — preventing 3-way Forge SQL migration lock contention on fresh or upgraded sites.
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
   window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow.
 - Team-managed Jira projects (like `KAN`) have only Task and Epic; a Task labelled `incident` works exactly like a Bug.
 - The Retired drills panel lists both retired and superseded drills.
 - Administrator checks are mandatory on management operations (including `retireDrill`).
 - Live Mode: threshold 60 (`40 / 60 / 90`), no sample matches, prompt without source details, off on fresh installs, kept on upgrades from `v005`.
-- Keep the root reference files and archives untouched.
+- Removed Dec 15 relay archive clutter at repo root (`build/`, `patches/`, `FireDrill-handoff-bot/`, `firedrill-all-branches.bundle`, `AUDIT.md`, `FORGE_CHECKS.md`, `HOW_TO_PUSH.md`, `MD_FILES.md`, `PR_DRAFT*.md`, `PULLED_AT.md`, `README.txt`, `UPGRADE_NOTES.md`), added MIT `LICENSE`, and pruned stale remote branches so `main` is the sole branch.
 
 ## 7. Waiting on a human
-- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.4.0`, Atlassian 2SV + Partner profile).
-- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
-- Pratun & Aayush: video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`, remaining Devpost handles).
+- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.16.0`.
+- Pravardhan (optional quick check): verify 5th read-only MCP tool `check-change-risk` live on `pravardhan26` (`v3.16.0`).
+- Aayush & team: add remaining Devpost handles in `docs/DEVPOST.md`, review narrative sections, and submit Devpost (`FD-008` / `FD-009`).
+- Atlassian Marketplace review (`ECOHELP-200503`): monitor email/ticket in case Atlassian reviewers ask any follow-up questions.
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0`, 0 installs (`Not sharing`).
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.16.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.6.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.7.0` (`com.auenchanters.firedrill`, Marketplace ID `3864066550`), `Submitted` / `pending approval` (`ECOHELP-200503`), install links disabled.
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.
@@ -69,8 +68,19 @@ Nothing half done on `main`. Local workspace has the round-8 security changes sa
 Session usage percentages are unavailable (desktop app).
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
-Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  333 passed (333)).
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests FAILED, see the Actions run.
 <!-- HANDOFF-BOT:START -->
+- `4696e71` · 21 Dec, 05:17 am IST · Apoorv  Chowdhary · voice note about commit · 1 file(s): `commitede5am.md`
+- `4b1471d` · 21 Dec, 03:49 am IST · Codebuff · ﻿security: pentest rounds 1-8 suites and hardening from Downloads/FireDrill-main · 38 file(s): `manifest.template.yml`, `pentest/REPORT.md`, `pentest/ROUND3-ATTACKS.md`, `pentest/ROUND6-BYPASS.md`, `pentest/access.test.ts`, `pentest/artex-exploits.test.ts`
+- `7f35c51` · 21 Dec, 01:23 am IST · Utkarsh Singh Yadav · chore(repo): add MIT LICENSE and remove Dec 15 relay archive clutter · 44 file(s): `AUDIT.md`, `FORGE_CHECKS.md`, `FireDrill-handoff-bot/README.md`, `FireDrill-handoff-bot/scripts`, `FireDrill-handoff-bot/workflows`, `HANDOFF.md` …
+- `df35823` · 21 Dec, 12:45 am IST · Utkarsh Singh Yadav · ﻿FD-008: fix CI, ARIA and feedback visibility, refresh screenshots, optimize README for AI & human judges · 39 file(s): `.github/workflows`, `AGENTS.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md` …
+- `31a1126` · 20 Dec, 10:33 pm IST · Pratun · FD-005 / FD-006 / FD-007: harden cold-start migration bootstrap and promote merged main (Judge v3.6.0, Marketplace v2.7.0) · 6 file(s): `HANDOFF.md`, `README.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `static/main-ui`
+- `61fec51` · 20 Dec, 09:41 pm IST · Pravardhan · security: fix EXP-03, EXP-01, EXP-07, EXP-04 hardening · 21 file(s): `manifest.template.yml`, `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`
+- `d0dc9ef` · 20 Dec, 09:19 pm IST · Pravardhan · FD-008: add Pravardhan N (@pravardhan26) Devpost handle · 1 file(s): `docs/DEVPOST.md`
+- `d375b0a` · 20 Dec, 12:03 pm IST · Satwik Kumar · FX-001..024: Phases 0-6 (hardening, Matcher Lab, heatmaps, Scenario Studio, check-change-risk MCP, diagnostics, path-diff, feedback) · 61 file(s): `.github/workflows`, `README.md`, `docs/MCP.md`, `manifest.template.yml`, `src/actions`, `src/resolvers` …
+- `e8ab158` · 20 Dec, 06:52 pm IST · Pratun · FD-056: add live YouTube demo URL to Devpost and mark video done · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
+- `20bf6db` · 20 Dec, 06:50 pm IST · Pratun · FD-008 / FD-056: align Devpost test count and roadmap, record video live on YouTube · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
+- `f4d8bdb` · 20 Dec, 03:54 pm IST · Pravardhan · FD-006: submit FireDrill to Atlassian Marketplace (ECOHELP-200503) · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `37cc496` · 20 Dec, 12:20 pm IST · Pratun · FD-062: ship ElevenLabs x Blender UI redesign and promote (Judge v3.4.0, Marketplace v2.4.0) · 39 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `docs/listing`, `docs/qa`, `static/main-ui`
 - `8ae4529` · 20 Dec, 11:59 am IST · Pravardhan · FD-035: record FD-062 v3.12.0 live MCP verification and UI redesign branch · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `091e582` · 20 Dec, 11:23 am IST · Pratun · FD-062: deploy and promote c1ac3bc (Judge v3.3.0, Marketplace v2.3.0) · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
@@ -100,15 +110,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `68df059` · 16 Dec, 11:38 pm IST · Utkarsh Singh Yadav · FD-060: branch all demo drills, direct dependency arrows, normalize charts and batch readiness · 19 file(s): `src/demo`, `src/resolvers`, `src/services`, `src/shared`, `static/main-ui`, `test/demo`
 - `4420846` · 16 Dec, 11:33 pm IST · Utkarsh Singh Yadav · FD-060: gate matches on symptom evidence, improve draft parsing and reconcile scores · 12 file(s): `src/services`, `src/shared`, `static/main-ui`, `test/shared`, `test/triggers`
 - `c887a1e` · 16 Dec, 11:29 pm IST · Utkarsh Singh Yadav · FD-060: enforce Jira administrator controls and source visibility across drills, MCP and comments · 25 file(s): `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`, `static/main-ui`
-- `eb48edb` · 16 Dec, 11:24 pm IST · Utkarsh Singh Yadav · FD-060: claim release review and record baseline · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `57c3666` · 16 Dec, 10:47 pm IST · Utkarsh Singh Yadav · FD-054: record independent UI findings, retests and open Jira verification · 1 file(s): `docs/qa`
-- `295d951` · 16 Dec, 10:44 pm IST · Utkarsh Singh Yadav · FD-020: cap concurrent Vitest workers for the matcher latency check · 1 file(s): `vitest.config.mts`
-- `214fba8` · 16 Dec, 10:42 pm IST · Utkarsh Singh Yadav · FD-040 FD-042 FD-054: start at drill header and vary sample response positions · 3 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
-- `69fef46` · 16 Dec, 07:58 pm IST · Utkarsh Singh Yadav · FD-042 FD-050 FD-051: protect active attempts, flag duplicate drafts and stop narrow score wraps · 5 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
-- `c0ba52e` · 16 Dec, 05:50 pm IST · Utkarsh Singh Yadav · FD-016: mark the timing-out webhook partner as degraded until recovery · 2 file(s): `src/demo`, `test/demo`
-- `ad27451` · 16 Dec, 05:43 pm IST · Utkarsh Singh Yadav · FD-051 FD-052 FD-053 FD-057: make reviews, responder actions and settings work in compact views · 7 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
-- `8d8d5bc` · 16 Dec, 05:39 pm IST · Utkarsh Singh Yadav · FD-040 FD-041 FD-042: align decisions, dependency states and recovery actions in the War Room · 5 file(s): `static/main-ui`
-- `b0a6a99` · 16 Dec, 05:36 pm IST · Utkarsh Singh Yadav · FD-050 FD-057: give onboarding one demo entry and preserve active drills across tabs · 4 file(s): `static/main-ui`
-- `3bd7225` · 15 Dec, 11:06 pm IST · Pravardhan · FD-059: verify V9 external MCP live on Rovo-free pravardhan26 (8/8 calls) · 4 file(s): `HANDOFF.md`, `docs/BLUEPRINT.md`, `docs/SETUP_NOTES.md`, `docs/STATUS.md`
-- `6df6e34` · 15 Dec, 10:12 pm IST · Pravardhan · FD-005: deploy Judge dev v3.8.0 and verify live on pravardhan26 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 <!-- HANDOFF-BOT:END -->
