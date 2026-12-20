@@ -36,7 +36,7 @@ Anything still unchecked means deleting or changing the text it names.
 | Privacy policy | https://auenchanters.github.io/FireDrill/privacy.html |
 | Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and `docs/img/architecture.png` (exported from `docs/img/architecture.svg`) |
 | Representative | Aayush Singh (team lead). Enters the submission for the team |
-| Team | Aayush Singh, Apoorv, Prateek N (@N_Prateek), Pravardhan, Satwik Kumar, Utkarsh Singh Yadav. TODO: remaining full names and Devpost accounts |
+| Team | Aayush Singh, Apoorv, Prateek N (@N_Prateek), Pravardhan N (@pravardhan26), Satwik Kumar, Utkarsh Singh Yadav. TODO: remaining full names and Devpost accounts |
 
 ---
 
