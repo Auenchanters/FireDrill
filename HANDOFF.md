@@ -70,6 +70,7 @@ Session usage percentages are unavailable (desktop app).
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests FAILED, see the Actions run.
 <!-- HANDOFF-BOT:START -->
+- `4696e71` · 21 Dec, 05:17 am IST · Apoorv  Chowdhary · voice note about commit · 1 file(s): `commitede5am.md`
 - `4b1471d` · 21 Dec, 03:49 am IST · Codebuff · ﻿security: pentest rounds 1-8 suites and hardening from Downloads/FireDrill-main · 38 file(s): `manifest.template.yml`, `pentest/REPORT.md`, `pentest/ROUND3-ATTACKS.md`, `pentest/ROUND6-BYPASS.md`, `pentest/access.test.ts`, `pentest/artex-exploits.test.ts`
 - `7f35c51` · 21 Dec, 01:23 am IST · Utkarsh Singh Yadav · chore(repo): add MIT LICENSE and remove Dec 15 relay archive clutter · 44 file(s): `AUDIT.md`, `FORGE_CHECKS.md`, `FireDrill-handoff-bot/README.md`, `FireDrill-handoff-bot/scripts`, `FireDrill-handoff-bot/workflows`, `HANDOFF.md` …
 - `df35823` · 21 Dec, 12:45 am IST · Utkarsh Singh Yadav · ﻿FD-008: fix CI, ARIA and feedback visibility, refresh screenshots, optimize README for AI & human judges · 39 file(s): `.github/workflows`, `AGENTS.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md` …
@@ -109,5 +110,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `68df059` · 16 Dec, 11:38 pm IST · Utkarsh Singh Yadav · FD-060: branch all demo drills, direct dependency arrows, normalize charts and batch readiness · 19 file(s): `src/demo`, `src/resolvers`, `src/services`, `src/shared`, `static/main-ui`, `test/demo`
 - `4420846` · 16 Dec, 11:33 pm IST · Utkarsh Singh Yadav · FD-060: gate matches on symptom evidence, improve draft parsing and reconcile scores · 12 file(s): `src/services`, `src/shared`, `static/main-ui`, `test/shared`, `test/triggers`
 - `c887a1e` · 16 Dec, 11:29 pm IST · Utkarsh Singh Yadav · FD-060: enforce Jira administrator controls and source visibility across drills, MCP and comments · 25 file(s): `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`, `static/main-ui`
-- `eb48edb` · 16 Dec, 11:24 pm IST · Utkarsh Singh Yadav · FD-060: claim release review and record baseline · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 <!-- HANDOFF-BOT:END -->
