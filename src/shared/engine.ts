@@ -11,6 +11,7 @@ function nullStatusMap(): Record<string, ServiceStatus> {
 
 export function startState(s: DrillScenario): PlayState {
   const degraded = new Set(s.initialDegraded);
+  const serviceStatus: Record<string, ServiceStatus> = Object.create(null);
   const serviceStatus = nullStatusMap();
   for (const svc of s.services) {
     serviceStatus[svc.name] = degraded.has(svc.name) ? 'degraded' : 'healthy';
@@ -58,6 +59,10 @@ export function applyChoice(
   }
 
   const clockAfter = state.clockMinutes + choice.timeCostMinutes;
+  const nextServiceStatus: Record<string, ServiceStatus> = Object.assign(
+    Object.create(null),
+    state.serviceStatus,
+  );
   const nextServiceStatus = nullStatusMap();
   for (const [name, status] of Object.entries(state.serviceStatus)) {
     nextServiceStatus[name] = status;
@@ -122,6 +127,12 @@ export function servicesAfter(
   s: DrillScenario,
   state: PlayState,
 ): Record<string, ServiceStatus> {
+  const out: Record<string, ServiceStatus> = Object.create(null);
+  for (const svc of s.services) {
+    const current = Object.hasOwn(state.serviceStatus, svc.name)
+      ? state.serviceStatus[svc.name]
+      : 'healthy';
+    out[svc.name] = state.resolved ? 'healthy' : current;
   const out = nullStatusMap();
   for (const svc of s.services) {
     out[svc.name] = state.resolved
