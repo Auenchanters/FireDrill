@@ -33,6 +33,23 @@ const ISO_TS_RE =
 const CLOCK_TS_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
 const PURE_NUMBER_RE = /^\d+$/;
 const HEX_6_PLUS_RE = /^[0-9a-f]{8,}$/i;
+/**
+ * Upper bound on total incident-memory characters scanned per matchIncidents call
+ * so a large batch of crafted high-entropy incidents cannot burn unbounded CPU/heap (EXP-14).
+ */
+export const MAX_TOTAL_MEMORY_CHARS = 160_000;
+
+/** Truncates caller text to MAX_SYMPTOM_CHARS so one request cannot buy unbounded CPU. */
+export function capSymptom(text: string): string {
+  return capSymptomText(text);
+}
+
+/** Linear trailing-dot trim; replaces /\.+$/, which backtracks on long runs of dots. */
+function trimTrailingDots(word: string): string {
+  let end = word.length;
+  while (end > 0 && word.charCodeAt(end - 1) === 46) end -= 1;
+  return end === word.length ? word : word.slice(0, end);
+}
 const ERROR_TOKEN_RE = /\b(?:\w+(?:error|exception)|oomkilled|crashloopbackoff|econnrefused|etimedout)\b/gi;
 const GENERIC = new Set(['error', 'errors', 'after', 'before', 'failed', 'api', 'service', 'http', 'during', 'normal', 'new', 'when', 'all', 'user', 'users', 'getting', 'partner']);
 
@@ -276,31 +293,57 @@ function scoreCandidates(
   const limit = opts?.limit ?? 3;
   if (limit <= 0) return [];
 
-  const boundedSymptom = capSymptomText(symptom);
-  const queryTokens = normalise(boundedSymptom);
+  const cappedSymptom = capSymptom(symptom);
+  const queryTokens = normalise(cappedSymptom);
   const queryTf = termFrequencies(queryTokens);
 
   // Alerts repeat service names, titles and boilerplate. Reuse work only inside
   // this call, so no Jira text or caller permissions survive across requests.
+  // Only cache short strings (service names, short titles) so unique high-entropy
+  // symptom blobs are not retained in memory alongside document term maps.
   const parsed = new Map<string, string[]>();
   function tokens(text: string) {
-    const bounded = capSymptomText(text);
-    let value = parsed.get(bounded);
-    if (!value) {
-      value = normalise(bounded).map(canonical);
-      parsed.set(bounded, value);
+    if (!text) return [];
+    if (text.length <= 256) {
+      let value = parsed.get(text);
+      if (!value) {
+        value = normalise(text).map(canonical);
+        parsed.set(text, value);
+      }
+      return value;
     }
-    return value;
+    return normalise(text).map(canonical);
   }
+
+  let remainingChars = MAX_TOTAL_MEMORY_CHARS;
+  const takeText = (text: string): string => {
+    if (!text || remainingChars <= 0) return '';
+    const capped = capSymptom(text);
+    if (capped.length <= remainingChars) {
+      remainingChars -= capped.length;
+      return capped;
+    }
+    const slice = capped.slice(0, remainingChars);
+    remainingChars = 0;
+    return slice;
+  };
+
   const df = new Map<string, number>();
+  const scannedTexts: { title: string; symptoms: string }[] = [];
   const documents = memory.map(inc => {
     const counts = new Map<string, number>();
     const add = (terms: string[]) => {
       for (const term of terms) counts.set(term, (counts.get(term) ?? 0) + 1);
     };
-    if (inc.symptoms !== inc.title && !inc.symptoms.startsWith(inc.title + '\n')) add(tokens(inc.title));
-    add(tokens(inc.symptoms));
-    add(tokens(inc.service));
+    const title = inc.symptoms !== inc.title && !inc.symptoms.startsWith(inc.title + '\n')
+      ? takeText(inc.title)
+      : '';
+    const symptoms = takeText(inc.symptoms);
+    const service = takeText(inc.service);
+    scannedTexts.push({ title, symptoms });
+    if (title) add(tokens(title));
+    if (symptoms) add(tokens(symptoms));
+    if (service) add(tokens(service));
     for (const term of counts.keys()) df.set(term, (df.get(term) ?? 0) + 1);
     return counts;
   });
@@ -311,9 +354,9 @@ function scoreCandidates(
   const idf = (term: string) => weights.get(term) ?? unknownWeight;
 
   const queryVec = buildTfIdfVector(queryTf, idf);
-  const queryWords = new Set(boundedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
+  const queryWords = new Set(cappedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(trimTrailingDots));
   const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
-  const errorTokens = new Set(boundedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
+  const errorTokens = new Set(cappedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
 
   const explanations: MatchExplanation[] = [];
 
@@ -345,10 +388,11 @@ function scoreCandidates(
 
     const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
     const svc = !!service && (optServiceLower === service || queryWords.has(service));
-    const matchedErrorTokens = errorTokens.size > 0
+    const scanned = scannedTexts[i];
+    const matchedErrorTokens = errorTokens.size > 0 && (scanned.title || scanned.symptoms)
       ? Array.from(
           new Set(
-            (capSymptomText(inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
+            (`${scanned.title} ${scanned.symptoms}`.toLowerCase().match(ERROR_TOKEN_RE) ?? [])
               .filter(tok => errorTokens.has(tok)),
           ),
         )

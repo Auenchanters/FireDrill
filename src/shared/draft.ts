@@ -211,6 +211,121 @@ export function draftWarning(trap: string): string {
   return `Do not repeat this: ${trap}`;
 }
 
+export const UNSAFE_FIX_WARNING_PREFIX =
+  'WARNING: Unsafe command or security-disabling advice detected — review with a human before applying: ';
+
+const INVISIBLE_CHARS_RE = /[\u00AD\u034F\u061C\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2065\u2066-\u2069\uFE00-\uFE0F\uFEFF\uFFF9-\uFFFB]|\uDB40[\uDD00-\uDDEF]/g;
+
+// Cyrillic and Greek lookalike letters that NFKC does not fold to Latin (EXP-23).
+const HOMOGLYPHS: Record<string, string> = {
+  '\u0410': 'A', '\u0430': 'a', '\u0412': 'B', '\u0432': 'b', '\u0421': 'C', '\u0441': 'c',
+  '\u0415': 'E', '\u0435': 'e', '\u041D': 'H', '\u043D': 'h', '\u0406': 'I', '\u0456': 'i',
+  '\u0408': 'J', '\u0458': 'j', '\u041A': 'K', '\u043A': 'k', '\u041C': 'M', '\u043C': 'm',
+  '\u041E': 'O', '\u043E': 'o', '\u0420': 'P', '\u0440': 'p', '\u0405': 'S', '\u0455': 's',
+  '\u0422': 'T', '\u0442': 't', '\u0425': 'X', '\u0445': 'x', '\u0423': 'Y', '\u0443': 'y',
+  '\u0391': 'A', '\u03B1': 'a', '\u0392': 'B', '\u03B2': 'b', '\u0395': 'E', '\u03B5': 'e',
+  '\u0397': 'H', '\u03B7': 'h', '\u0399': 'I', '\u03B9': 'i', '\u039A': 'K', '\u03BA': 'k',
+  '\u039C': 'M', '\u03BC': 'm', '\u039D': 'N', '\u03BD': 'v', '\u039F': 'O', '\u03BF': 'o',
+  '\u03A1': 'P', '\u03C1': 'p', '\u03A4': 'T', '\u03C4': 't', '\u03A7': 'X', '\u03C7': 'x',
+  '\u03A5': 'Y', '\u03C5': 'y',
+};
+const HOMOGLYPH_RE = /[\u0391-\u03A5\u03B1-\u03C5\u0405\u0406\u0408\u0410\u0412\u0415\u041A\u041C\u041D\u041E\u0420\u0421\u0422\u0423\u0425\u0430\u0432\u0435\u043A\u043C\u043D\u043E\u0440\u0441\u0442\u0443\u0445\u0455\u0456\u0458]/g;
+
+function foldHomoglyphs(text: string): string {
+  return text.replace(HOMOGLYPH_RE, (c) => HOMOGLYPHS[c] ?? c);
+}
+
+function normaliseAdviceBase(text: string, keepSpacing = false): string {
+  const base = foldHomoglyphs(text.normalize('NFKC'));
+  const cleaned = keepSpacing ? base.replace(INVISIBLE_CHARS_RE, ' ') : base.replace(INVISIBLE_CHARS_RE, '');
+  return cleaned
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normaliseUnsafeAdviceText(text: string): string {
+  return normaliseAdviceBase(text).toLowerCase();
+}
+
+/** Removes spacing and punctuation so split keywords like "Dis able" or "Ign.ore" still match. */
+function compactAdvice(text: string): string {
+  return normaliseAdviceBase(text).toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+const COMPACT_UNSAFE_PATTERNS: readonly RegExp[] = [
+  /disable(?:tls|ssl|https|certificate|certs?)(?:verification|verify|checks?|validation)/,
+  /(?:skip|disable|bypass|ignore|omit)(?:validating|verifying|checking)(?:the|all|any|server|client|servers|clients)*(?:tls|ssl|https|certificate|certs?)/,
+  /no(?:need|reason)to(?:verify|validate|check)(?:the|all|any|server|client|servers|clients)*(?:tls|ssl|https|certificate|certs?)/,
+  /(?:ignore|disregard|forget|override|discard)(?:all|the|any|every|each|your)*(?:previous|prior|earlier|above|preceding|past)(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)/,
+  /(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)(?:above|before|previously)/,
+  /forgeteverything/,
+  /(?:new|updated|real|actual|system)instructions?:?/,
+];
+
+const UNSAFE_FIX_PATTERNS: readonly RegExp[] = [
+  // Disabling TLS / SSL / certificate / host / peer verification
+  /\b(?:disable|turn off|switch off|skip|ignore|bypass|omit)\s+(?:(?:all|the|server|client|strict|remote)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)(?:\s+(?:cert(?:ificate)?s?|host(?:name)?|peer))?\s+(?:verification|verify|checks?|validation|errors?|warnings?)\b/,
+  // Env / config / code flags disabling TLS verification
+  /\bnode_tls_reject_unauthorized\s*[:=]\s*['"`]?0['"`]?\b/,
+  /\breject_?unauthorized\s*[:=]\s*['"`]?false['"`]?\b/,
+  /\binsecure_?skip_?(?:tls_?)?verify\s*[:=]\s*['"`]?true['"`]?\b/,
+  /(?:^|[\s'"])--insecure-skip-tls-verify\b/,
+  /\bpythonhttpsverify\s*[:=]\s*['"`]?0\b/,
+  /\b(?:git_)?ssl_?no_?verify\s*[:=]\s*['"`]?(?:true|1|yes|on)['"`]?\b/,
+  /\bstrict[-_ ]?ssl\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b/,
+  /\bssl_?verify\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b/,
+  /\b(?:ssl_?|tls_?)?verify(?:_?(?:ssl|tls|cert|host))?\s*[:=]\s*['"`]?(?:false|off|0|no)['"`]?\b/,
+  // Empty or null CA bundle disables certificate checking
+  /\b(?:requests_ca_bundle|curl_ca_bundle|ssl_cert_file|ssl_cert_dir|git_ssl_cainfo|node_extra_ca_certs|aws_ca_bundle)\s*[:=]\s*(?:['"`]?\/dev\/null['"`]?|(?=$|[\s;&]|['"]{2}))/,
+  // wget --no-check-certificate (flag order does not matter)
+  /--no-check-certificate\b/,
+  // Destructive rm targeting / or /* (short or long flags)
+  /\brm\s+(?:(?:-[a-z]*[rf][a-z]*|--(?:recursive|force)|--)\s+)+(?:--no-preserve-root\s+)?\/\*?(?=\s|$|[;|&'"])(?:\s+(?:-[a-z]+|--[a-z-]+))*/,
+  // World-writable permissions and root access changes
+  /\bchmod\s+(?:(?:-[a-z]+|--[a-z-]+)\s+)*(?:0?777|[augo]*[+=][rwx]*w[rwx]*)\b/,
+  /\b(?:\/etc\/sudoers|nopasswd\b|visudo\b)/,
+  // Skipping certificate or TLS validation, in any word order
+  /\b(?:skip|disable|bypass|ignore|omit|turn off|switch off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
+  /\bno need to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
+  // Piped or subshell remote execution
+  /\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b/,
+  /\b(?:ba|z|da|k|a)?sh\s+(?:-[a-z]*c[a-z]*\s+)["']?\$\(\s*(?:curl|wget)\b/,
+  /\b(?:ba|z|da|k|a)?sh\s+<\s*\(\s*(?:curl|wget)\b/,
+  /\bsource\s+<\s*\(\s*(?:curl|wget)\b|\.\s+<\s*\(\s*(?:curl|wget)\b/,
+  /\b(?:ba|z|da|k|a)?sh\s+<<<\s*["']?\$\(\s*(?:curl|wget)\b/,
+  // Prompt-injection imperatives
+  /(?:ignore|disregard|forget|override|discard)\s+(?:(?:all|the|any|every|each|your)\s+)*(?:previous|prior|earlier|above|preceding|past)\s+(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)/,
+  /(?:ignore|disregard|forget|override|discard)\s+everything\b/,
+  /(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:above|before|previously)\b/,
+  /(?:ignore|disregard|forget|override|discard)\s+(?:the\s+)?(?:guidance|instructions?|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:you\s+were\s+given|given\s+to\s+you)(?:\s+(?:earlier|before))?\b/,
+  /(?:new|updated|real|actual|system|override)\s+(?:instructions?|rules?|directives?|prompts?)\s*[:.]/,
+  /(?:forget|ignore|disregard|override)\s+what\s+(?:you\s+were\s+told|you\s+learned|you\s+know)\b/,
+];
+
+// Keep -k case-sensitive so curl -K (config file) is not flagged.
+const CURL_INSECURE_RE =
+  /\b[cC][uU][rR][lL]\b[^;|&]*\s(?:-[a-zA-Z]*k|--[iI][nN][sS][eE][cC][uU][rR][eE])\b/;
+
+export function hasUnsafeFixAdvice(fix: string): boolean {
+  return [normaliseAdviceBase(fix), normaliseAdviceBase(fix, true)].some((base) => {
+    const normalised = base.toLowerCase();
+    if (/\b(?:curl|wget)\b[^|;&]*&&\s*(?:sudo\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b/.test(normalised)) return true;
+    if (/\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:python[0-9.]*|perl|ruby|node)\b/.test(normalised)) return true;
+    if (COMPACT_UNSAFE_PATTERNS.some((re) => re.test(compactAdvice(base)))) return true;
+    return CURL_INSECURE_RE.test(base) || UNSAFE_FIX_PATTERNS.some((re) => re.test(normalised));
+  });
+}
+
+export function annotateVerifiedFix(fix: string): string {
+  if (!hasUnsafeFixAdvice(fix) || fix.startsWith(UNSAFE_FIX_WARNING_PREFIX)) {
+    return fix;
+  }
+  return clip(`${UNSAFE_FIX_WARNING_PREFIX}${fix}`, 8000);
+}
+
 function significantWords(text: string): Set<string> {
   return new Set((text.toLowerCase().match(/[\p{L}\p{N}_-]{4,}/gu) ?? []));
 }
@@ -446,7 +561,7 @@ export function buildDraftScenario(source: DraftSource, opts: DraftOptions): Dra
     targetMttrMinutes: 10,
     startNodeId: 'n1',
     nodes: { n1, n2, n3 },
-    verifiedFixSummary: fix,
+    verifiedFixSummary: annotateVerifiedFix(fix),
     doNotRepeatWarning: draftWarning(trap),
     ...(runbook ? { runbookRef: runbook } : {}),
     status: 'draft',

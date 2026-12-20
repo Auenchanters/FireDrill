@@ -22,7 +22,8 @@ const settings = {
 
 async function getReadiness(payload: Record<string, unknown> = {}) {
   const call = { call: { functionKey: 'getReadiness', payload }, context: {} };
-  return (await (handler as (event: unknown, context: unknown) => Promise<unknown>)(call, {})) as ServiceReadiness[];
+  // The resolver guard requires a signed-in caller (round 8); Forge passes it as the principal.
+  return (await (handler as (event: unknown, context: unknown) => Promise<unknown>)(call, { principal: { accountId: 'user-1' } })) as ServiceReadiness[];
 }
 
 describe('Readiness tab services (FD-032)', () => {

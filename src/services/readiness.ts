@@ -21,15 +21,21 @@ export async function loadReadiness(service?: string, cloudId?: string): Promise
     if (!byName.has(name.toLowerCase())) byName.set(name.toLowerCase(), name);
   }
   const requested = service ? sanitizeSingleLine(service, 255) : undefined;
+  // A typed service that has no published drill or demo data is unknown. Do not run
+  // the site-wide incident scan for an arbitrary name: return an empty row instead.
+  const requestedKnown = Boolean(requested && byName.has(requested.toLowerCase()));
   if (requested) byName.set(requested.toLowerCase(), requested);
   const services = [...byName.values()].sort((a, b) => a.localeCompare(b));
   if (!services.length) return [];
 
   const ids = drills.filter(d => !requested || d.serviceName.toLowerCase() === requested.toLowerCase())
     .map(d => d.drillId);
+  const scan = requested && !requestedKnown ? [] : services;
   const [attempts, teams] = await Promise.all([
     ids.length ? listAttempts({ drillIds: ids }) : [],
-    readinessResponders(services, settings, drills, cloudId),
+    scan.length
+      ? readinessResponders(scan, settings, drills, cloudId)
+      : Promise.resolve(services.map(() => [])),
   ]);
   const now = new Date();
   return services.flatMap((name, index) => requested && name !== requested

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler as getReadiness } from '../../src/actions/getServiceReadiness';
 import { getRespondersForService } from '../../src/services/incidents';
 import checkout from '../../src/demo/drills/DRILL-101.json';
-import { getAllSettings, listDrills, listIncidents } from '../../src/services/db';
+import { getAllSettings, listAttempts, listDrills, listIncidents } from '../../src/services/db';
 import type { JiraIssueLike } from '../../src/services/jira';
 import type { DrillScenario } from '../../src/shared/types';
 
@@ -20,6 +20,7 @@ vi.mock('@forge/api', () => ({
 }));
 vi.mock('../../src/services/db', () => ({
   getAllSettings: vi.fn(),
+  listAttempts: vi.fn(),
   listDrills: vi.fn(),
   listIncidents: vi.fn(),
 }));
@@ -55,6 +56,7 @@ describe('resolved incident responders (FD-004)', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.mocked(getAllSettings).mockResolvedValue(settings);
     vi.mocked(listIncidents).mockResolvedValue([]);
+    vi.mocked(listAttempts).mockResolvedValue([]);
     vi.mocked(listDrills).mockResolvedValue([]);
     userJira.mockImplementation(jiraWith([issue('123')]));
     appJira.mockImplementation(jiraWith([issue('123')]));
@@ -79,6 +81,11 @@ describe('resolved incident responders (FD-004)', () => {
       errors: [{ message: 'private details' }],
     }));
 
+    // The service must be known (a published drill names it), or Readiness skips the site scan.
+    vi.mocked(listDrills).mockResolvedValue([{
+      ...checkout as DrillScenario, drillId: 'DRILL-090',
+      createdBy: 'template', sampleSource: true, serviceName: service,
+    } as DrillScenario]);
     const output = await getReadiness({ serviceName: service }, { cloudId: user.cloudId });
     const searches = userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql');
     expect(searches).toHaveLength(1);

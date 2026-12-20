@@ -2,7 +2,7 @@ import {
   formatActionOutput,
   formatRunbookSummary,
 } from '../shared/format';
-import { sanitizeSingleLine } from '../shared/sanitize';
+import { hasControlChars, sanitizeSingleLine } from '../shared/sanitize';
 import { findConfluencePage } from '../services/confluence';
 import { filterVisibleDrills, sampleSource } from '../services/access';
 import { getAllSettings, listDrills } from '../services/db';
@@ -15,11 +15,21 @@ interface RunbookPayload {
   inputs?: { serviceName?: string };
 }
 
+
+
 export async function handler(payload: RunbookPayload): Promise<string> {
   const started = Date.now();
   try {
-    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
-    const serviceName = typeof rawServiceName === 'string' ? sanitizeSingleLine(rawServiceName) : '';
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName;
+    if (typeof rawServiceName !== 'string') {
+      return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
+    }
+    // Control characters and line breaks never name a service; rejecting them
+    // stops a crafted serviceName from injecting new lines into MCP output (EXP-07).
+    if (hasControlChars(rawServiceName)) {
+      return "FireDrill couldn't load a runbook because the serviceName is invalid (control characters and newlines are not allowed).";
+    }
+    const serviceName = sanitizeSingleLine(rawServiceName);
     if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
       return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
     }
