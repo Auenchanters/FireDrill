@@ -1,4 +1,5 @@
 import { readiness } from '../shared/readiness';
+import { sanitizeSingleLine } from '../shared/sanitize';
 import type { ServiceReadiness } from '../shared/types';
 import { filterVisibleDrills } from './access';
 import { getAllSettings, listAttempts, listDrills } from './db';
@@ -23,6 +24,7 @@ export async function loadReadiness(service?: string, cloudId?: string): Promise
   // A typed service that has no published drill or demo data is unknown. Do not run
   // the site-wide incident scan for an arbitrary name: return an empty row instead.
   const requestedKnown = Boolean(requested && byName.has(requested.toLowerCase()));
+  const requested = service ? sanitizeSingleLine(service, 255) : undefined;
   if (requested) byName.set(requested.toLowerCase(), requested);
   const services = [...byName.values()].sort((a, b) => a.localeCompare(b));
   if (!services.length) return [];

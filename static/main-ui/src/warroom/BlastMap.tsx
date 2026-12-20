@@ -70,6 +70,8 @@ export function BlastMap({
   }, [serviceStatus, recovered, services]);
 
   const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
+  const downCount = services.filter(({ name }) => statusOf(name) === 'down').length;
+  const downPct = services.length > 0 ? Math.round((downCount / services.length) * 100) : 0;
   const serviceList = services.map(({ name, dependsOn }) => {
     const st = statusOf(name);
     return (
@@ -86,14 +88,21 @@ export function BlastMap({
   const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
 
   return (
-    <div className="bm-panel" aria-label="Service dependencies">
+    <section className="bm-panel" aria-label="Service dependencies">
       <div className="bm-heading">
         <h3>
           <Icon name="network" size={15} /> Service dependencies
         </h3>
-        <span className="bm-heading-meta">
-          {services.length} {services.length === 1 ? 'service' : 'services'}
-        </span>
+        <div className="bm-head-meta">
+          {downCount > 0 && (
+            <span className="bm-impact-badge" role="status">
+              {downPct}% impacted · {downCount}/{services.length} down
+            </span>
+          )}
+          <span className="bm-heading-meta">
+            {services.length} {services.length === 1 ? 'service' : 'services'}
+          </span>
+        </div>
       </div>
 
       <Suspense fallback={<div className="bm-rf-skeleton" aria-hidden="true" />}>
@@ -116,7 +125,7 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
-        <span>Caller → dependency</span>
+        <span>Caller → dependency (click node to inspect)</span>
         {(['down', 'degraded', 'healthy'] as const).map((status) => (
           <span key={status}>
             <span className="bm-dot" style={{ background: STATUS_DOT[status] }} aria-hidden="true" />
@@ -130,6 +139,6 @@ export function BlastMap({
         <summary>Service details</summary>
         {serviceList}
       </details>
-    </div>
+    </section>
   );
 }

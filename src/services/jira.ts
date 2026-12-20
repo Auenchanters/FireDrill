@@ -1,5 +1,6 @@
 import { SITE_INCIDENT_LIMIT } from '../shared/readiness';
 import { guidanceFromText } from '../shared/draft';
+import { capSymptomText } from '../shared/matcher';
 import api, { getAppContext, route } from '@forge/api';
 import type { IncidentMemory } from '../shared/types';
 import type { SettingsMap } from './db';
@@ -180,7 +181,7 @@ export function mapJiraIssueToIncident(issue: JiraIssueLike): IncidentMemory {
     jiraIssueKey: issue.key,
     service,
     title: summary,
-    symptoms: descText ? `${summary}\n${descText}` : summary,
+    symptoms: capSymptomText(descText ? `${summary}\n${descText}` : summary),
     trap,
     verifiedFix,
     ...(descText ? { postmortem: descText } : {}),

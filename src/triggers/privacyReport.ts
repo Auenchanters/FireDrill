@@ -4,6 +4,7 @@ import {
   eraseSavedAssignees,
   getSetting,
   listPlayerAccounts,
+  pruneOldTelemetryEvents,
   setSetting,
 } from '../services/db';
 
@@ -20,6 +21,9 @@ export async function handler(): Promise<void> {
     if (now.getTime() - last < CYCLE_MS) return;
 
     await eraseSavedAssignees();
+    if (typeof pruneOldTelemetryEvents === 'function') {
+      await pruneOldTelemetryEvents(90, 5000, now).catch(() => {});
+    }
 
     const accounts = await listPlayerAccounts();
     const updates = accounts.length > 0 ? await privacy.reportPersonalData(accounts) : [];

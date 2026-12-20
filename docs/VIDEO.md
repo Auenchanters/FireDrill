@@ -1,6 +1,8 @@
-# Demo video: shooting script (FD-056)
+# Demo video: production script & published link (FD-056)
 
-Draft for P6 to edit. It follows BLUEPRINT section 27: target 4:40, hard limit 5:00, 1080p, public on YouTube, with captions.
+> **Published (20 Dec 2026):** Live and public on YouTube (**3:24**, under the 5:00 Codegeist limit): **https://www.youtube.com/watch?v=T8srFiB_VK0** · Linked in [`README.md`](../README.md) and [`docs/DEVPOST.md`](DEVPOST.md).
+
+Original shooting script (BLUEPRINT section 27: hard limit 5:00, 1080p+, public on YouTube, with captions).
 Numbers come only from `docs/IMPACT.md` or from the app on screen.
 
 ## Before recording

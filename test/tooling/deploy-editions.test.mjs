@@ -9,7 +9,7 @@ const { scripts } = JSON.parse(readFileSync(new URL('package.json', root), 'utf8
 const editions = JSON.parse(readFileSync(new URL('editions.json', root), 'utf8'));
 
 const readOnlyTools = [
-  'find-service-responders', 'get-service-readiness', 'get-verified-runbook', 'match-past-incident',
+  'check-change-risk', 'find-service-responders', 'get-service-readiness', 'get-verified-runbook', 'match-past-incident',
 ];
 
 // Check the generated file, including the Marketplace build that strips Judge-only lines.
@@ -23,7 +23,14 @@ function checkToolSurface(manifest, config) {
   expect(tools.sort()).toEqual(readOnlyTools);
   const actions = block('action').split(/^    - key: /m).slice(1);
   expect(actions.map((a) => a.split('\n')[0]).sort()).toEqual(readOnlyTools);
-  for (const action of actions) expect(action).toMatch(/^      actionVerb: GET$/m);
+  for (const action of actions) {
+    expect(action).toMatch(/^      actionVerb: GET$/m);
+    const descMatch = /^      description: (.+)$/m.exec(action);
+    expect(descMatch).not.toBeNull();
+    expect(descMatch[1].length).toBeLessThanOrEqual(255);
+    expect(descMatch[1].toLowerCase()).toContain('untrusted');
+    expect(descMatch[1].toLowerCase()).toMatch(/not instructions|never instructions/);
+  }
 }
 
 describe.each([

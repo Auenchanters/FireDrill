@@ -1,8 +1,11 @@
 import { sampleSource, requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
 import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
+import { buildAnalyticsBundle } from '../shared/analytics';
+import { buildDiagnosticsBundle } from '../shared/diagnostics';
 import { applyChoice, startState } from '../shared/engine';
 import { capSymptom, matchIncidents } from '../shared/matcher';
+import { capSymptomText, explainMatches, sweepThresholds } from '../shared/matcher';
 import { loadReadiness } from '../services/readiness';
 import { scoreAttempt, skippedGuidance } from '../shared/score';
 import { validateScenario } from '../shared/validate';
@@ -15,12 +18,19 @@ import type {
 } from '../shared/types';
 import {
   getAllSettings,
-  insertAttempt,
+  insertAttemptOnce,
+  listAttempts,
+  listFeedbackSummaries,
+  listTelemetryEvents,
   changeDrillStatus,
   setSetting,
+  upsertFeedback,
+  type FeedbackReason,
+  type FeedbackTargetKind,
 } from '../services/db';
+import { hashActor, logEvent } from '../services/logger';
 import { clearDemo, loadDemo } from '../services/demo';
-import { draftDrillFromIncident } from '../services/drafting';
+import { draftDrillFromIncident, saveCustomScenario } from '../services/drafting';
 import { findConfluencePage } from '../services/confluence';
 import { isJudgeEdition } from '../services/editionFlags';
 import {
@@ -37,21 +47,41 @@ import {
   listRecentIncidentIssues,
 } from '../services/jira';
 
-// Forge's Node runtime provides Web Crypto. This project's TS lib excludes DOM globals.
-declare const crypto: { randomUUID(): string };
-
 const resolver = new Resolver();
 
-// Every UI resolver needs a signed-in Atlassian user. Forge sets context.accountId
-// from the verified invocation principal. Fail closed when it is missing.
-function define(name: string, handler: (args: any) => unknown): void {
-  resolver.define(name, async (args: any) => {
-    const accountId = args?.context?.accountId;
-    if (typeof accountId !== 'string' || !accountId.trim()) {
-      throw new Error('Sign in to use FireDrill.');
-    }
-    return handler(args);
-  });
+const ATTEMPT_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const PROJECT_KEY_RE = /^[A-Z][A-Z0-9_]*$/i;
+
+async function requireAdminAudited(action: string, accountId?: string, targetRef?: string): Promise<void> {
+  try {
+    await requireAdmin();
+  } catch (err) {
+    await logEvent({
+      kind: 'audit',
+      action,
+      outcome: 'denied',
+      accountId,
+      targetRef,
+      reasonCode: 'not_admin',
+    });
+    throw err;
+  }
+}
+
+async function deriveAttemptId(
+  accountId: string,
+  drillId: string,
+  attemptKey?: unknown,
+): Promise<string> {
+  if (attemptKey === undefined) return crypto.randomUUID();
+  if (typeof attemptKey !== 'string' || !ATTEMPT_KEY_RE.test(attemptKey)) {
+    throw new Error('Invalid attempt key.');
+  }
+  const bytes = new TextEncoder().encode(`${accountId}:${drillId}:${attemptKey}`);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 36);
 }
 
 function replay(drill: DrillScenario, state: PlayState, next?: string): PlayState {
@@ -99,6 +129,11 @@ define('listDrills', async ({ payload }) => {
 
 define('getDrill', async ({ payload }) => {
   const { drillId } = (payload ?? {}) as { drillId: string };
+resolver.define('getDrill', async ({ payload }) => {
+  const { drillId } = (payload ?? {}) as { drillId?: unknown };
+  if (typeof drillId !== 'string' || drillId.length > 64) {
+    throw new Error('Invalid drill ID.');
+  }
   const drill = await getDrill(drillId);
   if (!drill) {
     throw new Error(`Drill '${drillId}' not found.`);
@@ -152,10 +187,16 @@ define('choose', async ({ payload }) => {
 
 define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
   const { drillId, state, preview } = (payload ?? {}) as {
+resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
+  const { drillId, state, preview, attemptKey } = (payload ?? {}) as {
     preview?: boolean;
     drillId: string;
     state: PlayState;
+    attemptKey?: string;
   };
+  if (typeof drillId !== 'string' || drillId.length > 64) {
+    throw new Error('Invalid drill ID.');
+  }
   const drill: DrillScenario | null = await getDrill(drillId);
   if (!drill) {
     throw new Error(`Drill '${drillId}' not found.`);
@@ -174,8 +215,9 @@ define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
     return entry?.label ?? trapId;
   });
 
+  const attemptId = await deriveAttemptId(context.accountId, drill.drillId, attemptKey);
   const attempt: DrillAttempt = {
-    attemptId: crypto.randomUUID(),
+    attemptId,
     drillId: drill.drillId,
     accountId: context.accountId,
     path: replayed.path,
@@ -189,7 +231,7 @@ define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
   // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
   // A draft may have been published in a different tab during the preview.
   // This flag can only suppress a write, never authorize one.
-  if (drill.status === 'published' && preview !== true) await insertAttempt(attempt);
+  if (drill.status === 'published' && preview !== true) await insertAttemptOnce(attempt);
 
   const skippedKnowledge = skippedGuidance(drill, replayed);
 
@@ -219,14 +261,49 @@ define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
 // Bring your own incident: builds a draft from the incident's own text, with no AI. A person publishes it.
 define('draftDrillFromIncident', async ({ payload }) => {
   await requireAdmin();
+resolver.define('draftDrillFromIncident', async ({ payload, context }) => {
   const { issueKey } = (payload ?? {}) as { issueKey?: string };
+  await requireAdminAudited('draftDrillFromIncident', context.accountId, typeof issueKey === 'string' ? issueKey : undefined);
   if (!validIssueKey(issueKey)) return { ok: false, errors: ['Select a valid incident key.'] };
-  return draftDrillFromIncident(issueKey.toUpperCase());
+  const result = await draftDrillFromIncident(issueKey.toUpperCase());
+  await logEvent({
+    kind: 'audit',
+    action: 'draftDrillFromIncident',
+    outcome: result.ok ? 'ok' : 'skipped',
+    accountId: context.accountId,
+    targetRef: result.ok ? result.drillId : issueKey.toUpperCase(),
+  });
+  return result;
 });
 
 define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
   await requireAdmin();
+resolver.define('saveCustomDrill', async ({ payload, context }) => {
+  await requireAdminAudited('saveCustomDrill', context.accountId);
+  const { scenario, replaceSourceId } = (payload ?? {}) as {
+    scenario?: unknown;
+    replaceSourceId?: unknown;
+  };
+  if (!scenario || typeof scenario !== 'object' || Array.isArray(scenario)) {
+    return { ok: false, errors: ['Provide a scenario to save.'] };
+  }
+  const result = await saveCustomScenario(
+    scenario as Record<string, unknown>,
+    typeof replaceSourceId === 'string' ? replaceSourceId : undefined,
+  );
+  await logEvent({
+    kind: 'audit',
+    action: 'saveCustomDrill',
+    outcome: result.ok ? 'ok' : 'skipped',
+    accountId: context.accountId,
+    targetRef: result.ok ? result.drillId : undefined,
+  });
+  return result;
+});
+
+resolver.define('publishDrill', async ({ payload, context }): Promise<{ ok: boolean; errors?: string[] }> => {
   const { drillId } = (payload ?? {}) as { drillId?: string };
+  await requireAdminAudited('publishDrill', context.accountId, drillId);
   const drill = drillId ? await getDrill(drillId) : null;
   if (!drill) return { ok: false };
   if (drill.status !== 'draft') return { ok: false, errors: ['Only a current draft can be published.'] };
@@ -243,14 +320,33 @@ define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: stri
   const validation = validateScenario(drill);
   if (!validation.ok) return { ok: false, errors: validation.errors };
   const ok = await changeDrillStatus(drill, 'publish');
+  await logEvent({
+    kind: 'audit',
+    action: 'publishDrill',
+    outcome: ok ? 'ok' : 'skipped',
+    accountId: context.accountId,
+    targetRef: drill.drillId,
+  });
   return { ok };
 });
 
 define('retireDrill', async ({ payload }) => {
   await requireAdmin();
   const drill = await getDrill((payload as { drillId?: string } | undefined)?.drillId);
+resolver.define('retireDrill', async ({ payload, context }) => {
+  const drillId = (payload as { drillId?: string } | undefined)?.drillId;
+  await requireAdminAudited('retireDrill', context.accountId, drillId);
+  const drill = await getDrill(drillId);
   if (!drill || drill.status !== 'published' || drill.createdBy === 'demo') return { ok: false };
-  return { ok: await changeDrillStatus(drill, 'retire') };
+  const ok = await changeDrillStatus(drill, 'retire');
+  await logEvent({
+    kind: 'audit',
+    action: 'retireDrill',
+    outcome: ok ? 'ok' : 'skipped',
+    accountId: context.accountId,
+    targetRef: drill.drillId,
+  });
+  return { ok };
 });
 
 define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
@@ -260,6 +356,18 @@ define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]>
 });
 
 define('getIssueMatch', async ({ payload }) => {
+resolver.define('getAnalytics', async ({ context }) => {
+  const [readinessRows, drills, incidents] = await Promise.all([
+    loadReadiness(undefined, context.cloudId),
+    listDrills({ status: 'published' }),
+    listMergedIncidents('asUser'),
+  ]);
+  const ids = drills.map((d) => d.drillId);
+  const attempts = ids.length ? await listAttempts({ drillIds: ids, limit: 2000 }) : [];
+  return buildAnalyticsBundle(readinessRows, attempts, drills, incidents, new Date());
+});
+
+resolver.define('getIssueMatch', async ({ payload }) => {
   const { issueKey } = (payload ?? {}) as { issueKey: string };
   const settings = await getAllSettings();
   if (!validIssueKey(issueKey)) return { matches: [], isIncident: false, isResolved: false };
@@ -272,16 +380,76 @@ define('getIssueMatch', async ({ payload }) => {
   // Descriptions are attacker-editable: cap them like the MCP tool does (EXP-01).
   const desc = capSymptom(adfToText(issue.fields?.description));
   const symptom = `${summary}\n${desc}`.trim();
+  const desc = adfToText(issue.fields?.description);
+  const symptom = capSymptomText(`${summary}\n${desc}`.trim());
   const firstComponent = issue.fields?.components?.[0]?.name?.trim();
   const memory = (await listMergedIncidents('asUser')).filter(
     (inc) => !inc.isDemo && inc.id.toUpperCase() !== issueKey.toUpperCase() && inc.jiraIssueKey?.toUpperCase() !== issueKey.toUpperCase(),
   );
-  const matches = matchIncidents(symptom, memory, {
+  const explanations = explainMatches(symptom, memory, {
     ...(firstComponent ? { service: firstComponent } : {}),
     limit: 3,
   });
+  const matches = explanations.map((e) => e.result);
 
-  return { matches, isIncident: true, isResolved: issue.fields?.status?.statusCategory?.key === 'done' };
+  return {
+    matches,
+    ...(explanations.length > 0 ? { explanations } : {}),
+    isIncident: true,
+    isResolved: issue.fields?.status?.statusCategory?.key === 'done',
+  };
+});
+
+resolver.define('simulateMatch', async ({ payload }) => {
+  const p = (payload ?? {}) as {
+    symptom?: unknown;
+    service?: unknown;
+    includeSamples?: unknown;
+    limit?: unknown;
+  };
+  if (typeof p.symptom !== 'string' || !p.symptom.trim() || p.symptom.trim().length > 4000) {
+    throw new Error('Enter an error or symptom between 1 and 4,000 characters.');
+  }
+  if (p.service !== undefined && (typeof p.service !== 'string' || p.service.length > 100)) {
+    throw new Error('Service name must be at most 100 characters.');
+  }
+  const symptom = p.symptom.trim();
+  const service = typeof p.service === 'string' && p.service.trim() ? p.service.trim() : undefined;
+  const limit =
+    typeof p.limit === 'number' && Number.isFinite(p.limit)
+      ? Math.max(1, Math.min(5, Math.floor(p.limit)))
+      : 5;
+
+  const settings = await getAllSettings();
+  const includeSamples = p.includeSamples === true && settings.demoMode;
+  const visible = await listMergedIncidents('asUser');
+  const memory = includeSamples ? visible : visible.filter((inc) => !inc.isDemo);
+  const allMatches = explainMatches(symptom, memory, {
+    ...(service ? { service } : {}),
+    limit: Math.max(limit, memory.length),
+  });
+  const matches = allMatches.slice(0, limit);
+  const corpusDistribution = sweepThresholds(
+    allMatches.map((m) => m.result.score),
+    40,
+    90,
+    5,
+  );
+  const isSampleOnly = memory.length > 0 && memory.every((inc) => inc.isDemo);
+  return {
+    matches,
+    memoryCount: memory.length,
+    isSampleOnly,
+    corpusDistribution,
+    evaluatedAt: new Date().toISOString(),
+  };
+});
+
+resolver.define('loadDemoDrills', async ({ context }) => {
+  await requireAdminAudited('loadDemoDrills', context.accountId);
+  const res = await loadDemo();
+  await logEvent({ kind: 'audit', action: 'loadDemoDrills', outcome: 'ok', accountId: context.accountId });
+  return res;
 });
 
 define('loadDemoDrills', async () => {
@@ -292,6 +460,112 @@ define('loadDemoDrills', async () => {
 define('clearDemo', async () => {
   await requireAdmin();
   return clearDemo();
+resolver.define('clearDemo', async ({ context }) => {
+  await requireAdminAudited('clearDemo', context.accountId);
+  const res = await clearDemo();
+  await logEvent({ kind: 'audit', action: 'clearDemo', outcome: 'ok', accountId: context.accountId });
+  return res;
+});
+
+resolver.define('getDiagnostics', async ({ context }) => {
+  await requireAdminAudited('getDiagnostics', context.accountId);
+  const sinceIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const [events, drills] = await Promise.all([
+    listTelemetryEvents({ sinceIso, limit: 500 }),
+    listDrills({ status: 'published' }),
+  ]);
+  return buildDiagnosticsBundle(events, drills, new Date());
+});
+
+const VALID_FEEDBACK_KINDS = new Set<FeedbackTargetKind>(['drill', 'match']);
+const VALID_FEEDBACK_REASONS = new Set<FeedbackReason>([
+  'helpful', 'realistic', 'outdated', 'wrong_match', 'too_easy', 'too_hard',
+]);
+
+resolver.define('submitFeedback', async ({ payload, context }) => {
+  if (!context.accountId) throw new Error('Sign in to submit feedback.');
+  const p = (payload ?? {}) as {
+    targetKind?: unknown;
+    targetId?: unknown;
+    vote?: unknown;
+    reason?: unknown;
+    confidence?: unknown;
+  };
+  if (typeof p.targetKind !== 'string' || !VALID_FEEDBACK_KINDS.has(p.targetKind as FeedbackTargetKind)) {
+    throw new Error('Invalid feedback target kind.');
+  }
+  if (typeof p.targetId !== 'string' || !p.targetId.trim() || p.targetId.trim().length > 64) {
+    throw new Error('Invalid feedback target ID.');
+  }
+  if (p.vote !== 1 && p.vote !== -1) {
+    throw new Error('Vote must be 1 or -1.');
+  }
+  if (typeof p.reason !== 'string' || !VALID_FEEDBACK_REASONS.has(p.reason as FeedbackReason)) {
+    throw new Error('Invalid feedback reason.');
+  }
+  let confidence: number | null = null;
+  if (p.confidence !== undefined && p.confidence !== null) {
+    if (typeof p.confidence !== 'number' || !Number.isInteger(p.confidence) || p.confidence < 1 || p.confidence > 5) {
+      throw new Error('Confidence must be an integer between 1 and 5.');
+    }
+    confidence = p.confidence;
+  }
+
+  const targetKind = p.targetKind as FeedbackTargetKind;
+  const targetId = p.targetId.trim();
+  const actorHash = (await hashActor(context.accountId)) ?? 'anon';
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${actorHash}:${targetKind}:${targetId}`)),
+  );
+  const feedbackId = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 36);
+
+  await upsertFeedback({
+    feedbackId,
+    targetKind,
+    targetId,
+    vote: p.vote,
+    reason: p.reason as FeedbackReason,
+    confidence,
+    actorHash,
+    createdAt: new Date().toISOString(),
+  });
+  await logEvent({
+    kind: 'feedback',
+    action: `${targetKind}:${p.reason}`,
+    outcome: 'ok',
+    accountId: context.accountId,
+    targetRef: targetId,
+  });
+
+  const summaries = await listFeedbackSummaries(targetKind);
+  const summary = summaries.find((s) => s.targetId === targetId) ?? null;
+  return { ok: true, summary };
+});
+
+resolver.define('getFeedbackSummary', async ({ payload }) => {
+  const kind = (payload as { targetKind?: unknown } | undefined)?.targetKind;
+  if (kind !== undefined && (typeof kind !== 'string' || !VALID_FEEDBACK_KINDS.has(kind as FeedbackTargetKind))) {
+    throw new Error('Invalid feedback target kind.');
+  }
+  const targetKind = kind as FeedbackTargetKind | undefined;
+  const rows = await listFeedbackSummaries(targetKind);
+  if (rows.length === 0) return rows;
+
+  const needDrills = rows.some((r) => r.targetKind === 'drill');
+  const needMatches = rows.some((r) => r.targetKind === 'match');
+  const [visibleDrillRows, visibleIncidentRows] = await Promise.all([
+    needDrills ? listDrills() : Promise.resolve([]),
+    needMatches ? listMergedIncidents('asUser') : Promise.resolve([]),
+  ]);
+  const allowedDrillIds = new Set(visibleDrillRows.map((d) => d.drillId));
+  const allowedMatchIds = new Set<string>();
+  for (const inc of visibleIncidentRows) {
+    allowedMatchIds.add(inc.id);
+    if (inc.jiraIssueKey) allowedMatchIds.add(inc.jiraIssueKey);
+  }
+  return rows.filter((r) =>
+    r.targetKind === 'drill' ? allowedDrillIds.has(r.targetId) : allowedMatchIds.has(r.targetId),
+  );
 });
 
 define('getSettings', async () => {
@@ -315,10 +589,13 @@ define('getSettings', async () => {
 
 define('saveSettings', async ({ payload }) => {
   await requireAdmin();
+resolver.define('saveSettings', async ({ payload, context }) => {
+  await requireAdminAudited('saveSettings', context.accountId);
   const p = (payload ?? {}) as {
     demoMode?: boolean;
     matchThreshold?: number;
     automaticComments?: boolean;
+    commentProjectKeys?: unknown;
     incidentIssueType?: string;
     incidentLabel?: string;
     onboarded?: boolean;
@@ -332,8 +609,28 @@ define('saveSettings', async ({ payload }) => {
   if (p.automaticComments !== undefined && typeof p.automaticComments !== 'boolean') {
     throw new Error('Choose whether to allow automatic Jira comments.');
   }
+  let normalizedProjects: string[] | undefined;
+  if (p.commentProjectKeys !== undefined) {
+    if (!Array.isArray(p.commentProjectKeys) || p.commentProjectKeys.length > 50) {
+      throw new Error('Specify at most 50 valid Jira project keys.');
+    }
+    const keys: string[] = [];
+    for (const raw of p.commentProjectKeys) {
+      if (typeof raw !== 'string') throw new Error('Each project key must be a valid Jira key (e.g. OPS).');
+      const trimmed = raw.trim().toUpperCase();
+      if (!trimmed) continue;
+      if (trimmed.length > 32 || !PROJECT_KEY_RE.test(trimmed)) {
+        throw new Error(`Invalid Jira project key '${raw}'. Use letters, digits, or underscores (e.g. OPS).`);
+      }
+      keys.push(trimmed);
+    }
+    normalizedProjects = Array.from(new Set(keys));
+  }
   // Disable before applying criteria. Enable only when the other writes succeed.
   if (p.automaticComments === false) await setSetting('automaticComments', 'false');
+  if (normalizedProjects !== undefined) {
+    await setSetting('commentProjectKeys', JSON.stringify(normalizedProjects));
+  }
   if (typeof p.matchThreshold === 'number' && Number.isFinite(p.matchThreshold)) {
     const clamped = Math.max(40, Math.min(90, Math.round(p.matchThreshold)));
     await setSetting('matchThreshold', String(clamped));
@@ -348,6 +645,17 @@ define('saveSettings', async ({ payload }) => {
   if (typeof p.onboarded === 'boolean') {
     await setSetting('onboarded', String(p.onboarded));
   }
+  await logEvent({
+    kind: 'audit',
+    action: 'saveSettings',
+    outcome: 'ok',
+    accountId: context.accountId,
+    meta: {
+      ...(p.automaticComments !== undefined ? { automaticComments: p.automaticComments } : {}),
+      ...(typeof p.matchThreshold === 'number' ? { matchThreshold: Math.max(40, Math.min(90, Math.round(p.matchThreshold))) } : {}),
+      ...(normalizedProjects !== undefined ? { projectCount: normalizedProjects.length } : {}),
+    },
+  });
   return { ok: true };
 });
 

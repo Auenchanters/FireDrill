@@ -18,7 +18,7 @@ import {
 } from '@xyflow/react';
 import type { DrillService, ServiceStatus } from '@shared/types';
 import { Icon } from '../Icon';
-import { computeBlastLayout } from './blastLayout';
+import { computeBlastLayout, computeBlastRadius } from './blastLayout';
 
 export interface BlenderGraphProps {
   primaryService: string;
@@ -236,8 +236,21 @@ function BlenderCanvasInner({
     return () => window.cancelAnimationFrame(id);
   }, [primaryService, services, fitView]);
 
+  useEffect(() => {
+    if (!pinnedNode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPinnedNode(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pinnedNode]);
+
   const inspectedService = activeName ? serviceByName.get(activeName) ?? null : null;
   const inspectedCallers = activeName ? callersByName.get(activeName) ?? [] : [];
+  const inspectedBlast = useMemo(
+    () => (activeName ? computeBlastRadius(activeName, services) : null),
+    [activeName, services],
+  );
   const inspectedStatus: ServiceStatus = activeName ? serviceStatus[activeName] ?? 'healthy' : 'healthy';
 
   return (
@@ -353,6 +366,12 @@ function BlenderCanvasInner({
             <span className="bm-inspector-title">{inspectedService.name}</span>
             <span className={`bm-inspector-status ${inspectedStatus}`}>{inspectedStatus}</span>
           </div>
+          {inspectedBlast && (
+            <div className="bm-inspector-row">
+              <strong>Blast radius if down:</strong>{' '}
+              {inspectedBlast.impactedPct}% ({inspectedBlast.impactedCount}/{inspectedBlast.totalServices} services)
+            </div>
+          )}
           <div className="bm-inspector-row">
             <strong>Callers:</strong>{' '}
             {inspectedCallers.length ? inspectedCallers.join(', ') : 'None (entry point)'}

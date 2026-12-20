@@ -1,14 +1,18 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
+import { diffAttemptWithOptimal, formatDebriefMarkdown } from '@shared/optimalPath';
 import { DrillSources } from '../SourceLinks';
 import { Icon } from '../Icon';
 import { BAND_LABELS, READY_SCORE } from '@shared/score';
 import type { Band, Debrief, DrillScenario } from '@shared/types';
+import { submitFeedback } from '../lib/api';
 
 interface DebriefPanelProps {
   embedded?: boolean;
   drill: DrillScenario;
   debrief: Debrief;
+  initialHypothesis?: string | null;
   onReplay: () => void;
+  onReplayHardMode?: () => void;
   onPickAnother: () => void;
 }
 
@@ -25,7 +29,9 @@ export function DebriefPanel({
   embedded,
   drill,
   debrief,
+  initialHypothesis,
   onReplay,
+  onReplayHardMode,
   onPickAnother,
 }: DebriefPanelProps) {
   const { attempt, deductions, skippedKnowledge, whoToAsk, verifiedFixSummary } =
@@ -34,6 +40,48 @@ export function DebriefPanel({
   const over = attempt.simulatedMttrMinutes - drill.targetMttrMinutes;
   const clampedScore = Math.max(0, Math.min(100, attempt.score));
   const dashOffset = RING_CIRCUMFERENCE * (1 - clampedScore / 100);
+
+  const diff = useMemo(() => diffAttemptWithOptimal(drill, attempt), [drill, attempt]);
+  const [mdCopied, setMdCopied] = useState(false);
+  const [voteState, setVoteState] = useState<'idle' | 'realistic' | 'outdated'>('idle');
+  const [confidence, setConfidence] = useState<number | null>(null);
+  const [voteBusy, setVoteBusy] = useState(false);
+  const [voteMsg, setVoteMsg] = useState<string | null>(null);
+
+  async function handleCopyMarkdown() {
+    const md = formatDebriefMarkdown(drill, debrief, diff, initialHypothesis);
+    try {
+      await navigator.clipboard.writeText(md);
+      setMdCopied(true);
+      window.setTimeout(() => setMdCopied(false), 2200);
+    } catch {
+      setMdCopied(false);
+    }
+  }
+
+  async function sendVote(reason: 'realistic' | 'outdated', conf?: number) {
+    setVoteBusy(true);
+    setVoteMsg(null);
+    try {
+      await submitFeedback({
+        targetKind: 'drill',
+        targetId: drill.drillId,
+        vote: reason === 'realistic' ? 1 : -1,
+        reason,
+        ...(conf ? { confidence: conf } : confidence ? { confidence } : {}),
+      });
+      setVoteState(reason);
+      setVoteMsg(
+        reason === 'outdated'
+          ? 'Flagged for review. Thank you for keeping drills accurate.'
+          : 'Thanks for the feedback.',
+      );
+    } catch {
+      setVoteMsg('Could not save feedback right now.');
+    } finally {
+      setVoteBusy(false);
+    }
+  }
 
   return (
     <section className="db-panel" aria-label="Drill debrief">
@@ -86,12 +134,61 @@ export function DebriefPanel({
             <Icon name="replay" size={15} />
             Repeat drill
           </button>
+          {onReplayHardMode && (
+            <button type="button" className="fd-btn" onClick={onReplayHardMode}>
+              Replay hard mode
+            </button>
+          )}
+          <button type="button" className="fd-btn" onClick={() => void handleCopyMarkdown()}>
+            <Icon name={mdCopied ? 'check' : 'copy'} size={15} />
+            {mdCopied ? 'Copied Markdown' : 'Copy debrief'}
+          </button>
           <button type="button" className="fd-btn" onClick={onPickAnother}>
             {embedded ? 'Back to incident' : drill.status === 'draft' ? 'Return to library' : 'Choose another drill'}
           </button>
         </div>
       </div>
 
+      {diff.optimal && (
+        <div className="db-path-diff" aria-label="Path comparison">
+          <div className="db-path-row">
+            <span className="db-path-title">Your path ({attempt.simulatedMttrMinutes} min)</span>
+            <div className="db-path-chips">
+              {diff.steps.map((step, idx) => (
+                <span
+                  key={`${step.choiceId}-${idx}`}
+                  className={`db-step-chip ${
+                    step.outcomeType === 'cascade_trap'
+                      ? 'trap'
+                      : step.outcomeType === 'root_fix'
+                        ? 'fix'
+                        : step.repeated
+                          ? 'repeat'
+                          : 'diag'
+                  }`}
+                >
+                  {idx + 1}. {step.label} <em>+{step.minutes}m</em>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="db-path-row">
+            <span className="db-path-title">Fastest clean path ({diff.optimal.clockMinutes} min · {diff.optimal.score}/100)</span>
+            <div className="db-path-chips">
+              {diff.optimal.labels.map((label, idx) => (
+                <span key={`${diff.optimal!.choiceIds[idx]}-${idx}`} className="db-step-chip optimal">
+                  {idx + 1}. {label} <em>+{diff.optimal!.stepMinutes[idx]}m</em>
+                </span>
+              ))}
+            </div>
+          </div>
+          {diff.divergenceStep !== null && (diff.extraMinutes > 0 || diff.pointsLost > 0) && (
+            <p className="db-diverge" role="status">
+              Diverged at Decision {diff.divergenceStep}: +{diff.extraMinutes} min{diff.pointsLost > 0 ? `, −${diff.pointsLost} pts` : ''}.
+            </p>
+          )}
+        </div>
+      )}
       <div className="db-review">
         <div>
           <h4>
@@ -99,6 +196,11 @@ export function DebriefPanel({
             Recorded resolution
           </h4>
           <p>{verifiedFixSummary}</p>
+          {initialHypothesis && (
+            <div className="db-hypothesis">
+              <strong>Your initial hypothesis:</strong> {initialHypothesis}
+            </div>
+          )}
           {drill.runbookRef && <p className="db-ref">Runbook: {drill.runbookRef}</p>}
           <DrillSources drill={drill} />
           {debrief.contactsUnavailable && <p role="status">Incident contacts are temporarily unavailable.</p>}
@@ -114,7 +216,7 @@ export function DebriefPanel({
             </div>
           ))}
           <p>
-            Start at 100. Each disruptive action costs 25 points. Each full 5 minutes over target costs 10. Consulting guidance early can add 5, up to 100.
+            Start at 100. Each disruptive action costs 25 points. Each repeated ineffective action costs 5. Each full 5 minutes over target costs 10. Consulting guidance early can add 5, up to 100.
           </p>
           {repeated > 0 && (
             <p>
@@ -124,6 +226,49 @@ export function DebriefPanel({
           {attempt.score === 0 && <p>Scores stop at zero.</p>}
           {skippedKnowledge && <p>Review before repeating: {skippedKnowledge}</p>}
         </div>
+      </div>
+
+      <div className="db-feedback" role="group" aria-label="Drill feedback">
+        <span>Was this drill realistic?</span>
+        <div className="fd-actions">
+          <button
+            type="button"
+            className={`fd-btn${voteState === 'realistic' ? ' fd-btn-primary' : ''}`}
+            disabled={voteBusy}
+            aria-pressed={voteState === 'realistic'}
+            onClick={() => void sendVote('realistic')}
+          >
+            Realistic
+          </button>
+          <button
+            type="button"
+            className={`fd-btn${voteState === 'outdated' ? ' fd-btn-danger' : ''}`}
+            disabled={voteBusy}
+            aria-pressed={voteState === 'outdated'}
+            onClick={() => void sendVote('outdated')}
+          >
+            Outdated fix
+          </button>
+          <span className="db-conf-group" role="group" aria-label="Confidence rating 1 to 5">
+            <span>Confidence:</span>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`fd-btn db-conf-btn${confidence === n ? ' fd-btn-primary' : ''}`}
+                disabled={voteBusy}
+                aria-pressed={confidence === n}
+                onClick={() => {
+                  setConfidence(n);
+                  if (voteState !== 'idle') void sendVote(voteState, n);
+                }}
+              >
+                {n}
+              </button>
+            ))}
+          </span>
+        </div>
+        {voteMsg && <span role="status" className="db-vote-msg">{voteMsg}</span>}
       </div>
     </section>
   );

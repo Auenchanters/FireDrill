@@ -72,7 +72,7 @@ Trigger: the 5-hour or the weekly usage limit reaches **95%** (Claude Code's usa
 
 - One Forge app. `manifest.yml` is GENERATED and gitignored: edit `manifest.template.yml`, then `npm run build:judge`.
 - `src/shared` = pure TypeScript (engine, score, validator, matcher, readiness, format). Never import `@forge/*` there.
-- Screens and MCP share the same 4 read-only actions; MCP exposes only those. Drafting is the `draftDrillFromIncident` resolver.
+- Screens and MCP share the same 5 read-only actions (`match-past-incident`, `check-change-risk`, `get-verified-runbook`, `find-service-responders`, `get-service-readiness`); MCP exposes only those. Drafting is the `draftDrillFromIncident` resolver.
 - `src/shared/draft.ts` writes drill drafts with fixed rules (no AI); `validateScenario` decides legality; a human publishes.
 - Demo mode must make everything work on a fresh single-user site.
 

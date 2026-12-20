@@ -42,6 +42,8 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [libraryFilter, setLibraryFilter] = useState('');
   const [openPicker, setOpenPicker] = useState(false);
+  const [openStudio, setOpenStudio] = useState(false);
+  const [studioService, setStudioService] = useState<string | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
 
@@ -64,12 +66,16 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
     setDrillsLoading(true);
     setSettingsLoading(true);
     setBannerError(null);
-    // A slow or unavailable responder lookup must not block practice or administration.
-    void refreshReadiness();
     try {
-      const [dList, s] = await Promise.all([listDrills(), getSettings()]);
-      setDrills(dList);
+      // Load settings first so first-run SQL migrations finish in a single invocation
+      // without 3-way Forge SQL lock contention across parallel resolvers.
+      const s = await getSettings();
       setSettings(s);
+      setSettingsLoading(false);
+      // A slow or unavailable responder lookup must not block practice or administration.
+      void refreshReadiness();
+      const dList = await listDrills();
+      setDrills(dList);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not load FireDrill data.');
     } finally {
@@ -231,6 +237,12 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                     void markOnboarded();
                     setTab('settings');
                   }}
+                  onBuildCustom={() => {
+                    void markOnboarded();
+                    setStudioService(null);
+                    setOpenStudio(true);
+                    setTab('library');
+                  }}
                   onSkip={() => void markOnboarded()}
                 />
               )}
@@ -266,6 +278,9 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   onFilter={setLibraryFilter}
                   openPicker={openPicker}
                   onPickerOpened={() => setOpenPicker(false)}
+                  openStudio={openStudio}
+                  studioService={studioService}
+                  onStudioOpened={() => setOpenStudio(false)}
                   canManage={settings?.canManage === true}
                   key={settings?.demoMode ? 'demo' : 'site'}
                   drills={drills}
@@ -309,6 +324,12 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   onChooseIncident={() => {
                     setLibraryFilter('');
                     setOpenPicker(true);
+                    setTab('library');
+                  }}
+                  onBuildCustomDrill={(service) => {
+                    setLibraryFilter('');
+                    setStudioService(service ?? null);
+                    setOpenStudio(true);
                     setTab('library');
                   }}
                   settings={settings}

@@ -1,3 +1,4 @@
+import { hasControlChars } from './sanitize';
 import type {
   ChoiceType,
   DrillChoice,
@@ -5,6 +6,31 @@ import type {
   DrillScenario,
   ValidationResult,
 } from './types';
+
+export const MAX_SERVICE_NAME_LENGTH = 100;
+export const MAX_NODE_ID_LENGTH = 64;
+export const MAX_CHOICE_ID_LENGTH = 100;
+
+const RESERVED_OBJECT_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'tostring',
+  'valueof',
+  'hasownproperty',
+  'isprototypeof',
+  'propertyisenumerable',
+  'tolocalestring',
+  '__definegetter__',
+  '__definesetter__',
+  '__lookupgetter__',
+  '__lookupsetter__',
+]);
+
+/** True when an identifier collides with JS Object.prototype / reserved property keys (EXP-04). */
+export function isReservedIdentifier(value: string): boolean {
+  return RESERVED_OBJECT_KEYS.has(value.trim().toLowerCase());
+}
 
 const VALID_SEVERITIES = new Set(['Sev-1', 'Sev-2', 'Sev-3']);
 const VALID_CHOICE_TYPES = new Set<ChoiceType>([
@@ -406,6 +432,17 @@ function validateChoiceRules(
   serviceNames: Set<string>,
   errors: string[],
 ): void {
+  if (choice.id.length > MAX_CHOICE_ID_LENGTH) {
+    errors.push(
+      `Node ${nodeKey} choice '${choice.id.slice(0, 32)}…': id exceeds ${MAX_CHOICE_ID_LENGTH} characters (${choice.id.length}).`,
+    );
+  }
+  if (hasControlChars(choice.id)) {
+    errors.push(`Node ${nodeKey} choice id must not contain control characters.`);
+  }
+  if (isReservedIdentifier(choice.id)) {
+    errors.push(`Node ${nodeKey} choice '${choice.id}': reserved identifier is not allowed.`);
+  }
   if (seenChoiceIds.has(choice.id)) {
     errors.push(`Node ${nodeKey} choice ${choice.id}: duplicate choice id '${choice.id}'.`);
   } else {
@@ -513,8 +550,28 @@ export function validateScenario(input: unknown): ValidationResult {
     if (isReservedName(key)) errors.push(`Node key '${key}' is a reserved property name.`);
   }
   if (!serviceNames.has(scenario.serviceName)) errors.push('serviceName must name a service in services.');
+  if (isReservedIdentifier(scenario.serviceName)) {
+    errors.push(`serviceName '${scenario.serviceName}' is a reserved identifier and is not allowed.`);
+  }
+  if (hasControlChars(scenario.serviceName)) {
+    errors.push('serviceName must not contain control characters.');
+  }
+  if (scenario.serviceName.length > MAX_SERVICE_NAME_LENGTH) {
+    errors.push(`serviceName exceeds ${MAX_SERVICE_NAME_LENGTH} characters.`);
+  }
   if (new Set(scenario.services.map(s => s.name.trim().toLowerCase())).size !== scenario.services.length) {
     errors.push('Duplicate service names are not allowed.');
+  }
+  for (const svc of scenario.services) {
+    if (isReservedIdentifier(svc.name)) {
+      errors.push(`Service name '${svc.name}' is a reserved identifier and is not allowed.`);
+    }
+    if (hasControlChars(svc.name)) {
+      errors.push(`Service name '${svc.name.slice(0, 32)}' must not contain control characters.`);
+    }
+    if (svc.name.length > MAX_SERVICE_NAME_LENGTH) {
+      errors.push(`Service name '${svc.name.slice(0, 32)}…' exceeds ${MAX_SERVICE_NAME_LENGTH} characters.`);
+    }
   }
   for (const svcName of scenario.initialDegraded) {
     if (!serviceNames.has(svcName)) {
@@ -534,6 +591,15 @@ export function validateScenario(input: unknown): ValidationResult {
   const seenChoiceIds = new Set<string>();
 
   for (const [key, node] of Object.entries(scenario.nodes)) {
+    if (isReservedIdentifier(key) || isReservedIdentifier(node.nodeId)) {
+      errors.push(`Node '${key}': reserved identifier is not allowed.`);
+    }
+    if (hasControlChars(key) || hasControlChars(node.nodeId)) {
+      errors.push(`Node '${key.slice(0, 32)}': nodeId must not contain control characters.`);
+    }
+    if (key.length > MAX_NODE_ID_LENGTH || node.nodeId.length > MAX_NODE_ID_LENGTH) {
+      errors.push(`Node '${key.slice(0, 32)}…': nodeId exceeds ${MAX_NODE_ID_LENGTH} characters.`);
+    }
     if (node.nodeId !== key) {
       errors.push(
         `Node key '${key}' does not match node.nodeId '${node.nodeId}'.`,

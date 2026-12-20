@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'motion/react';
-import { sampleSource } from '@shared/provenance';
+import { mutateScenario } from '@shared/mutator';
+import { isCustomDrill, sampleSource } from '@shared/provenance';
 import { applyChoice, startState } from '@shared/engine';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
 import { finishAttempt, startAttempt } from '../lib/api';
@@ -72,18 +73,89 @@ export function WarRoom({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const [hardMode, setHardMode] = useState(false);
+  const [mutationSeed, setMutationSeed] = useState(() => Math.floor(Date.now() % 100000) || 42);
+  const [decisionSeconds, setDecisionSeconds] = useState(90);
+  const [thinkFirst, setThinkFirst] = useState(false);
+  const [hypothesisDraft, setHypothesisDraft] = useState('');
+  const [committedHypothesis, setCommittedHypothesis] = useState<string | null>(null);
+  const [hypothesisRevealed, setHypothesisRevealed] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const promptRef = useRef<HTMLHeadingElement>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
   const startRequestRef = useRef(0);
+  const attemptKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+  );
 
   const publishedDrills = useMemo(
     () => drills.filter((d) => d.status === 'published'),
     [drills],
   );
 
+  const mutated = useMemo(() => {
+    if (!selectedDrill || !hardMode) return null;
+    return mutateScenario(selectedDrill, mutationSeed, { hardMode: true });
+  }, [selectedDrill, hardMode, mutationSeed]);
+  const activeDrill = mutated?.scenario ?? selectedDrill;
+
   const logEntries = playState?.log ?? [];
+  const atStart = logEntries.length === 0;
   const inProgress = logEntries.length > 0 && !debrief;
+
+  // Advisory wall-clock decision countdown in Hard Mode (pauses when hidden, off under reduced motion).
+  useEffect(() => {
+    setDecisionSeconds(90);
+  }, [logEntries.length, activeDrill?.drillId, hardMode]);
+
+  useEffect(() => {
+    if (!hardMode || !activeDrill || !playState || playState.resolved) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      setDecisionSeconds((sec) => (sec > 0 ? sec - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [hardMode, activeDrill, playState]);
+
+  // Keyboard shortcuts (FX-023): keys 1–4 pick choices, 'r' replays on debrief.
+  // Ignored when typing inside inputs/textareas/selects or while a dialog is open.
+  const displayedNodeChoices = useMemo(() => {
+    if (!activeDrill || !playState?.currentNodeId || playState.resolved) return [];
+    const node = activeDrill.nodes[playState.currentNodeId];
+    if (!node) return [];
+    return hardMode ? node.choices : displayChoices(activeDrill, node.nodeId);
+  }, [activeDrill, playState?.currentNodeId, playState?.resolved, hardMode]);
+
+  useEffect(() => {
+    if (!selectedDrill || !playState) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (target?.isContentEditable || document.querySelector('dialog[open]')) return;
+
+      if (playState.resolved && debrief && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        setHardMode(false);
+        void beginDrill(selectedDrill);
+        return;
+      }
+      if (!playState.resolved && !busy && !confirmExit && !(thinkFirst && atStart && !hypothesisRevealed)) {
+        const idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < displayedNodeChoices.length) {
+          e.preventDefault();
+          void handleChoice(displayedNodeChoices[idx]);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedDrill, playState, debrief, busy, confirmExit, thinkFirst, atStart, hypothesisRevealed, displayedNodeChoices]);
 
   useEffect(() => {
     onProgressChange(inProgress);
@@ -103,7 +175,6 @@ export function WarRoom({
   }, [logEntries.length]);
 
   // Opening a drill from a scrolled Library must show its title, timer and preview banner.
-  const atStart = logEntries.length === 0;
   useEffect(() => {
     const title = headingRef.current;
     if (loading || !atStart || !title?.getClientRects().length) return;
@@ -120,11 +191,19 @@ export function WarRoom({
 
   async function beginDrill(drill: DrillScenario) {
     const reqId = ++startRequestRef.current;
+    attemptKeyRef.current =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     setBusy(true);
     setError(null);
     setDebrief(null);
     setDebriefError(null);
     setPlayState(null);
+    setHypothesisDraft('');
+    setCommittedHypothesis(null);
+    setHypothesisRevealed(false);
+    setDecisionSeconds(90);
     try {
       const initial = await startAttempt({ drillId: drill.drillId });
       if (startRequestRef.current !== reqId) return;
@@ -147,6 +226,7 @@ export function WarRoom({
         preview: selectedDrill.status === 'draft',
         drillId: selectedDrill.drillId,
         state: playState,
+        attemptKey: attemptKeyRef.current,
       });
       setDebrief(res);
       onAttemptFinished?.();
@@ -180,10 +260,10 @@ export function WarRoom({
     setError(null);
     setDebriefError(null);
 
-    // Apply locally, then have the server validate the complete attempt.
+    // Apply locally against the active (possibly mutated) scenario; choice IDs & scoring stay identical.
     let optimistic: PlayState;
     try {
-      optimistic = applyChoice(selectedDrill, playState, choice.id);
+      optimistic = applyChoice(activeDrill ?? selectedDrill, playState, choice.id);
       setPlayState(optimistic);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid choice');
@@ -196,7 +276,12 @@ export function WarRoom({
       optimistic,
       // The shared engine is deterministic. Only finishAttempt writes and replays the path.
       undefined,
-      (state) => finishAttempt({ drillId, state, preview: selectedDrill.status === 'draft' }),
+      (state) => finishAttempt({
+        drillId,
+        state,
+        preview: selectedDrill.status === 'draft',
+        attemptKey: attemptKeyRef.current,
+      }),
     );
     setPlayState(result.state);
     setDebrief(result.debrief);
@@ -222,6 +307,27 @@ export function WarRoom({
           <div>
             <div className="wr-kicker">Incident simulation</div>
             <h2 className="wr-title" ref={headingRef} tabIndex={-1}>Choose a drill</h2>
+          </div>
+          <div className="wr-mode-toggles">
+            <label className="wr-mode-toggle">
+              <input
+                type="checkbox"
+                checked={hardMode}
+                onChange={(e) => {
+                  setHardMode(e.target.checked);
+                  setMutationSeed((s) => s + 17);
+                }}
+              />
+              Hard mode (mutated)
+            </label>
+            <label className="wr-mode-toggle">
+              <input
+                type="checkbox"
+                checked={thinkFirst}
+                onChange={(e) => setThinkFirst(e.target.checked)}
+              />
+              Think first (hypothesis)
+            </label>
           </div>
         </div>
 
@@ -277,7 +383,7 @@ export function WarRoom({
                     initialDegraded={drill.initialDegraded}
                   />
                   <div className="wr-kicker" style={{ marginTop: 12 }}>
-                    {sampleSource(drill) && 'Sample · '}{drill.drillId} · {drill.serviceName} · <span className="fd-nowrap">{drill.alert.severity}</span>
+                    {isCustomDrill(drill) ? 'Custom · ' : sampleSource(drill) ? 'Sample · ' : ''}{drill.drillId} · {drill.serviceName} · <span className="fd-nowrap">{drill.alert.severity}</span>
                   </div>
                   <h3>{drill.title}</h3>
                   <p>{drill.alert.text}</p>
@@ -303,10 +409,24 @@ export function WarRoom({
     );
   }
 
+  const displayDrill = activeDrill ?? selectedDrill;
   const currentNode =
     playState && playState.currentNodeId
-      ? selectedDrill.nodes[playState.currentNodeId]
+      ? displayDrill.nodes[playState.currentNodeId]
       : null;
+  const showHypothesisGate = thinkFirst && atStart && !hypothesisRevealed && Boolean(currentNode);
+  const rawServiceStatus = playState?.serviceStatus ?? startState(displayDrill).serviceStatus;
+  // Fog-of-war in Hard Mode hides secondary degraded services until the first diagnostic step.
+  const effectiveServiceStatus = (() => {
+    if (!mutated?.hiddenDegraded.length || logEntries.length > 0 || playState?.resolved) {
+      return rawServiceStatus;
+    }
+    const masked = { ...rawServiceStatus };
+    for (const svc of mutated.hiddenDegraded) {
+      if (masked[svc] === 'degraded') masked[svc] = 'healthy';
+    }
+    return masked;
+  })();
   // Branches and loops mean the number of nodes isn't a player's step count.
   const decision = (playState?.path.length ?? 0) + 1;
 
@@ -352,14 +472,20 @@ export function WarRoom({
         <div className="wr-header">
           <div>
             <div className="wr-kicker">
-              {sampleSource(selectedDrill) ? 'Sample simulation' : 'Incident simulation'} · {selectedDrill.drillId} · {selectedDrill.serviceName} · Source {selectedDrill.sourceIncidentId}
+              {isCustomDrill(displayDrill) ? 'Custom simulation' : sampleSource(displayDrill) ? 'Sample simulation' : 'Incident simulation'} · {displayDrill.drillId} · {displayDrill.serviceName} · Source {displayDrill.sourceIncidentId}
+              {hardMode && ' · Hard mode'}
             </div>
             <h2 className="wr-title" ref={headingRef} tabIndex={-1}>
-              {selectedDrill.title}
+              {displayDrill.title}
             </h2>
           </div>
 
           <div className="wr-telemetry">
+            {hardMode && !playState?.resolved && (
+              <span className="wr-hard-pill" role="status" aria-live="off">
+                Decision timer · {decisionSeconds}s
+              </span>
+            )}
             {selectedDrill.status === 'published' && !playState?.resolved && (
               <button
                 type="button"
@@ -429,9 +555,18 @@ export function WarRoom({
             {debrief ? (
               <DebriefPanel
                 embedded={embedded}
-                drill={selectedDrill}
+                drill={displayDrill}
                 debrief={debrief}
-                onReplay={() => void beginDrill(selectedDrill)}
+                initialHypothesis={committedHypothesis}
+                onReplay={() => {
+                  setHardMode(false);
+                  void beginDrill(selectedDrill);
+                }}
+                onReplayHardMode={() => {
+                  setHardMode(true);
+                  setMutationSeed((s) => s + 31);
+                  void beginDrill(selectedDrill);
+                }}
                 onPickAnother={() => onSelectDrill(null)}
               />
             ) : debriefError ? (
@@ -455,9 +590,9 @@ export function WarRoom({
             {!playState?.resolved && (
               <div className="wr-alert">
                 <div className="wr-alert-meta">
-                  <Icon name="warning" size={14} /> Simulated alert · {selectedDrill.alert.severity} · {selectedDrill.alert.time}
+                  <Icon name="warning" size={14} /> Simulated alert · {displayDrill.alert.severity} · {displayDrill.alert.time}
                 </div>
-                <p className="wr-alert-text">{selectedDrill.alert.text}</p>
+                <p className="wr-alert-text">{displayDrill.alert.text}</p>
               </div>
             )}
 
@@ -485,20 +620,62 @@ export function WarRoom({
                   <span>Decision {decision}</span>
                 </div>
                 <h3 className="wr-step-label" ref={promptRef} tabIndex={-1}>{currentNode.prompt}</h3>
-                <div className="wr-choices">
-                  {displayChoices(selectedDrill, currentNode.nodeId).map((choice) => (
-                    <button
-                      key={choice.id}
-                      type="button"
-                      className="wr-choice-btn"
-                      disabled={busy || confirmExit}
-                      onClick={() => void handleChoice(choice)}
-                    >
-                      <span>{choice.label}</span>
-                      <Icon name="arrow" size={16} />
-                    </button>
-                  ))}
-                </div>
+                {showHypothesisGate ? (
+                  <div className="wr-hypothesis-box" role="region" aria-label="Initial hypothesis">
+                    <label htmlFor="wr-hypothesis-input">
+                      Based on the alert, what’s your first hypothesis?
+                    </label>
+                    <textarea
+                      id="wr-hypothesis-input"
+                      className="fd-input fd-textarea"
+                      rows={2}
+                      maxLength={400}
+                      placeholder="Write a brief hypothesis before revealing actions…"
+                      value={hypothesisDraft}
+                      onChange={(e) => setHypothesisDraft(e.target.value)}
+                    />
+                    <div className="fd-actions">
+                      <button
+                        type="button"
+                        className="fd-btn fd-btn-primary"
+                        onClick={() => {
+                          setCommittedHypothesis(hypothesisDraft.trim() || null);
+                          setHypothesisRevealed(true);
+                        }}
+                      >
+                        Reveal actions
+                      </button>
+                      <button
+                        type="button"
+                        className="fd-btn"
+                        onClick={() => {
+                          setCommittedHypothesis(null);
+                          setHypothesisRevealed(true);
+                        }}
+                      >
+                        Skip
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="wr-choices" key={currentNode.nodeId}>
+                    {displayedNodeChoices.map((choice, idx) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className="wr-choice-btn"
+                        disabled={busy || confirmExit}
+                        onClick={() => void handleChoice(choice)}
+                      >
+                        <span className="wr-choice-label">
+                          <kbd className="wr-keycap" aria-hidden="true">{idx + 1}</kbd>
+                          <span>{choice.label}</span>
+                        </span>
+                        <Icon name="arrow" size={16} />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </m.div>
             ) : null}
 
@@ -541,26 +718,41 @@ export function WarRoom({
                         {stripClueTimestamp(entry.message)}
                         {metrics.length > 0 && (
                           <span className="wr-metrics">
-                            {metrics.map(({ metric, points }) => (
-                              <span className="wr-metric" key={metric.key}>
-                                <span className="wr-metric-label">{metric.label}</span>
-                                <span className="wr-metric-value">{metric.display}</span>
-                                <Sparkline
-                                  points={points}
-                                  label={metric.label}
-                                  display={metric.display}
-                                />
-                                {points.length > 1 && (
-                                  <span className="wr-metric-trend" aria-hidden="true">
-                                    {points[points.length - 1] < points[0]
-                                      ? '↓'
-                                      : points[points.length - 1] > points[0]
-                                        ? '↑'
-                                        : '→'}
-                                  </span>
-                                )}
-                              </span>
-                            ))}
+                            {metrics.map(({ metric, points }) => {
+                              const sparkPoints =
+                                points.length === 1 && metric.baseline !== undefined
+                                  ? [metric.baseline, metric.value]
+                                  : points;
+                              const toneClass =
+                                metric.tone === 'danger'
+                                  ? ' wr-metric-danger'
+                                  : metric.tone === 'good'
+                                    ? ' wr-metric-good'
+                                    : '';
+                              return (
+                                <span className={`wr-metric${toneClass}`} key={metric.key}>
+                                  <span className="wr-metric-label">{metric.label}</span>
+                                  <span className="wr-metric-value">{metric.display}</span>
+                                  {metric.deltaDisplay && (
+                                    <span className="wr-metric-delta">({metric.deltaDisplay})</span>
+                                  )}
+                                  <Sparkline
+                                    points={sparkPoints}
+                                    label={metric.label}
+                                    display={metric.display}
+                                  />
+                                  {sparkPoints.length > 1 && (
+                                    <span className="wr-metric-trend" aria-hidden="true">
+                                      {sparkPoints[sparkPoints.length - 1] < sparkPoints[0]
+                                        ? '↓'
+                                        : sparkPoints[sparkPoints.length - 1] > sparkPoints[0]
+                                          ? '↑'
+                                          : '→'}
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </span>
                         )}
                       </span>
@@ -572,11 +764,9 @@ export function WarRoom({
           </div>
 
           <BlastMap
-            primaryService={selectedDrill.serviceName}
-            services={selectedDrill.services}
-            serviceStatus={
-              playState?.serviceStatus ?? startState(selectedDrill).serviceStatus
-            }
+            primaryService={displayDrill.serviceName}
+            services={displayDrill.services}
+            serviceStatus={effectiveServiceStatus}
             lastBlastMessage={
               playState?.resolved
                 ? 'All services recovered.'

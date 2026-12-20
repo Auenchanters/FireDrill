@@ -34,6 +34,12 @@ try {
   for (const colorScheme of ['light', 'dark']) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme });
     const scan = async (name) => {
+      // Wait for finite UI transitions (e.g. button state color fades) to settle before measuring contrast.
+      await page.evaluate(() => Promise.allSettled(
+        document.getAnimations()
+          .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+          .map((a) => a.finished),
+      ));
       await page.addScriptTag({ content: axeSource });
       const violations = await page.evaluate(async () =>
         (await window.axe.run(document, { resultTypes: ['violations'] })).violations.map((v) =>
@@ -58,6 +64,25 @@ try {
       await page.getByRole('tab', { name: tab }).click();
       await page.waitForTimeout(500);
       await scan(tab);
+      if (tab === 'Drill library') {
+        await page.getByRole('button', { name: 'Build custom drill' }).click();
+        await page.getByRole('tablist', { name: 'Scenario studio steps' }).waitFor({ timeout: 5000 });
+        await scan('Scenario studio');
+        await page.getByRole('button', { name: 'Close' }).first().click();
+      } else if (tab === 'Readiness') {
+        await page.getByRole('button', { name: 'Risk heatmaps' }).click();
+        await page.getByText('Incident risk quadrant').waitFor({ timeout: 5000 });
+        await scan('Risk heatmaps');
+      } else if (tab === 'Settings') {
+        await page.getByRole('button', { name: 'Try sample log' }).click();
+        await page.locator('.fd-xray').first().waitFor({ timeout: 5000 });
+        await page.waitForTimeout(350);
+        await scan('Matcher lab');
+        await page.getByRole('button', { name: 'Open diagnostics' }).click();
+        await page.getByText('Agent blind-spot detector').waitFor({ timeout: 5000 });
+        await page.waitForTimeout(350);
+        await scan('Diagnostics & agent radar');
+      }
     }
     await page.goto(`${BASE}/?module=firedrill-issue-panel&issueKey=OPS-1`);
     await page.getByText(/FireDrill shows matches on incidents/).waitFor();

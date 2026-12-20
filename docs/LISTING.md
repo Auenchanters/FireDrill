@@ -41,7 +41,7 @@ Jira administrators can turn a resolved incident into a drill using its symptoms
 
 Responders can investigate a simulated outage and see how their actions affect dependent services. The results explain the score and compare recovery time with the team’s target.
 
-The Jira issue panel helps responders compare an incident with earlier ones they can access. An optional automatic comment directs them to the panel. Four read-only tools support incident lookup from connected coding agents.
+The Jira issue panel helps responders compare an incident with earlier ones they can access. An optional automatic comment directs them to the panel. Five read-only tools support incident lookup and pre-flight change risk from connected coding agents.
 
 Service readiness counts assignees scoring 85 or higher in the last 90 days. Sample results are labelled. FireDrill does not rank individuals.
 ```
@@ -127,8 +127,8 @@ See each service’s coverage, date of the latest attempt and published drills. 
 2. **Drill Library** ([extra-2-library.png](listing/extra-2-library.png)) — "The Drill Library: every published
    drill with its service and source incident, one click to play, and New drill from an incident to draft the
    next one from your own Jira history."
-3. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), verbatim output of two live calls to the Judge MCP server, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
-   coding agent can match an error to the past incident, the trap and the verified fix."
+3. **MCP in a coding agent** ([extra-4-mcp.png](listing/extra-4-mcp.png), labelled demo example of the 5-tool read-only surface including `check-change-risk` and untrusted-data framing, laid out by `listing/mcp.html`) — "FireDrill's read-only MCP server answers from the same incident memory, so a
+   coding agent can match an error or check change risk before shipping."
 4. **First run** ([extra-5-first-run.png](listing/extra-5-first-run.png)) — "First run: a short welcome, then one
    button seeds three demo drills and their past incidents, so a new site has something to play straight away."
 
@@ -171,7 +171,7 @@ Use these for the listing's data questions and the security self-assessment. The
 - **Deletion:** uninstalling hands deletion to the Forge platform — Atlassian soft-deletes the app's storage,
   keeps a recoverable copy for a limited period, then destroys it
   (<https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/>).
-  "Clear demo data" in Settings removes the seeded demo content at any time. There is no delete for a single
+  "Remove sample data" in Settings removes the seeded demo content at any time. There is no delete for a single
   drill, attempt or incident record yet.
 - **MCP:** the MCP server exposes read-only tools, and a site admin must enable external MCP before any
   coding agent can reach it.
@@ -189,11 +189,11 @@ Chrome/Edge and checks every PNG's real pixel size, so re-run it after any UI ch
 | `logo-144.png` | 144×144 | Done — from `static/icons/firedrill.svg` |
 | `banner-1120x548.png` | 1120×548 | Done — app name, partner, one line; graphic follows DRILL-101's real topology |
 | `highlight-1-war-room.png` / `-crop.png` | 1840×900 / 580×330 | Done |
-| `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Historical live capture from 13 Dec. Retake using `capture-live.mjs`. |
+| `highlight-2-issue-panel.png` / `-crop.png` | 1840×900 / 580×330 | Done — live Jira `KAN-4` → `KAN-3` capture on Judge production `v3.2.0` (18 Dec IST). |
 | `highlight-3-readiness.png` / `-crop.png` | 1840×900 / 580×330 | Done |
 | `extra-1-debrief.png`, `extra-2-library.png`, `extra-5-first-run.png` | 1840×900 | Done |
 | ~~Extra 3 (Rovo coach)~~ | – | Dropped 13 Dec; on 14 Dec the team removed Rovo from the app (FD-059). File names keep their numbers. |
-| `extra-4-mcp.png` | 1840×900 | Local demo example refreshed for FD-060. Recapture from live MCP before submission |
+| `extra-4-mcp.png` | 1840×900 | Done — refreshed 5-tool read-only demo example (`match-past-incident` + `check-change-risk` + untrusted-data framing). |
 
 The captured screens come from the local preview, so they show FireDrill's own screens without Jira's header and
 sidebar. Atlassian prefers screenshots that show the app inside its product. Re-take any of them on the live site

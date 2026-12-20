@@ -8,6 +8,8 @@ import {
   MIN_GAP,
   MIN_SVG_WIDTH,
   computeBlastLayout,
+  computeBlastRadius,
+  countEdgeCrossings,
 } from '../../static/main-ui/src/warroom/blastLayout';
 
 const DEMO_DRILLS = [
@@ -48,19 +50,60 @@ describe('computeBlastLayout', () => {
     }
   });
 
-  it('keeps DRILL-101 3-node middle layer comfortably separated inside 460px', () => {
+  it('keeps DRILL-101 3-node middle layer comfortably separated inside 460px with zero crossings', () => {
     const drill = DEMO_DRILLS[0];
     const layout = computeBlastLayout(drill.serviceName, drill.services);
     expect(layout.width).toBe(MIN_SVG_WIDTH);
     const middle = layout.nodes
       .filter((n) => n.layer === 1)
       .sort((a, b) => a.x - b.x);
-    expect(middle.map((n) => n.name)).toEqual([
-      'redis-cache',
-      'primary-db',
-      'auth-service',
-    ]);
+    expect(new Set(middle.map((n) => n.name))).toEqual(
+      new Set(['redis-cache', 'primary-db', 'auth-service']),
+    );
+    expect(countEdgeCrossings(layout)).toBe(0);
     assertNoOverlap(layout);
+  });
+
+  it('offsets multi-edge ports and routes skip-layer edges outside intermediate boxes', () => {
+    const services = [
+      { name: 'gateway', dependsOn: ['checkout-api', 'primary-db'] },
+      { name: 'checkout-api', dependsOn: ['primary-db'] },
+      { name: 'orders-api', dependsOn: ['primary-db'] },
+      { name: 'primary-db', dependsOn: [] },
+    ];
+    const layout = computeBlastLayout('checkout-api', services);
+    assertNoOverlap(layout);
+
+    // Multiple edges entering primary-db get distinct port X coordinates.
+    const toDb = layout.edges.filter((e) => e.to.name === 'primary-db');
+    expect(toDb).toHaveLength(3);
+    expect(new Set(toDb.map((e) => e.toX)).size).toBe(3);
+
+    // gateway -> primary-db skips layer 1 (checkout-api).
+    const skip = layout.edges.find((e) => e.from.name === 'gateway' && e.to.name === 'primary-db');
+    expect(skip?.skipsLayer).toBe(true);
+    expect(skip?.path).toContain('C');
+  });
+
+  it('handles dependency cycles deterministically and computes transitive blast radius', () => {
+    const cyclic = [
+      { name: 'svc-a', dependsOn: ['svc-b'] },
+      { name: 'svc-b', dependsOn: ['svc-a', 'db'] },
+      { name: 'db', dependsOn: [] },
+    ];
+    const layout = computeBlastLayout('svc-a', cyclic);
+    expect(layout.nodes).toHaveLength(3);
+    assertNoOverlap(layout);
+
+    const dbImpact = computeBlastRadius('db', cyclic);
+    expect(new Set(dbImpact.upstreamCallers)).toEqual(new Set(['svc-b', 'svc-a']));
+    expect(dbImpact.impactedPct).toBe(100);
+
+    const drill101Db = computeBlastRadius('primary-db', DEMO_DRILLS[0].services);
+    expect(new Set(drill101Db.upstreamCallers)).toEqual(
+      new Set(['checkout-api', 'orders-api', 'billing-worker']),
+    );
+    expect(drill101Db.impactedCount).toBe(4);
   });
 
   it('expands SVG width dynamically when a layer has 4 or 5 services', () => {

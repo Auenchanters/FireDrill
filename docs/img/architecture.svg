@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 580" width="960" height="580" role="img" aria-labelledby="t d">
   <title id="t">FireDrill architecture</title>
-  <desc id="d">Jira screens, the Turn into drill button and the MCP server call shared resolvers and four read-only actions. They and the Live Mode trigger use a pure TypeScript core (drill engine, draft builder and validator, matcher, readiness), with separate services for Forge SQL, Jira, Confluence and Teamwork Graph.</desc>
+  <desc id="d">Jira screens (Simulation, Drill library, Scenario Studio, Readiness heatmaps, Settings Matcher Lab and Diagnostics, and the Jira issue panel), fixed-rule authoring, five read-only MCP actions (including pre-flight check-change-risk with untrusted-data framing), and the Live Mode trigger all share a pure TypeScript core (drill engine, path-diff, draft and custom validator, linear matcher, change risk, blame-free readiness heatmaps, and secret redaction), backed by Forge SQL, Jira, optional Confluence in Judge edition, and Teamwork Graph.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#94a3b8"/>
@@ -11,10 +11,10 @@
     </linearGradient>
     <style>
       text { font-family: "Segoe UI", -apple-system, Helvetica, Arial, sans-serif; fill: #f1f5f9; }
-      .h { font-size: 15px; font-weight: 700; }
-      .s { font-size: 12px; fill: #94a3b8; }
+      .h { font-size: 14.5px; font-weight: 700; }
+      .s { font-size: 11.5px; fill: #94a3b8; }
       .k { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; fill: #fb923c; }
-      .m { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 12px; fill: #cbd5e1; }
+      .m { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size: 11.5px; fill: #cbd5e1; }
       .box { fill: #161b22; stroke: #30363d; stroke-width: 1.5; }
       .in { fill: #1c2128; stroke: #f97316; stroke-width: 1.5; }
       .grp { fill: #0f141b; stroke: #30363d; stroke-width: 1.2; stroke-dasharray: 5 4; }
@@ -25,26 +25,26 @@
   <rect width="960" height="580" rx="16" fill="#0d1117"/>
 
   <!-- Row 1: ways in -->
-  <text x="40" y="44" class="k">FOUR WAYS IN</text>
-  <rect x="40" y="58" width="200" height="78" rx="10" class="in"/>
-  <text x="140" y="90" text-anchor="middle" class="h">Jira screens</text>
-  <text x="140" y="110" text-anchor="middle" class="s">War Room · Library</text>
-  <text x="140" y="125" text-anchor="middle" class="s">Readiness · Issue panel</text>
+  <text x="40" y="42" class="k">FOUR ENTRY SURFACES</text>
+  <rect x="40" y="56" width="200" height="80" rx="10" class="in"/>
+  <text x="140" y="86" text-anchor="middle" class="h">Jira screens</text>
+  <text x="140" y="106" text-anchor="middle" class="s">Simulation · Library · Studio</text>
+  <text x="140" y="122" text-anchor="middle" class="s">Heatmaps · Matcher Lab · Panel</text>
 
-  <rect x="267" y="58" width="200" height="78" rx="10" class="in"/>
-  <text x="367" y="90" text-anchor="middle" class="h">Turn into drill</text>
-  <text x="367" y="110" text-anchor="middle" class="s">your incident → a draft drill</text>
-  <text x="367" y="125" text-anchor="middle" class="s">fixed rules · no AI</text>
+  <rect x="267" y="56" width="200" height="80" rx="10" class="in"/>
+  <text x="367" y="86" text-anchor="middle" class="h">Authoring (no AI)</text>
+  <text x="367" y="106" text-anchor="middle" class="s">Create draft from Jira incident</text>
+  <text x="367" y="122" text-anchor="middle" class="s">Custom Studio · Drills-as-Code</text>
 
-  <rect x="493" y="58" width="200" height="78" rx="10" class="in"/>
-  <text x="593" y="90" text-anchor="middle" class="h">MCP server</text>
-  <text x="593" y="110" text-anchor="middle" class="s">4 read-only tools</text>
-  <text x="593" y="125" text-anchor="middle" class="s">Claude Code · Cursor</text>
+  <rect x="493" y="56" width="200" height="80" rx="10" class="in"/>
+  <text x="593" y="86" text-anchor="middle" class="h">MCP server (GET)</text>
+  <text x="593" y="106" text-anchor="middle" class="s">5 read-only tools · framed</text>
+  <text x="593" y="122" text-anchor="middle" class="s">Claude Code · Cursor · OAuth 2.1</text>
 
-  <rect x="720" y="58" width="200" height="78" rx="10" class="in"/>
-  <text x="820" y="90" text-anchor="middle" class="h">Live Mode trigger</text>
-  <text x="820" y="110" text-anchor="middle" class="m">avi:jira:created:issue</text>
-  <text x="820" y="125" text-anchor="middle" class="s">panel prompt on repeat</text>
+  <rect x="720" y="56" width="200" height="80" rx="10" class="in"/>
+  <text x="820" y="86" text-anchor="middle" class="h">Live Mode trigger</text>
+  <text x="820" y="106" text-anchor="middle" class="m">avi:jira:created:issue</text>
+  <text x="820" y="122" text-anchor="middle" class="s">opt-in prompt · project allowlist</text>
 
   <!-- arrows into actions -->
   <path d="M140 136V180" class="ln" marker-end="url(#a)"/>
@@ -53,47 +53,47 @@
   <text x="148" y="163" class="m">resolvers</text>
 
   <!-- Row 2: actions -->
-  <rect x="40" y="184" width="653" height="60" rx="10" fill="url(#g)" stroke="#f97316" stroke-width="1.5"/>
-  <text x="366" y="210" text-anchor="middle" class="h">Resolvers + 4 read-only actions</text>
-  <text x="366" y="231" text-anchor="middle" class="m" fill="#fed7aa">match · runbook · responders · readiness · draft from incident</text>
+  <rect x="40" y="184" width="653" height="62" rx="10" fill="url(#g)" stroke="#f97316" stroke-width="1.5"/>
+  <text x="366" y="210" text-anchor="middle" class="h">Permission-checked resolvers + 5 read-only MCP actions</text>
+  <text x="366" y="232" text-anchor="middle" class="m" fill="#fed7aa">match · check-change-risk · runbook · responders · readiness · studio · diagnostics</text>
 
   <!-- arrows into core -->
-  <path d="M366 244V286" class="ln" marker-end="url(#a)"/>
+  <path d="M366 246V286" class="ln" marker-end="url(#a)"/>
   <path d="M820 136V286" class="ln" marker-end="url(#a)"/>
 
   <!-- Row 3: core -->
   <rect x="30" y="290" width="900" height="118" rx="12" class="grp"/>
-  <text x="44" y="314" class="k">SRC/SHARED · PURE TYPESCRIPT · NO FORGE IMPORTS · UNIT-TESTED</text>
+  <text x="44" y="314" class="k">SRC/SHARED · PURE TYPESCRIPT · NO FORGE IMPORTS · HARDENED &amp; UNIT-TESTED</text>
   <rect x="40" y="328" width="200" height="64" rx="10" class="box"/>
-  <text x="140" y="356" text-anchor="middle" class="h">Drill engine</text>
-  <text x="140" y="376" text-anchor="middle" class="s">clock · blast map · score</text>
+  <text x="140" y="355" text-anchor="middle" class="h">Engine &amp; Path-Diff</text>
+  <text x="140" y="375" text-anchor="middle" class="s">clock · blast map · score · chaos</text>
   <rect x="267" y="328" width="200" height="64" rx="10" class="box"/>
-  <text x="367" y="356" text-anchor="middle" class="h">Draft builder + validator</text>
-  <text x="367" y="376" text-anchor="middle" class="s">validate before publishing</text>
+  <text x="367" y="355" text-anchor="middle" class="h">Draft, Studio &amp; Guard</text>
+  <text x="367" y="375" text-anchor="middle" class="s">validate · redact · anti-injection</text>
   <rect x="493" y="328" width="200" height="64" rx="10" class="box"/>
-  <text x="593" y="356" text-anchor="middle" class="h">Incident matcher</text>
-  <text x="593" y="376" text-anchor="middle" class="s">symptom → past incident</text>
+  <text x="593" y="355" text-anchor="middle" class="h">Matcher &amp; Change Risk</text>
+  <text x="593" y="375" text-anchor="middle" class="s">O(n) score X-ray · pre-flight risk</text>
   <rect x="720" y="328" width="200" height="64" rx="10" class="box"/>
-  <text x="820" y="356" text-anchor="middle" class="h">Readiness</text>
-  <text x="820" y="376" text-anchor="middle" class="s">responders vs drilled</text>
+  <text x="820" y="355" text-anchor="middle" class="h">Readiness &amp; Heatmaps</text>
+  <text x="820" y="375" text-anchor="middle" class="s">decay · risk quadrant · fragility</text>
 
   <!-- Services read platform data on behalf of the handlers -->
   <path d="M480 452V412" class="ln" marker-end="url(#a)"/>
-  <text x="490" y="433" class="m">services/ · source data</text>
+  <text x="490" y="433" class="m">services/ · caller-scoped data access</text>
 
   <!-- Row 4: platform -->
   <rect x="30" y="452" width="900" height="110" rx="12" class="grp"/>
-  <text x="44" y="476" class="k">ATLASSIAN PLATFORM · RUNS ON ATLASSIAN · NO EXTERNAL EGRESS</text>
+  <text x="44" y="476" class="k">ATLASSIAN PLATFORM · RUNS ON ATLASSIAN · ZERO EXTERNAL EGRESS</text>
   <rect x="40" y="490" width="200" height="58" rx="10" class="box"/>
-  <text x="140" y="515" text-anchor="middle" class="h">Forge SQL</text>
-  <text x="140" y="534" text-anchor="middle" class="s">drills · incidents · attempts</text>
+  <text x="140" y="514" text-anchor="middle" class="h">Forge SQL</text>
+  <text x="140" y="534" text-anchor="middle" class="s">drills · attempts · telemetry · votes</text>
   <rect x="267" y="490" width="200" height="58" rx="10" class="box"/>
-  <text x="367" y="515" text-anchor="middle" class="h">Jira</text>
-  <text x="367" y="534" text-anchor="middle" class="s">incidents · comments</text>
+  <text x="367" y="514" text-anchor="middle" class="h">Jira</text>
+  <text x="367" y="534" text-anchor="middle" class="s">incidents · opt-in comments</text>
   <rect x="493" y="490" width="200" height="58" rx="10" class="box"/>
-  <text x="593" y="515" text-anchor="middle" class="h">Confluence</text>
+  <text x="593" y="514" text-anchor="middle" class="h">Confluence (Judge)</text>
   <text x="593" y="534" text-anchor="middle" class="s">postmortems · runbooks</text>
   <rect x="720" y="490" width="200" height="58" rx="10" class="box"/>
-  <text x="820" y="515" text-anchor="middle" class="h">Teamwork Graph</text>
-  <text x="820" y="534" text-anchor="middle" class="s">queried as the user</text>
+  <text x="820" y="514" text-anchor="middle" class="h">Teamwork Graph</text>
+  <text x="820" y="534" text-anchor="middle" class="s">queried as the signed-in user</text>
 </svg>

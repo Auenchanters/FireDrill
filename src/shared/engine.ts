@@ -5,9 +5,14 @@ import type {
   ServiceStatus,
 } from './types';
 
+function nullStatusMap(): Record<string, ServiceStatus> {
+  return Object.create(null) as Record<string, ServiceStatus>;
+}
+
 export function startState(s: DrillScenario): PlayState {
   const degraded = new Set(s.initialDegraded);
   const serviceStatus: Record<string, ServiceStatus> = Object.create(null);
+  const serviceStatus = nullStatusMap();
   for (const svc of s.services) {
     serviceStatus[svc.name] = degraded.has(svc.name) ? 'degraded' : 'healthy';
   }
@@ -58,6 +63,10 @@ export function applyChoice(
     Object.create(null),
     state.serviceStatus,
   );
+  const nextServiceStatus = nullStatusMap();
+  for (const [name, status] of Object.entries(state.serviceStatus)) {
+    nextServiceStatus[name] = status;
+  }
   const nextTrapsHit = [...state.trapsHit];
 
   const hadPriorTrapOrFix =
@@ -124,6 +133,11 @@ export function servicesAfter(
       ? state.serviceStatus[svc.name]
       : 'healthy';
     out[svc.name] = state.resolved ? 'healthy' : current;
+  const out = nullStatusMap();
+  for (const svc of s.services) {
+    out[svc.name] = state.resolved
+      ? 'healthy'
+      : (Object.hasOwn(state.serviceStatus, svc.name) ? state.serviceStatus[svc.name] : 'healthy');
   }
   for (const [name, status] of Object.entries(state.serviceStatus)) {
     if (!Object.hasOwn(out, name)) {

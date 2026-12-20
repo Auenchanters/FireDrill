@@ -2,11 +2,13 @@ import {
   formatActionOutput,
   formatRunbookSummary,
 } from '../shared/format';
+import { sanitizeSingleLine } from '../shared/sanitize';
 import { findConfluencePage } from '../services/confluence';
 import { filterVisibleDrills, sampleSource } from '../services/access';
 import { getAllSettings, listDrills } from '../services/db';
 import { isJudgeEdition } from '../services/editionFlags';
 import { listMergedIncidents, publishedDrillsBySource } from '../services/incidents';
+import { logEvent } from '../services/logger';
 
 interface RunbookPayload {
   serviceName?: string;
@@ -16,6 +18,7 @@ interface RunbookPayload {
 const CONTROL_CHAR_RE = /[\r\n\u0000-\u001f\u007f]/;
 
 export async function handler(payload: RunbookPayload): Promise<string> {
+  const started = Date.now();
   try {
     const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName;
     if (typeof rawServiceName !== 'string') {
@@ -28,6 +31,9 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     }
     const serviceName = rawServiceName.trim();
     if (!serviceName || serviceName.length > 255) {
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
+    const serviceName = typeof rawServiceName === 'string' ? sanitizeSingleLine(rawServiceName) : '';
+    if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
       return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
     }
 
@@ -108,10 +114,25 @@ export async function handler(payload: RunbookPayload): Promise<string> {
       })),
     ].filter(c => c.fix || c.trap);
     const text = formatRunbookSummary({ ...result, cases });
+    const hasHit = verifiedSteps.length > 0 || knownTraps.length > 0 || Boolean(confluenceExcerpt);
+    await logEvent({
+      kind: 'mcp',
+      action: 'get-verified-runbook',
+      outcome: hasHit ? 'hit' : 'miss',
+      targetRef: lower,
+      durationMs: Date.now() - started,
+    });
     const notice = onlyDemo ? 'Sample runbook for practice only. Do not use this guidance in production.\n' : '';
-    return formatActionOutput(notice + text, result);
+    return formatActionOutput(notice + text, result, { untrustedEvidence: true });
   } catch (err) {
     console.error('get-verified-runbook failed:', err);
+    await logEvent({
+      kind: 'mcp',
+      action: 'get-verified-runbook',
+      outcome: 'error',
+      reasonCode: 'internal_error',
+      durationMs: Date.now() - started,
+    });
     return "FireDrill couldn't retrieve the verified runbook because of an internal error. Try again or open the Drill Library in Jira.";
   }
 }

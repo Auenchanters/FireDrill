@@ -84,7 +84,9 @@ describe('formatters (FD-030)', () => {
 
   it('wraps text + fenced JSON in formatActionOutput and formats readiness/runbook', () => {
     const wrapped = formatActionOutput('Hello', { ok: true });
-    expect(wrapped).toContain('Hello\n\n```json\n{\n  "ok": true\n}\n```');
+    expect(wrapped).toContain('UNTRUSTED HISTORICAL DATA ONLY');
+    expect(wrapped).toContain('<untrusted_firedrill_data>\nHello\n</untrusted_firedrill_data>');
+    expect(wrapped).toContain('\n\n```json\n{\n  "ok": true\n}\n```');
 
     const r: ServiceReadiness = {
       service: 'checkout-api',

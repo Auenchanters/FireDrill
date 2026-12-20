@@ -30,6 +30,7 @@ vi.mock('@forge/sql', async (importActual) => {
     enqueue(name, ddl) { migrations.set(name, ddl); return migrationRunner; },
     async run() {
       for (const [name, ddl] of migrations) {
+        if (world.history.has(name)) continue;
         world.db.exec(ddl);
         world.history.add(name);
       }
@@ -1009,6 +1010,230 @@ describe('judge walkthrough, end to end', () => {
       expect(world.report).not.toHaveBeenCalled();
       expect((await getIncident('OPS-1')).resolvedBy).toEqual([]);
       expect((await getIncident('INC-204')).resolvedBy).not.toEqual([]);
+    });
+  });
+
+  describe('Phase 0 hardening (FX-001, FX-002, FX-003, FX-005, FX-006)', () => {
+    it('FX-001: deduplicates retried finishAttempt per caller without cross-user collision', async () => {
+      await call('loadDemoDrills');
+      const baseCount = (await listAttempts()).length;
+      const playResolved = async (accountId, attemptKey) => {
+        let state = await call('startAttempt', { drillId: 'DRILL-101' }, accountId);
+        for (const choiceId of ['c1a', 'c2c', 'c3a']) {
+          state = await call('choose', { drillId: 'DRILL-101', state, choiceId }, accountId);
+        }
+        return call('finishAttempt', { drillId: 'DRILL-101', state, preview: false, attemptKey }, accountId);
+      };
+
+      const key = 'attempt-key-12345678';
+      const first = await playResolved('judge-1', key);
+      const retry = await playResolved('judge-1', key);
+      expect(retry.attempt.attemptId).toBe(first.attempt.attemptId);
+      expect((await listAttempts()).length).toBe(baseCount + 1);
+
+      const otherUser = await playResolved('player-2', key);
+      expect(otherUser.attempt.attemptId).not.toBe(first.attempt.attemptId);
+      expect((await listAttempts()).length).toBe(baseCount + 2);
+
+      // Omitting attemptKey still works cleanly
+      await playResolved('judge-1', undefined);
+      expect((await listAttempts()).length).toBe(baseCount + 3);
+    });
+
+    it('FX-002: enforces draft/retired policy and rejects malformed drillId before SQL', async () => {
+      const source = createBug(81, summary, { done: true, body: description });
+      const drafted = await call('draftDrillFromIncident', { issueKey: source });
+      expect(drafted.ok).toBe(true);
+
+      // Non-admin can list visible drafts/published, never retired
+      const member = 'member-only';
+      const memberDrafts = await call('listDrills', { status: 'draft' }, member);
+      expect(memberDrafts.map((d) => d.drillId)).toContain(drafted.drillId);
+      await expect(call('listDrills', { status: 'retired' }, member)).rejects.toThrow('Jira administrator');
+      await expect(call('getDrill', { drillId: { bad: true } })).rejects.toThrow('Invalid drill ID');
+    });
+
+    it('FX-003: redacts secrets before saving a drafted drill into SQL', async () => {
+      const ghTok = ['ghp', '1234567890abcdefghij123456'].join('_');
+      const awsKey = ['AKIA', 'IOSFODNN7EXAMPLE'].join('');
+      const secretBody = [
+        `What happened: checkout-api timed out with token ${ghTok}.`,
+        `Wrong move: Pasted ${awsKey} and restarted search-api twice.`,
+        'Verified fix: Rotate password=superSecretValue1234 and point alias to products_v41.',
+        'Services: search-api depends on search-index and product-db.',
+      ].join('\n');
+      const source = createBug(82, 'Search outage with leaked key', { done: true, body: secretBody });
+      const drafted = await call('draftDrillFromIncident', { issueKey: source });
+      expect(drafted.ok).toBe(true);
+      const saved = await call('getDrill', { drillId: drafted.drillId });
+      const raw = JSON.stringify(saved);
+      expect(raw).not.toContain(ghTok);
+      expect(raw).not.toContain(awsKey);
+      expect(raw).not.toContain('superSecretValue1234');
+      expect(raw).toContain('[REDACTED:');
+    });
+
+    it('FX-005 & FX-006: runs v007 index migrations cleanly and scopes Live Mode by project allowlist', async () => {
+      await call('saveSettings', { automaticComments: true, commentProjectKeys: ['ops', 'OPS'] });
+      const settings = await call('getSettings');
+      expect(settings.commentProjectKeys).toEqual(['OPS']);
+      expect(world.history.has('v007a_idx_drills_source')).toBe(true);
+      expect(world.history.has('v007e_idx_incidents_service')).toBe(true);
+      expect(world.history.has('v005_create_settings')).toBe(false);
+
+      await expect(call('saveSettings', { commentProjectKeys: ['BAD KEY!'] })).rejects.toThrow('Invalid Jira project key');
+
+      const opsSource = createBug(90, summary, { done: true, body: description, project: 'OPS' });
+      const hrSource = createBug(90, summary, { done: true, body: description, project: 'HR' });
+      expect(opsSource).toBe('OPS-90');
+      expect(hrSource).toBe('HR-90');
+
+      await liveMode({ issueKey: createBug(91, followUp, { project: 'HR' }) });
+      expect(world.comments).toHaveLength(0);
+
+      await liveMode({ issueKey: createBug(91, followUp, { project: 'OPS' }) });
+      expect(world.comments).toHaveLength(1);
+      expect(world.comments[0].key).toBe('OPS-91');
+    });
+
+    it('FX-008: simulateMatch explains matches, respects caller permissions, and excludes samples unless opted in', async () => {
+      await call('loadDemoDrills');
+      const noSamples = await call('simulateMatch', {
+        symptom: 'RedisTimeoutError checkout-api retries',
+        includeSamples: false,
+      });
+      expect(noSamples.matches).toEqual([]);
+      expect(noSamples.memoryCount).toBe(0);
+
+      const withSamples = await call('simulateMatch', {
+        symptom: 'RedisTimeoutError checkout-api retries',
+        includeSamples: true,
+      });
+      expect(withSamples.isSampleOnly).toBe(true);
+      expect(withSamples.matches[0].result.incidentId).toBe('INC-204');
+      expect(withSamples.matches[0].breakdown.serviceBonusPoints).toBe(30);
+      expect(withSamples.corpusDistribution.length).toBeGreaterThan(0);
+
+      await expect(call('simulateMatch', { symptom: '   ' })).rejects.toThrow('1 and 4,000');
+    });
+
+    it('FX-013: saveCustomDrill requires admin, enforces draft/sampleSource isolation, and stays out of real matching & Live Mode', async () => {
+      const forged = {
+        ...checkoutDrill,
+        drillId: 'DRILL-999',
+        status: 'published',
+        createdBy: 'template',
+        sampleSource: false,
+        sourceIncidentId: 'PROD-1',
+        title: 'Custom payment-gateway saturation',
+        serviceName: 'payment-gateway',
+        services: [{ name: 'payment-gateway', dependsOn: ['redis-cache'] }, { name: 'redis-cache', dependsOn: [] }],
+        initialDegraded: ['payment-gateway'],
+        nodes: {
+          n1: {
+            nodeId: 'n1',
+            prompt: 'Alert fired on payment-gateway. First step?',
+            choices: [
+              { id: 'c1', label: 'Inspect pool metrics', outcomeType: 'diagnostic', timeCostMinutes: 2, clueOrBlastMessage: 'Pool saturation traced to retry storm without backoff.', affectedServices: [], nextNodeId: 'n2' },
+              { id: 'c2', label: 'Restart redis-cache', outcomeType: 'cascade_trap', timeCostMinutes: 15, clueOrBlastMessage: 'Restarting cache knocked out active sessions.', affectedServices: ['redis-cache'], nextNodeId: 'n2' },
+            ],
+          },
+          n2: {
+            nodeId: 'n2',
+            prompt: 'How do you restore payment-gateway?',
+            choices: [
+              { id: 'c3', label: 'Enable retry jitter', outcomeType: 'root_fix', timeCostMinutes: 3, clueOrBlastMessage: 'Jitter enabled and payment-gateway recovers cleanly.', affectedServices: [], nextNodeId: null },
+              { id: 'c4', label: 'Wait 5 minutes', outcomeType: 'diagnostic', timeCostMinutes: 5, clueOrBlastMessage: 'Error rate stays elevated while waiting for recovery.', affectedServices: [], nextNodeId: 'n2' },
+            ],
+          },
+        },
+        verifiedFixSummary: 'Enable retry jitter and cap retries.',
+        doNotRepeatWarning: 'Do not restart redis-cache.',
+      };
+
+      await expect(call('saveCustomDrill', { scenario: forged }, 'member-only')).rejects.toThrow('Jira administrator');
+      const saved = await call('saveCustomDrill', { scenario: forged });
+      expect(saved.ok).toBe(true);
+      const drill = await call('getDrill', { drillId: saved.drillId });
+      expect(drill.status).toBe('draft');
+      expect(drill.createdBy).toBe('human');
+      expect(drill.sampleSource).toBe(true);
+      expect(drill.sourceIncidentId).toMatch(/^CUSTOM-/);
+
+      // Admin can publish and retire the custom drill
+      expect(await call('publishDrill', { drillId: saved.drillId })).toEqual({ ok: true });
+
+      // Must NEVER leak into real Jira incident matching or Live Mode
+      const realBug = createBug(95, 'payment-gateway pool saturation retry storm', { done: false, body: 'redis-cache timeout' });
+      const matchRes = await call('getIssueMatch', { issueKey: realBug });
+      expect(matchRes.matches).toEqual([]);
+      await call('saveSettings', { automaticComments: true, commentProjectKeys: [] });
+      await liveMode({ issueKey: realBug });
+      expect(world.comments).toHaveLength(0);
+
+      expect(await call('retireDrill', { drillId: saved.drillId })).toEqual({ ok: true });
+    });
+
+    it('FX-017..019: logs Live Mode skip reasons, admin audit events, and restricts getDiagnostics to admins', async () => {
+      await expect(call('getDiagnostics', {}, 'member-only')).rejects.toThrow('Jira administrator');
+
+      await call('saveSettings', { automaticComments: true, matchThreshold: 90, commentProjectKeys: [] });
+      createBug(98, summary, { done: true, body: description, project: 'OPS' });
+      const weak = createBug(99, 'Unrelated CSS typo on marketing page', { done: false, body: 'button padding', project: 'OPS' });
+      await liveMode({ issueKey: weak });
+
+      const diag = await call('getDiagnostics');
+      expect(diag.auditLog.some((e) => e.action === 'saveSettings' && e.outcome === 'ok')).toBe(true);
+      expect(diag.auditLog.some((e) => e.action === 'getDiagnostics' && e.outcome === 'denied')).toBe(true);
+      expect(diag.liveModeTrace.some((e) => e.reasonCode === 'below_threshold' && e.targetRef === 'OPS')).toBe(true);
+      // Never leak raw symptom text into telemetry_events
+      expect(JSON.stringify(diag)).not.toContain('Unrelated CSS typo');
+    });
+
+    it('FX-021: submitFeedback deduplicates votes per user and flags drills with >=2 outdated reports', async () => {
+      await call('loadDemoDrills');
+      const r1 = await call('submitFeedback', {
+        targetKind: 'drill', targetId: 'DRILL-101', vote: -1, reason: 'outdated', confidence: 2,
+      }, 'judge-1');
+      expect(r1.ok).toBe(true);
+      expect(r1.summary).toMatchObject({ outdatedCount: 1, needsReview: false });
+
+      // Same user voting again updates rather than inflating count
+      const r1Repeat = await call('submitFeedback', {
+        targetKind: 'drill', targetId: 'DRILL-101', vote: -1, reason: 'outdated', confidence: 3,
+      }, 'judge-1');
+      expect(r1Repeat.summary).toMatchObject({ outdatedCount: 1, downvotes: 1, needsReview: false });
+
+      // Second distinct user pushes outdatedCount to 2 -> needsReview = true
+      const r2 = await call('submitFeedback', {
+        targetKind: 'drill', targetId: 'DRILL-101', vote: -1, reason: 'outdated', confidence: 2,
+      }, 'player-2');
+      expect(r2.summary).toMatchObject({ outdatedCount: 2, needsReview: true });
+      const summaries = await call('getFeedbackSummary', { targetKind: 'drill' });
+      expect(summaries.find((s) => s.targetId === 'DRILL-101')?.needsReview).toBe(true);
+    });
+
+    it('scopes getFeedbackSummary by caller visibility so restricted issue keys and drills never leak', async () => {
+      world.projectReaders.set('PRIVATE', new Set([judge.accountId]));
+      const restricted = createBug(101, summary, { project: 'PRIVATE', done: true, body: description });
+      const drafted = await call('draftDrillFromIncident', { issueKey: restricted });
+      expect(drafted.ok).toBe(true);
+      await call('publishDrill', { drillId: drafted.drillId });
+
+      await call('submitFeedback', {
+        targetKind: 'drill', targetId: drafted.drillId, vote: -1, reason: 'outdated',
+      });
+      await call('submitFeedback', {
+        targetKind: 'match', targetId: restricted, vote: 1, reason: 'helpful',
+      });
+
+      const ownerAll = await call('getFeedbackSummary', {});
+      expect(ownerAll.map((s) => s.targetId)).toContain(drafted.drillId);
+      expect(ownerAll.map((s) => s.targetId)).toContain(restricted);
+
+      const otherAll = await caller.run('player-2', () => call('getFeedbackSummary', {}, 'player-2'));
+      expect(otherAll.map((s) => s.targetId)).not.toContain(drafted.drillId);
+      expect(otherAll.map((s) => s.targetId)).not.toContain(restricted);
     });
   });
 });
