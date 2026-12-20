@@ -60,6 +60,7 @@ Session usage percentages are unavailable (desktop app).
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  373 passed (373)).
 <!-- HANDOFF-BOT:START -->
+- `d0dc9ef` · 20 Dec, 09:19 pm IST · Pravardhan · FD-008: add Pravardhan N (@pravardhan26) Devpost handle · 1 file(s): `docs/DEVPOST.md`
 - `d375b0a` · 20 Dec, 12:03 pm IST · Satwik Kumar · FX-001..024: Phases 0-6 (hardening, Matcher Lab, heatmaps, Scenario Studio, check-change-risk MCP, diagnostics, path-diff, feedback) · 61 file(s): `.github/workflows`, `README.md`, `docs/MCP.md`, `manifest.template.yml`, `src/actions`, `src/resolvers` …
 - `e8ab158` · 20 Dec, 06:52 pm IST · Pratun · FD-056: add live YouTube demo URL to Devpost and mark video done · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `20bf6db` · 20 Dec, 06:50 pm IST · Pratun · FD-008 / FD-056: align Devpost test count and roadmap, record video live on YouTube · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
@@ -99,5 +100,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `214fba8` · 16 Dec, 10:42 pm IST · Utkarsh Singh Yadav · FD-040 FD-042 FD-054: start at drill header and vary sample response positions · 3 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 - `69fef46` · 16 Dec, 07:58 pm IST · Utkarsh Singh Yadav · FD-042 FD-050 FD-051: protect active attempts, flag duplicate drafts and stop narrow score wraps · 5 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 - `c0ba52e` · 16 Dec, 05:50 pm IST · Utkarsh Singh Yadav · FD-016: mark the timing-out webhook partner as degraded until recovery · 2 file(s): `src/demo`, `test/demo`
-- `ad27451` · 16 Dec, 05:43 pm IST · Utkarsh Singh Yadav · FD-051 FD-052 FD-053 FD-057: make reviews, responder actions and settings work in compact views · 7 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 <!-- HANDOFF-BOT:END -->
