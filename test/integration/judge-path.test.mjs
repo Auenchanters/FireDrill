@@ -134,8 +134,12 @@ const call = (functionKey, payload = {}, accountId = caller.getStore() ?? judge.
   caller.run(accountId, () =>
     resolver({ call: { functionKey, payload }, context: { cloudId: 'cloud-1' } }, { principal: { accountId } }));
 
+/** Strips the untrusted-data capsule so tests can read the quoted JSON. */
 function actionData(output) {
-  const match = /\n\n```json\n(.+)\n```$/s.exec(output);
+  const body = output
+    .replace(/^[^\n]*\n<<<UNTRUSTED incident text [0-9a-f]+>>>\n/, '')
+    .replace(/\n<<<END UNTRUSTED incident text [0-9a-f]+>>>(\nWARNING[^\n]*)?$/, '');
+  const match = /\n\n```json\n(.+)\n```$/s.exec(body);
   if (!match) throw new Error(`Expected action JSON, received ${output}`);
   return JSON.parse(match[1]);
 }

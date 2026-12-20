@@ -7,7 +7,7 @@ import type {
 
 export function startState(s: DrillScenario): PlayState {
   const degraded = new Set(s.initialDegraded);
-  const serviceStatus: Record<string, ServiceStatus> = {};
+  const serviceStatus: Record<string, ServiceStatus> = Object.create(null);
   for (const svc of s.services) {
     serviceStatus[svc.name] = degraded.has(svc.name) ? 'degraded' : 'healthy';
   }
@@ -37,7 +37,9 @@ export function applyChoice(
     throw new Error(`choice '${choiceId}' is not valid: no current node`);
   }
 
-  const node = s.nodes[state.currentNodeId];
+  const node = Object.hasOwn(s.nodes, state.currentNodeId)
+    ? s.nodes[state.currentNodeId]
+    : undefined;
   if (!node) {
     throw new Error(`current node '${state.currentNodeId}' does not exist`);
   }
@@ -52,9 +54,10 @@ export function applyChoice(
   }
 
   const clockAfter = state.clockMinutes + choice.timeCostMinutes;
-  const nextServiceStatus: Record<string, ServiceStatus> = {
-    ...state.serviceStatus,
-  };
+  const nextServiceStatus: Record<string, ServiceStatus> = Object.assign(
+    Object.create(null),
+    state.serviceStatus,
+  );
   const nextTrapsHit = [...state.trapsHit];
 
   const hadPriorTrapOrFix =
@@ -115,14 +118,15 @@ export function servicesAfter(
   s: DrillScenario,
   state: PlayState,
 ): Record<string, ServiceStatus> {
-  const out: Record<string, ServiceStatus> = {};
+  const out: Record<string, ServiceStatus> = Object.create(null);
   for (const svc of s.services) {
-    out[svc.name] = state.resolved
-      ? 'healthy'
-      : (state.serviceStatus[svc.name] ?? 'healthy');
+    const current = Object.hasOwn(state.serviceStatus, svc.name)
+      ? state.serviceStatus[svc.name]
+      : 'healthy';
+    out[svc.name] = state.resolved ? 'healthy' : current;
   }
   for (const [name, status] of Object.entries(state.serviceStatus)) {
-    if (!(name in out)) {
+    if (!Object.hasOwn(out, name)) {
       out[name] = state.resolved ? 'healthy' : status;
     }
   }

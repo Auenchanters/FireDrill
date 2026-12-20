@@ -2,7 +2,7 @@ import { sampleSource, requireAdmin, visibleDrill as getDrill, visibleDrills as 
 import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { applyChoice, startState } from '../shared/engine';
-import { matchIncidents } from '../shared/matcher';
+import { capSymptom, matchIncidents } from '../shared/matcher';
 import { loadReadiness } from '../services/readiness';
 import { scoreAttempt, skippedGuidance } from '../shared/score';
 import { validateScenario } from '../shared/validate';
@@ -42,6 +42,18 @@ declare const crypto: { randomUUID(): string };
 
 const resolver = new Resolver();
 
+// Every UI resolver needs a signed-in Atlassian user. Forge sets context.accountId
+// from the verified invocation principal. Fail closed when it is missing.
+function define(name: string, handler: (args: any) => unknown): void {
+  resolver.define(name, async (args: any) => {
+    const accountId = args?.context?.accountId;
+    if (typeof accountId !== 'string' || !accountId.trim()) {
+      throw new Error('Sign in to use FireDrill.');
+    }
+    return handler(args);
+  });
+}
+
 function replay(drill: DrillScenario, state: PlayState, next?: string): PlayState {
   if (!Array.isArray(state?.path) || state.path.length + (next === undefined ? 0 : 1) > 100 ||
       state.path.some(id => typeof id !== 'string' || !id || id.length > 100)) {
@@ -61,7 +73,7 @@ function extractAppId(): string | undefined {
   }
 }
 
-resolver.define('getContextInfo', async ({ context }) => {
+define('getContextInfo', async ({ context }) => {
   const settings = await getAllSettings();
   const ext = (context.extension ?? {}) as {
     issue?: { key?: string };
@@ -77,7 +89,7 @@ resolver.define('getContextInfo', async ({ context }) => {
   };
 });
 
-resolver.define('listDrills', async ({ payload }) => {
+define('listDrills', async ({ payload }) => {
   const p = (payload ?? {}) as { status?: DrillScenario['status']; service?: string };
   if (p.status === 'retired') await requireAdmin();
   if (p.status !== undefined && !['draft', 'published', 'retired'].includes(p.status)) throw new Error('Invalid drill status.');
@@ -85,7 +97,7 @@ resolver.define('listDrills', async ({ payload }) => {
   return listDrills({ status: p.status, service: p.service });
 });
 
-resolver.define('getDrill', async ({ payload }) => {
+define('getDrill', async ({ payload }) => {
   const { drillId } = (payload ?? {}) as { drillId: string };
   const drill = await getDrill(drillId);
   if (!drill) {
@@ -95,7 +107,7 @@ resolver.define('getDrill', async ({ payload }) => {
 });
 
 // Return identifiers, never caller-supplied URLs. Recheck visibility at click time.
-resolver.define('resolveSource', async ({ payload }) => {
+define('resolveSource', async ({ payload }) => {
   const p = (payload ?? {}) as { kind?: string; issueKey?: string; drillId?: string };
   if (p.kind === 'issue' && validIssueKey(p.issueKey)) {
     const issue = await getJiraIssue(p.issueKey, 'asUser');
@@ -115,7 +127,7 @@ resolver.define('resolveSource', async ({ payload }) => {
   return { kind: 'page', id: page.id };
 });
 
-resolver.define('startAttempt', async ({ payload }) => {
+define('startAttempt', async ({ payload }) => {
   const { drillId } = (payload ?? {}) as { drillId: string };
   const drill = await getDrill(drillId);
   if (!drill) {
@@ -124,7 +136,7 @@ resolver.define('startAttempt', async ({ payload }) => {
   return startState(drill);
 });
 
-resolver.define('choose', async ({ payload }) => {
+define('choose', async ({ payload }) => {
   const { drillId, state, choiceId } = (payload ?? {}) as {
     drillId: string;
     state: PlayState;
@@ -138,7 +150,7 @@ resolver.define('choose', async ({ payload }) => {
   return replay(drill, state, choiceId);
 });
 
-resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
+define('finishAttempt', async ({ payload, context }): Promise<Debrief> => {
   const { drillId, state, preview } = (payload ?? {}) as {
     preview?: boolean;
     drillId: string;
@@ -205,14 +217,14 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
 });
 
 // Bring your own incident: builds a draft from the incident's own text, with no AI. A person publishes it.
-resolver.define('draftDrillFromIncident', async ({ payload }) => {
+define('draftDrillFromIncident', async ({ payload }) => {
   await requireAdmin();
   const { issueKey } = (payload ?? {}) as { issueKey?: string };
   if (!validIssueKey(issueKey)) return { ok: false, errors: ['Select a valid incident key.'] };
   return draftDrillFromIncident(issueKey.toUpperCase());
 });
 
-resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
+define('publishDrill', async ({ payload }): Promise<{ ok: boolean; errors?: string[] }> => {
   await requireAdmin();
   const { drillId } = (payload ?? {}) as { drillId?: string };
   const drill = drillId ? await getDrill(drillId) : null;
@@ -234,20 +246,20 @@ resolver.define('publishDrill', async ({ payload }): Promise<{ ok: boolean; erro
   return { ok };
 });
 
-resolver.define('retireDrill', async ({ payload }) => {
+define('retireDrill', async ({ payload }) => {
   await requireAdmin();
   const drill = await getDrill((payload as { drillId?: string } | undefined)?.drillId);
   if (!drill || drill.status !== 'published' || drill.createdBy === 'demo') return { ok: false };
   return { ok: await changeDrillStatus(drill, 'retire') };
 });
 
-resolver.define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
+define('getReadiness', async ({ payload, context }): Promise<ServiceReadiness[]> => {
   const { service } = (payload ?? {}) as { service?: string };
   if (service !== undefined && (typeof service !== 'string' || service.length > 255)) throw new Error('Invalid service.');
   return loadReadiness(service, context.cloudId);
 });
 
-resolver.define('getIssueMatch', async ({ payload }) => {
+define('getIssueMatch', async ({ payload }) => {
   const { issueKey } = (payload ?? {}) as { issueKey: string };
   const settings = await getAllSettings();
   if (!validIssueKey(issueKey)) return { matches: [], isIncident: false, isResolved: false };
@@ -257,7 +269,8 @@ resolver.define('getIssueMatch', async ({ payload }) => {
   }
 
   const summary = issue.fields?.summary ?? '';
-  const desc = adfToText(issue.fields?.description);
+  // Descriptions are attacker-editable: cap them like the MCP tool does (EXP-01).
+  const desc = capSymptom(adfToText(issue.fields?.description));
   const symptom = `${summary}\n${desc}`.trim();
   const firstComponent = issue.fields?.components?.[0]?.name?.trim();
   const memory = (await listMergedIncidents('asUser')).filter(
@@ -271,17 +284,17 @@ resolver.define('getIssueMatch', async ({ payload }) => {
   return { matches, isIncident: true, isResolved: issue.fields?.status?.statusCategory?.key === 'done' };
 });
 
-resolver.define('loadDemoDrills', async () => {
+define('loadDemoDrills', async () => {
   await requireAdmin();
   return loadDemo();
 });
 
-resolver.define('clearDemo', async () => {
+define('clearDemo', async () => {
   await requireAdmin();
   return clearDemo();
 });
 
-resolver.define('getSettings', async () => {
+define('getSettings', async () => {
   const [settings, issueTypes, canManage] = await Promise.all([
     getAllSettings(),
     getSiteIssueTypes('asUser'),
@@ -300,7 +313,7 @@ resolver.define('getSettings', async () => {
   };
 });
 
-resolver.define('saveSettings', async ({ payload }) => {
+define('saveSettings', async ({ payload }) => {
   await requireAdmin();
   const p = (payload ?? {}) as {
     demoMode?: boolean;
@@ -338,7 +351,7 @@ resolver.define('saveSettings', async ({ payload }) => {
   return { ok: true };
 });
 
-resolver.define('listIncidentIssues', async () => {
+define('listIncidentIssues', async () => {
   const settings = await getAllSettings();
   const jiraIssues = await listRecentIncidentIssues(settings, 'asUser');
   if (jiraIssues.length > 0 || !settings.demoMode) {

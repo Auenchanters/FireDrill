@@ -13,13 +13,20 @@ interface RunbookPayload {
   inputs?: { serviceName?: string };
 }
 
+const CONTROL_CHAR_RE = /[\r\n\u0000-\u001f\u007f]/;
+
 export async function handler(payload: RunbookPayload): Promise<string> {
   try {
-    const serviceName = (
-      payload?.serviceName ??
-      payload?.inputs?.serviceName ??
-      ''
-    ).trim();
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName;
+    if (typeof rawServiceName !== 'string') {
+      return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
+    }
+    // Control characters and line breaks never name a service; rejecting them
+    // stops a crafted serviceName from injecting new lines into MCP output (EXP-07).
+    if (CONTROL_CHAR_RE.test(rawServiceName)) {
+      return "FireDrill couldn't load a runbook because the serviceName is invalid (control characters and newlines are not allowed).";
+    }
+    const serviceName = rawServiceName.trim();
     if (!serviceName || serviceName.length > 255) {
       return "FireDrill couldn't load a runbook because no serviceName was provided. Try passing a service name.";
     }

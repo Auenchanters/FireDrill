@@ -1,4 +1,4 @@
-import { matchIncidents } from '../shared/matcher';
+import { capSymptom, matchIncidents } from '../shared/matcher';
 import {
   claimLiveComment,
   getAllSettings,
@@ -48,8 +48,9 @@ export async function handler(event: IssueCreatedEvent): Promise<void> {
     }
 
     const summary = issue.fields?.summary ?? '';
-    const descText = adfToText(issue.fields?.description);
-    const symptomText = `${summary}\n${descText}`.trim();
+    // Descriptions are attacker-editable: cap them like the MCP tool does (EXP-01).
+    const descText = capSymptom(adfToText(issue.fields?.description));
+    const symptomText = capSymptom(`${summary}\n${descText}`.trim());
     if (!symptomText) return;
 
     const firstComponent = issue.fields?.components?.[0]?.name?.trim();

@@ -9,21 +9,27 @@ interface ServicePayload {
   inputs?: { serviceName?: string };
 }
 
+const CONTROL_CHAR_RE = /[\r\n\u0000-\u001f\u007f]/;
+
 export async function handler(
   payload: ServicePayload,
   context?: { cloudId?: string },
 ): Promise<string> {
   try {
-    const serviceName = (
-      payload?.serviceName ??
-      payload?.inputs?.serviceName ??
-      ''
-    ).trim();
+    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName;
+    if (typeof rawServiceName !== 'string') {
+      return "FireDrill couldn't compute service readiness because no serviceName was provided. Try passing a service name.";
+    }
+    if (CONTROL_CHAR_RE.test(rawServiceName)) {
+      return "FireDrill couldn't compute service readiness because the serviceName is invalid (control characters and newlines are not allowed).";
+    }
+    const serviceName = rawServiceName.trim();
     if (!serviceName || serviceName.length > 255) {
       return "FireDrill couldn't compute service readiness because no serviceName was provided. Try passing a service name.";
     }
 
-    const [result] = await loadReadiness(serviceName, context?.cloudId);
+    const cloudId = typeof context?.cloudId === 'string' ? context.cloudId : undefined;
+    const [result] = await loadReadiness(serviceName, cloudId);
     const text = formatReadinessSummary(result);
     return formatActionOutput(text, result);
   } catch (err) {

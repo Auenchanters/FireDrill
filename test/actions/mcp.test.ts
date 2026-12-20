@@ -31,8 +31,16 @@ const settings = {
   incidentLabel: 'incident', onboarded: true,
 };
 
+/** Strips the untrusted-data capsule so tests can read the quoted text and JSON. */
+function unwrap(output: string) {
+  const open = output.indexOf('<<<UNTRUSTED incident text ');
+  const close = output.lastIndexOf('<<<END UNTRUSTED incident text ');
+  if (open < 0 || close < 0) return output;
+  return output.slice(output.indexOf('\n', open) + 1, close).trim();
+}
+
 function unpack(output: string) {
-  const parts = /^(.+)\n\n```json\n(.+)\n```$/s.exec(output);
+  const parts = /^(.+)\n\n```json\n(.+)\n```$/s.exec(unwrap(output));
   if (!parts) throw new Error(`Expected a summary followed by fenced JSON, got ${output}`);
   return { text: parts[1], data: JSON.parse(parts[2]) as unknown };
 }
