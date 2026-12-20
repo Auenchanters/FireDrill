@@ -34,13 +34,6 @@ const CLOCK_TS_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
 const PURE_NUMBER_RE = /^\d+$/;
 const HEX_6_PLUS_RE = /^[0-9a-f]{8,}$/i;
 /**
- * Upper bound on the text that is tokenised per call. Jira descriptions and
- * summaries are attacker-editable, so every entry point (MCP, issue panel,
- * Live Mode) caps its input to this many characters before matching.
- */
-export const MAX_SYMPTOM_CHARS = 16_000;
-
-/**
  * Upper bound on total incident-memory characters scanned per matchIncidents call
  * so a large batch of crafted high-entropy incidents cannot burn unbounded CPU/heap (EXP-14).
  */
@@ -48,7 +41,14 @@ export const MAX_TOTAL_MEMORY_CHARS = 160_000;
 
 /** Truncates caller text to MAX_SYMPTOM_CHARS so one request cannot buy unbounded CPU. */
 export function capSymptom(text: string): string {
-  return text.length > MAX_SYMPTOM_CHARS ? text.slice(0, MAX_SYMPTOM_CHARS) : text;
+  return capSymptomText(text);
+}
+
+/** Linear trailing-dot trim; replaces /\.+$/, which backtracks on long runs of dots. */
+function trimTrailingDots(word: string): string {
+  let end = word.length;
+  while (end > 0 && word.charCodeAt(end - 1) === 46) end -= 1;
+  return end === word.length ? word : word.slice(0, end);
 }
 const ERROR_TOKEN_RE = /\b(?:\w+(?:error|exception)|oomkilled|crashloopbackoff|econnrefused|etimedout)\b/gi;
 const GENERIC = new Set(['error', 'errors', 'after', 'before', 'failed', 'api', 'service', 'http', 'during', 'normal', 'new', 'when', 'all', 'user', 'users', 'getting', 'partner']);
@@ -84,22 +84,6 @@ const forms: Record<string, string> = {
 };
 const canonical = (term: string) => Object.hasOwn(forms, term) ? forms[term] : term;
 
-const isUpper = (c: number) => c >= 65 && c <= 90;
-const isLower = (c: number) => c >= 97 && c <= 122;
-const isDigit = (c: number) => c >= 48 && c <= 57;
-
-function splitCamelCase(token: string): string[] {
-  if (!/[A-Z]/.test(token)) return [token];
-  const parts: string[] = [];
-  let start = 0;
-  for (let i = 1; i < token.length; i += 1) {
-    const prev = token.charCodeAt(i - 1);
-    const curr = token.charCodeAt(i);
-    const next = i + 1 < token.length ? token.charCodeAt(i + 1) : -1;
-    const boundary =
-      ((isLower(prev) || isDigit(prev)) && isUpper(curr)) ||
-      (isUpper(prev) && isUpper(curr) && isLower(next));
-    if (boundary) {
 function isUpper(code: number): boolean {
   return code >= 65 && code <= 90;
 }
@@ -133,40 +117,18 @@ function splitCamelCase(token: string): string[] {
   return parts;
 }
 
-function trimTrailingDots(word: string): string {
-  let end = word.length;
-  while (end > 0 && word.charCodeAt(end - 1) === 46) end -= 1;
-  return end === word.length ? word : word.slice(0, end);
-}
-
-/**
- * True when the token holds three or more digits. A linear scan replaces the
- * earlier /(?:\D*\d){3,}/ regex, whose nested quantifiers backtracked quadratically
- * on long digit-free tokens such as "ab-ab-ab-..." (EXP-01).
- */
-function hasThreeDigits(token: string): boolean {
-  let digits = 0;
-  for (let i = 0; i < token.length; i += 1) {
-    const code = token.charCodeAt(i);
-    if (code >= 48 && code <= 57 && ++digits >= 3) return true;
-  }
-  return false;
-}
-
 function shouldKeepToken(token: string): boolean {
   if (token.length < 2) return false;
   if (STOP_WORDS.has(token)) return false;
   if (/^(?:[45]\d{2}|\d{4,5}|x509|sha256|p999)$/.test(token)) return true;
   if (PURE_NUMBER_RE.test(token)) return false;
   if (HEX_6_PLUS_RE.test(token)) return false;
-  if (hasThreeDigits(token)) return false;
   if (hasThreeOrMoreDigits(token)) return false;
   return true;
 }
 
 export function normalise(text: string): string[] {
   if (!text) return [];
-  if (text.length > MAX_SYMPTOM_CHARS) text = capSymptom(text);
   const bounded = capSymptomText(text);
 
   const cleaned = bounded
@@ -333,8 +295,6 @@ function scoreCandidates(
 
   const cappedSymptom = capSymptom(symptom);
   const queryTokens = normalise(cappedSymptom);
-  const boundedSymptom = capSymptomText(symptom);
-  const queryTokens = normalise(boundedSymptom);
   const queryTf = termFrequencies(queryTokens);
 
   // Alerts repeat service names, titles and boilerplate. Reuse work only inside
@@ -351,11 +311,6 @@ function scoreCandidates(
         parsed.set(text, value);
       }
       return value;
-    const bounded = capSymptomText(text);
-    let value = parsed.get(bounded);
-    if (!value) {
-      value = normalise(bounded).map(canonical);
-      parsed.set(bounded, value);
     }
     return normalise(text).map(canonical);
   }
@@ -402,9 +357,6 @@ function scoreCandidates(
   const queryWords = new Set(cappedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(trimTrailingDots));
   const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
   const errorTokens = new Set(cappedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
-  const queryWords = new Set(boundedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(w => w.replace(/\.+$/, '')));
-  const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
-  const errorTokens = new Set(boundedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
 
   const explanations: MatchExplanation[] = [];
 
@@ -437,12 +389,10 @@ function scoreCandidates(
     const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
     const svc = !!service && (optServiceLower === service || queryWords.has(service));
     const scanned = scannedTexts[i];
-    const err = errorTokens.size > 0 && (scanned.title || scanned.symptoms) && (`${scanned.title} ${scanned.symptoms}`.toLowerCase().match(ERROR_TOKEN_RE) ?? [])
-      .some(tok => errorTokens.has(tok));
-    const matchedErrorTokens = errorTokens.size > 0
+    const matchedErrorTokens = errorTokens.size > 0 && (scanned.title || scanned.symptoms)
       ? Array.from(
           new Set(
-            (capSymptomText(inc.title + ' ' + inc.symptoms).toLowerCase().match(ERROR_TOKEN_RE) ?? [])
+            (`${scanned.title} ${scanned.symptoms}`.toLowerCase().match(ERROR_TOKEN_RE) ?? [])
               .filter(tok => errorTokens.has(tok)),
           ),
         )

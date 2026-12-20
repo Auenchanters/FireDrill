@@ -1,6 +1,6 @@
 import { evaluateChangeRisk } from '../shared/changeRisk';
 import { formatActionOutput, formatChangeRiskSummary } from '../shared/format';
-import { sanitizeSingleLine } from '../shared/sanitize';
+import { hasControlChars, sanitizeSingleLine } from '../shared/sanitize';
 import { listMergedIncidents } from '../services/incidents';
 import { logEvent } from '../services/logger';
 import { loadReadiness } from '../services/readiness';
@@ -23,6 +23,10 @@ export async function handler(
   const started = Date.now();
   try {
     const rawService = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
+    // Control characters, line breaks and bidi overrides never name a service (EXP-07).
+    if (typeof rawService === 'string' && hasControlChars(rawService)) {
+      return "FireDrill couldn't check change risk because the serviceName is invalid (control characters and newlines are not allowed).";
+    }
     const serviceName = typeof rawService === 'string' ? sanitizeSingleLine(rawService) : '';
     if (!serviceName || (typeof rawService === 'string' && rawService.trim().length > 255) || serviceName.length > 255) {
       return "FireDrill couldn't check change risk because no serviceName was provided. Try passing a service name.";

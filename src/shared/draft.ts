@@ -3,7 +3,6 @@
 // services). validateScenario still decides if it is legal, and a person still publishes it.
 import { sanitizeSingleLine } from './sanitize';
 import type { DrillChoice, DrillNode, DrillScenario, DrillService, IncidentMemory } from './types';
-import { isReservedName } from './validate';
 import { isReservedIdentifier, MAX_SERVICE_NAME_LENGTH } from './validate';
 
 export interface DraftSource {
@@ -149,7 +148,6 @@ function safeServiceName(raw: string | undefined): string {
 export function parseServicesLine(line: string): { primary?: string; dependsOn: string[]; all: string[] } {
   const clean = stripEnd(line);
   const split = (s: string) =>
-    s.split(/,|\band\b|&/i).map((x) => stripEnd(x).replace(/^the\s+/i, '')).filter((x) => /^[\w.-]{2,40}$/.test(x) && !isReservedName(x));
     s
       .split(/,|\band\b|&/i)
       .map((x) => stripEnd(x).replace(/^the\s+/i, ''))

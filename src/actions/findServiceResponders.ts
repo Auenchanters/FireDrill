@@ -2,7 +2,7 @@ import {
   formatActionOutput,
   formatRespondersSummary,
 } from '../shared/format';
-import { sanitizeSingleLine } from '../shared/sanitize';
+import { hasControlChars, sanitizeSingleLine } from '../shared/sanitize';
 import { logEvent } from '../services/logger';
 import { loadReadiness } from '../services/readiness';
 
@@ -11,7 +11,7 @@ interface ServicePayload {
   inputs?: { serviceName?: string };
 }
 
-const CONTROL_CHAR_RE = /[\r\n\u0000-\u001f\u007f]/;
+
 
 export async function handler(
   payload: ServicePayload,
@@ -23,23 +23,18 @@ export async function handler(
     if (typeof rawServiceName !== 'string') {
       return "FireDrill couldn't find service responders because no serviceName was provided. Try passing a service name.";
     }
-    if (CONTROL_CHAR_RE.test(rawServiceName)) {
+    // Control characters and line breaks never name a service; rejecting them
+    // stops a crafted serviceName from injecting new lines into MCP output (EXP-07).
+    if (hasControlChars(rawServiceName)) {
       return "FireDrill couldn't find service responders because the serviceName is invalid (control characters and newlines are not allowed).";
     }
-    const serviceName = rawServiceName.trim();
-    if (!serviceName || serviceName.length > 255) {
+    const serviceName = sanitizeSingleLine(rawServiceName);
+    if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
       return "FireDrill couldn't find service responders because no serviceName was provided. Try passing a service name.";
     }
 
     const cloudId = typeof context?.cloudId === 'string' ? context.cloudId : undefined;
     const [result] = await loadReadiness(serviceName, cloudId);
-    const rawServiceName = payload?.serviceName ?? payload?.inputs?.serviceName ?? '';
-    const serviceName = typeof rawServiceName === 'string' ? sanitizeSingleLine(rawServiceName) : '';
-    if (!serviceName || rawServiceName.trim().length > 255 || serviceName.length > 255) {
-      return "FireDrill couldn't find service responders because no serviceName was provided. Try passing a service name.";
-    }
-
-    const [result] = await loadReadiness(serviceName, context?.cloudId);
     await logEvent({
       kind: 'mcp',
       action: 'find-service-responders',

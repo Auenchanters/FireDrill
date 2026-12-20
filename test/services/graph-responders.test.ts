@@ -83,9 +83,9 @@ describe('resolved incident responders (FD-004)', () => {
 
     // The service must be known (a published drill names it), or Readiness skips the site scan.
     vi.mocked(listDrills).mockResolvedValue([{
-      ...checkout as DrillScenario & { sampleSource?: boolean }, drillId: 'DRILL-090',
+      ...checkout as DrillScenario, drillId: 'DRILL-090',
       createdBy: 'template', sampleSource: true, serviceName: service,
-    }]);
+    } as DrillScenario]);
     const output = await getReadiness({ serviceName: service }, { cloudId: user.cloudId });
     const searches = userJira.mock.calls.filter(([path]) => path === '/rest/api/3/search/jql');
     expect(searches).toHaveLength(1);
