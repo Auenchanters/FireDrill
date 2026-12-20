@@ -46,7 +46,7 @@ Nothing half done on `main`. All merged features + security hardening are deploy
 - The Retired drills panel lists both retired and superseded drills.
 - Administrator checks are mandatory on management operations (including `retireDrill`).
 - Live Mode: threshold 60 (`40 / 60 / 90`), no sample matches, prompt without source details, off on fresh installs, kept on upgrades from `v005`.
-- Keep the root reference files and archives untouched.
+- Removed Dec 15 relay archive clutter at repo root (`build/`, `patches/`, `FireDrill-handoff-bot/`, `firedrill-all-branches.bundle`, `AUDIT.md`, `FORGE_CHECKS.md`, `HOW_TO_PUSH.md`, `MD_FILES.md`, `PR_DRAFT*.md`, `PULLED_AT.md`, `README.txt`, `UPGRADE_NOTES.md`), added MIT `LICENSE`, and pruned stale remote branches so `main` is the sole branch.
 
 ## 7. Waiting on a human
 - Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.16.0`.
