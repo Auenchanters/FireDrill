@@ -1,14 +1,16 @@
-import { DrillSources } from '../SourceLinks';
+import { useEffect, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { serializeDrillJson } from '@shared/customDrill';
 import { sourceKey } from '@shared/lifecycle';
+import { isCustomDrill, sampleSource } from '@shared/provenance';
+import type { DrillScenario } from '@shared/types';
+import { validateScenario } from '@shared/validate';
 import { ClearDemoButton } from '../ClearDemoButton';
 import { Icon } from '../Icon';
-import { useEffect, useRef, useState } from 'react';
-import type { DrillScenario } from '@shared/types';
-import { isCustomDrill, sampleSource } from '@shared/provenance';
-import { validateScenario } from '@shared/validate';
+import { DrillSources } from '../SourceLinks';
 import { draftDrillFromIncident, getFeedbackSummary, listDrills, listIncidentIssues, publishDrill, retireDrill } from '../lib/api';
 import type { FeedbackSummary, IncidentIssueOption } from '../lib/types';
+import { MiniTopology } from '../warroom/MiniTopology';
 import { ScenarioStudio } from './ScenarioStudio';
 
 interface DrillLibraryProps {
@@ -100,8 +102,8 @@ export function DrillLibrary({
   const [incidentOptions, setIncidentOptions] = useState<IncidentIssueOption[]>([]);
   const [typedKey, setTypedKey] = useState('');
   const issueKey = typedKey.trim().toUpperCase();
-  const knownIssue = incidentOptions.find(item => item.key === issueKey);
-  const existingDraft = drills.find(d => d.status === 'draft' && d.sourceIncidentId === issueKey);
+  const knownIssue = incidentOptions.find((item) => item.key === issueKey);
+  const existingDraft = drills.find((d) => d.status === 'draft' && d.sourceIncidentId === issueKey);
   const [loadingIssues, setLoadingIssues] = useState(false);
   const [draftingKey, setDraftingKey] = useState<string | null>(null);
 
@@ -151,7 +153,10 @@ export function DrillLibrary({
   }, [retiring]);
 
   async function showArchive() {
-    if (archive) { setArchive(null); return; }
+    if (archive) {
+      setArchive(null);
+      return;
+    }
     setArchiveBusy(true);
     setError(null);
     try {
@@ -257,20 +262,20 @@ export function DrillLibrary({
     if (pickerOpen) await loadIncidentOptions();
   }
 
-  async function handleTurnIntoDrill(issueKey: string) {
-    setDraftingKey(issueKey);
+  async function handleTurnIntoDrill(targetKey: string) {
+    setDraftingKey(targetKey);
     setError(null);
     setInfoMsg(null);
     try {
-      const res = await draftDrillFromIncident({ issueKey });
+      const res = await draftDrillFromIncident({ issueKey: targetKey });
       if (res.ok) {
         setPickerOpen(false);
         setTypedKey('');
         onFilter('');
-        setInfoMsg(`Draft ${res.drillId} saved from ${issueKey}. Preview the drill and review its content before publication.`);
+        setInfoMsg(`Draft ${res.drillId} saved from ${targetKey}. Preview the drill and review its content before publication.`);
         await onRefresh();
       } else {
-        setError(`No draft saved for ${issueKey}:\n${res.errors.map((e) => `• ${e}`).join('\n')}`);
+        setError(`No draft saved for ${targetKey}:\n${res.errors.map((e) => `• ${e}`).join('\n')}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not draft a drill.');
@@ -282,8 +287,8 @@ export function DrillLibrary({
   if (loading) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="fd-skeleton" style={{ height: 58 }} />
-        <div className="fd-skeleton" style={{ height: 58 }} />
+        <div className="fd-skeleton" style={{ height: 76 }} />
+        <div className="fd-skeleton" style={{ height: 76 }} />
       </div>
     );
   }
@@ -311,29 +316,53 @@ export function DrillLibrary({
       <div className="fd-page-head">
         <div>
           <h2>Drill library</h2>
-          <p role="status">{query ? `${visible.length} of ${drills.length} drills`
-            : `${drills.length - draftCount} published · ${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}`}</p>
+          <p role="status">
+            {query
+              ? `${visible.length} of ${drills.length} drills`
+              : `${drills.length - draftCount} published · ${draftCount} ${draftCount === 1 ? 'draft' : 'drafts'}`}
+          </p>
         </div>
         <div className="fd-actions">
-          {canManage && <button type="button" className="fd-btn fd-btn-primary" disabled={busy}
-            aria-expanded={pickerOpen} onClick={toggleIncidentPicker}>
-            {pickerOpen ? 'Close incident picker' : 'Create drill from incident'}
-          </button>}
-          {canManage && <button type="button" className="fd-btn" disabled={busy}
-            aria-expanded={studioOpen} onClick={() => {
-              setStudioSeed(null);
-              setStudioOpen((open) => !open);
-              setPickerOpen(false);
-            }}>
-            {studioOpen ? 'Close studio' : 'Build custom drill'}
-          </button>}
+          {canManage && (
+            <button
+              type="button"
+              className="fd-btn fd-btn-primary"
+              disabled={busy}
+              aria-expanded={pickerOpen}
+              onClick={toggleIncidentPicker}
+            >
+              {pickerOpen ? 'Close incident picker' : 'Create drill from incident'}
+            </button>
+          )}
+          {canManage && (
+            <button
+              type="button"
+              className="fd-btn"
+              disabled={busy}
+              aria-expanded={studioOpen}
+              onClick={() => {
+                setStudioSeed(null);
+                setStudioOpen((open) => !open);
+                setPickerOpen(false);
+              }}
+            >
+              {studioOpen ? 'Close studio' : 'Build custom drill'}
+            </button>
+          )}
           <button type="button" className="fd-btn" disabled={busy} onClick={() => void refreshLibrary()}>
-            <Icon name="refresh" /> Refresh
+            <Icon name="refresh" size={14} /> Refresh
           </button>
-          {canManage && <button className="fd-btn" type="button" aria-expanded={archive !== null}
-            disabled={busy} onClick={() => void showArchive()}>
-            {archiveBusy ? 'Loading retired drills…' : archive ? 'Hide retired drills' : 'Retired drills'}
-          </button>}
+          {canManage && (
+            <button
+              className="fd-btn"
+              type="button"
+              aria-expanded={archive !== null}
+              disabled={busy}
+              onClick={() => void showArchive()}
+            >
+              {archiveBusy ? 'Loading retired drills…' : archive ? 'Hide retired drills' : 'Retired drills'}
+            </button>
+          )}
           {canManage && demoMode && <ClearDemoButton busy={busy} onClear={onClearDemo} />}
         </div>
       </div>
@@ -342,21 +371,36 @@ export function DrillLibrary({
         <section className="fd-card fd-archive" aria-label="Retired drills">
           <h3>Retired drills</h3>
           {archive.length === 0 && <p>No retired or replaced drills yet.</p>}
-          {archive.map(d => <div key={d.drillId}>
-            <strong>{d.drillId} · {d.title}</strong>
-            <p>{d.sourceIncidentId} · {d.superseded ? 'Superseded' : 'Retired'}
-              {d.retiredAt && ' · ' + new Date(d.retiredAt).toLocaleDateString()}</p>
-          </div>)}
+          {archive.map((d) => (
+            <div key={d.drillId}>
+              <strong>
+                <span className="fd-id">{d.drillId}</span> · {d.title}
+              </strong>
+              <p>
+                {d.sourceIncidentId} · {d.superseded ? 'Superseded' : 'Retired'}
+                {d.retiredAt && ' · ' + new Date(d.retiredAt).toLocaleDateString()}
+              </p>
+            </div>
+          ))}
         </section>
       )}
 
       {canManage && retiring && (
-        <dialog ref={retireDialog} className="fd-retire" aria-labelledby="retire-title"
-          onCancel={e => { if (busy) e.preventDefault(); else setRetiring(null); }}>
+        <dialog
+          ref={retireDialog}
+          className="fd-retire"
+          aria-labelledby="retire-title"
+          onCancel={(e) => {
+            if (busy) e.preventDefault();
+            else setRetiring(null);
+          }}
+        >
           <h3 id="retire-title">Retire {retiring.drillId}?</h3>
           <p><strong>{retiring.title}</strong></p>
-          <p>This stops new attempts, removes this version from readiness and withdraws its guidance.
-            Unfinished attempts cannot be submitted. Saved results stay on record.</p>
+          <p>
+            This stops new attempts, removes this version from readiness and withdraws its guidance.
+            Unfinished attempts cannot be submitted. Saved results stay on record.
+          </p>
           <p>Publish a new draft from {retiring.sourceIncidentId} to replace it.</p>
           <div className="fd-actions">
             <button className="fd-btn" type="button" disabled={busy} onClick={() => setRetiring(null)}>Cancel</button>
@@ -384,16 +428,30 @@ export function DrillLibrary({
       {pickerOpen && (
         <div className="fd-card fd-picker">
           <h3>Choose a Jira incident</h3>
-          <p>Choose a resolved incident or enter its Jira key. Include “Wrong move:” and “Verified fix:” on separate lines in the Jira description.</p>
-          <form className="fd-actions fd-search" onSubmit={e => {
-            e.preventDefault();
-            if (!busy && canManage && knownIssue?.resolved !== false && /^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) {
-              void handleTurnIntoDrill(issueKey);
-            }
-          }}>
-            <input className="fd-input" aria-label="Jira issue key" placeholder="Issue key, e.g. OPS-123"
-              value={typedKey} onChange={e => setTypedKey(e.target.value)} maxLength={100}
-              disabled={busy} required pattern="[A-Za-z][A-Za-z0-9_]*-[0-9]+" title="Enter an issue key such as OPS-123" />
+          <p>
+            Choose a resolved incident or enter its Jira key. Include “Wrong move:” and “Verified fix:” on separate lines in the Jira description.
+          </p>
+          <form
+            className="fd-actions fd-search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy && canManage && knownIssue?.resolved !== false && /^[A-Z][A-Z0-9_]*-\d+$/.test(issueKey)) {
+                void handleTurnIntoDrill(issueKey);
+              }
+            }}
+          >
+            <input
+              className="fd-input fd-key-input"
+              aria-label="Jira issue key"
+              placeholder="Issue key, e.g. OPS-123"
+              value={typedKey}
+              onChange={(e) => setTypedKey(e.target.value)}
+              maxLength={100}
+              disabled={busy}
+              required
+              pattern="[A-Za-z][A-Za-z0-9_]*-[0-9]+"
+              title="Enter an issue key such as OPS-123"
+            />
             <button type="submit" className="fd-btn" disabled={busy || !issueKey || knownIssue?.resolved === false}>
               {existingDraft ? 'Draft another version by key' : 'Draft by key'}
             </button>
@@ -402,23 +460,29 @@ export function DrillLibrary({
           </form>
           <p className="fd-help">The list shows up to 30 recently updated incidents, including open issues.</p>
           {loadingIssues ? (
-            <div className="fd-skeleton" style={{ height: 42 }} />
+            <div className="fd-skeleton" style={{ height: 48 }} />
           ) : error && incidentOptions.length === 0 ? null : incidentOptions.length === 0 ? (
             <div style={{ fontSize: 13, color: 'var(--fd-text-subtle)' }}>
               No incident issues found. Use a Jira issue with the configured issue type or the label <code>{incidentLabel}</code>. Resolve it, then refresh this list.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {incidentOptions.map((item) => {
-                const existing = drills.find((drill) =>
-                  drill.status === 'draft' && drill.sourceIncidentId === item.key,
+                const existing = drills.find(
+                  (drill) => drill.status === 'draft' && drill.sourceIncidentId === item.key,
                 );
                 return (
                   <div className="fd-incident-row" key={item.key}>
                     <div>
-                      <strong>{item.key}</strong> · {item.summary}
-                      {!item.resolved && <p className="fd-help">Move this incident to Done in Jira to create a drill.</p>}
-                      {existing && <p className="fd-status-ok">Existing draft: {existing.drillId}</p>}
+                      <div className="fd-actions" style={{ gap: 8, marginBottom: 3 }}>
+                        <span className="fd-incident-key">{item.key}</span>
+                        <span className={`fd-pill ${item.resolved ? 'fd-pill-success' : 'fd-pill-warn'}`}>
+                          {item.resolved ? 'Resolved' : 'Open'}
+                        </span>
+                      </div>
+                      <div>{item.summary}</div>
+                      {!item.resolved && <p className="fd-help" style={{ margin: '4px 0 0' }}>Move this incident to Done in Jira to create a drill.</p>}
+                      {existing && <p className="fd-status-ok" style={{ margin: '4px 0 0' }}>Existing draft: {existing.drillId}</p>}
                     </div>
                     <button
                       type="button"
@@ -440,8 +504,15 @@ export function DrillLibrary({
       {(drills.length > 0 || filter) && (
         <div className="fd-library-filters">
           <div className="fd-actions fd-search">
-            <input ref={search} type="search" className="fd-input" value={filter} aria-label="Search drills"
-              placeholder="Search by service, title, drill ID or issue" onChange={e => onFilter(e.target.value)} />
+            <input
+              ref={search}
+              type="search"
+              className="fd-input"
+              value={filter}
+              aria-label="Search drills"
+              placeholder="Search by service, title, drill ID or issue"
+              onChange={(e) => onFilter(e.target.value)}
+            />
             <select
               className="fd-select fd-filter-select"
               aria-label="Filter by severity"
@@ -506,68 +577,89 @@ export function DrillLibrary({
           <div className="fd-empty">
             <h3>No drills yet</h3>
             <p>
-              {canManage ? 'Choose a resolved incident or load sample drills for everyone on this site.'
+              {canManage
+                ? 'Choose a resolved incident or load sample drills for everyone on this site.'
                 : 'Ask a Jira administrator to publish a drill from an issue you can open.'}
             </p>
-            {canManage && <button
-              type="button"
-              className="fd-btn fd-btn-primary"
-              disabled={demoBusy}
-              onClick={() => void onLoadDemo()}
-            >
-              {demoBusy ? 'Loading samples…' : 'Load sample drills'}
-            </button>}
+            {canManage && (
+              <button
+                type="button"
+                className="fd-btn fd-btn-primary"
+                disabled={demoBusy}
+                onClick={() => void onLoadDemo()}
+              >
+                {demoBusy ? 'Loading samples…' : 'Load sample drills'}
+              </button>
+            )}
           </div>
         )
       ) : (
         <div className="fd-drills">
           {!visible.length && <p role="status">No drills match your search. Try another service or issue key.</p>}
-          {visible.map((drill) => {
+          {visible.map((drill, idx) => {
             const isDraft = drill.status === 'draft';
             const isLegacyNoPageId =
               !sampleSource(drill) &&
               !drill.sourcePageId &&
               (drill.createdBy === 'rovo' || Date.parse(drill.createdAt) < Date.parse('2026-12-16T00:00:00Z'));
-            const replacement = isDraft && drills.find(d => d.status === 'published' && sourceKey(d) === sourceKey(drill));
+            const replacement =
+              isDraft && drills.find((d) => d.status === 'published' && sourceKey(d) === sourceKey(drill));
             const resume = activeDrillId === drill.drillId;
             const validation = isDraft ? validateScenario(drill) : { ok: true, errors: [] };
             const ticks = isDraft ? summarizeDraftTicks(drill) : [];
 
             return (
-              <div className={`fd-card fd-drill${isDraft ? ' fd-draft' : ''}`} key={drill.drillId}>
+              <m.div
+                className={`fd-card fd-drill${isDraft ? ' fd-draft' : ''}`}
+                key={drill.drillId}
+                initial={{ y: 6 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(idx * 0.035, 0.16), ease: [0.24, 1, 0.4, 1] }}
+              >
                 <div className="fd-drill-row">
-                  <div>
-                    <div className="fd-actions">
-                      <span className="fd-id">{drill.drillId}</span>
-                      {isCustomDrill(drill) ? (
-                        <span className="fd-pill fd-pill-info">Custom</span>
-                      ) : sampleSource(drill) ? (
-                        <span className="fd-pill fd-pill-info">Sample</span>
-                      ) : null}
-                      <span className={`fd-pill ${isDraft ? 'fd-pill-warn' : 'fd-pill-success'}`}>
-                        {isDraft ? 'Draft' : 'Published'}
-                      </span>
-                      {isLegacyNoPageId && (
-                        <span
-                          className="fd-pill fd-pill-warn"
-                          title="Pre-FD-062 drill without a recorded Confluence page ID. Verify Confluence access or re-draft."
-                        >
-                          Legacy source
+                  <div className="fd-drill-main">
+                    <MiniTopology
+                      primaryService={drill.serviceName}
+                      services={drill.services}
+                      initialDegraded={drill.initialDegraded}
+                      variant="compact"
+                    />
+                    <div className="fd-drill-copy">
+                      <div className="fd-actions">
+                        <span className="fd-id">{drill.drillId}</span>
+                        {isCustomDrill(drill) ? (
+                          <span className="fd-pill fd-pill-info">Custom</span>
+                        ) : sampleSource(drill) ? (
+                          <span className="fd-pill fd-pill-info">Sample</span>
+                        ) : null}
+                        <span className={`fd-pill ${isDraft ? 'fd-pill-warn' : 'fd-pill-success'}`}>
+                          {isDraft ? 'Draft' : 'Published'}
                         </span>
-                      )}
-                      {flaggedIds.has(drill.drillId) && (
-                        <span
-                          className="fd-pill fd-pill-warn"
-                          title="Multiple responders flagged this drill's fix as outdated."
-                        >
-                          Review needed
-                        </span>
-                      )}
+                        {isLegacyNoPageId && (
+                          <span
+                            className="fd-pill fd-pill-warn"
+                            title="Pre-FD-062 drill without a recorded Confluence page ID. Verify Confluence access or re-draft."
+                          >
+                            Legacy source
+                          </span>
+                        )}
+                        {flaggedIds.has(drill.drillId) && (
+                          <span
+                            className="fd-pill fd-pill-warn"
+                            title="Multiple responders flagged this drill's fix as outdated."
+                          >
+                            Review needed
+                          </span>
+                        )}
+                      </div>
+                      <h3>{drill.title}</h3>
+                      <p>
+                        {drill.serviceName} · Source {drill.sourceIncidentId} · Recovery target {drill.targetMttrMinutes} min
+                      </p>
+                      <DrillSources drill={drill} />
                     </div>
-                    <h3>{drill.title}</h3>
-                    <p>{drill.serviceName} · Source {drill.sourceIncidentId} · Recovery target {drill.targetMttrMinutes} min</p>
-                    <DrillSources drill={drill} />
                   </div>
+
                   <div className="fd-actions">
                     <button
                       type="button"
@@ -578,7 +670,7 @@ export function DrillLibrary({
                         else onPlayDrill(drill);
                       }}
                     >
-                      <Icon name="play" /> {resume ? 'Resume' : isDraft ? 'Preview' : 'Start drill'}
+                      <Icon name="play" size={14} /> {resume ? 'Resume' : isDraft ? 'Preview' : 'Start drill'}
                       <span className="fd-sr-only"> · {drill.title} ({drill.drillId})</span>
                     </button>
                     {canManage && (isDraft || isCustomDrill(drill)) && (
@@ -615,7 +707,12 @@ export function DrillLibrary({
                       <span className="fd-sr-only"> · {drill.drillId}</span>
                     </button>
                     {!isDraft && canManage && drill.createdBy !== 'demo' && (
-                      <button className="fd-btn fd-btn-link" type="button" disabled={busy} onClick={() => setRetiring(drill)}>
+                      <button
+                        className="fd-btn fd-btn-link"
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setRetiring(drill)}
+                      >
                         Retire <span className="fd-sr-only">{drill.drillId}</span>
                       </button>
                     )}
@@ -625,7 +722,7 @@ export function DrillLibrary({
                         className="fd-btn fd-btn-primary"
                         disabled={!validation.ok || busy}
                         aria-expanded={reviewId === drill.drillId}
-                        onClick={e => {
+                        onClick={(e) => {
                           reviewTrigger.current = e.currentTarget;
                           setReviewId(reviewId === drill.drillId ? null : drill.drillId);
                         }}
@@ -652,49 +749,98 @@ export function DrillLibrary({
                 {isDraft && canManage && reviewId === drill.drillId && (
                   <section className="fd-review" aria-label="Publication review">
                     <h4>Review {drill.drillId} before publishing</h4>
-                    <p><strong>Alert</strong> · {drill.alert.text}</p>
-                    <p><strong>Action to avoid</strong> · {drill.doNotRepeatWarning}</p>
-                    <p><strong>Recorded resolution</strong> · {drill.verifiedFixSummary}</p>
-                    {drill.runbookRef && <p><strong>Runbook</strong> · {drill.runbookRef}</p>}
-                    <p><strong>Simulated dependencies</strong> · {drill.services.map(service =>
-                      service.dependsOn.length ? `${service.name} → ${service.dependsOn.join(', ')}` : service.name).join(' · ')}</p>
-                    <p>Check the generated dependencies and decisions against the incident record.
-                      {!sampleSource(drill) && <> To correct the map, edit the Jira description and create a new draft.
-                        Use a line such as <code>Services: checkout-api depends on redis-cache</code>.</>}</p>
+                    <div className="fd-review-grid">
+                      <div>
+                        <p><strong>Alert</strong> · {drill.alert.text}</p>
+                        <p><strong>Action to avoid</strong> · {drill.doNotRepeatWarning}</p>
+                        <p><strong>Recorded resolution</strong> · {drill.verifiedFixSummary}</p>
+                        {drill.runbookRef && <p><strong>Runbook</strong> · {drill.runbookRef}</p>}
+                        <p>
+                          <strong>Simulated dependencies</strong> ·{' '}
+                          {drill.services
+                            .map((service) =>
+                              service.dependsOn.length
+                                ? `${service.name} → ${service.dependsOn.join(', ')}`
+                                : service.name,
+                            )
+                            .join(' · ')}
+                        </p>
+                      </div>
+                      <MiniTopology
+                        primaryService={drill.serviceName}
+                        services={drill.services}
+                        initialDegraded={drill.initialDegraded}
+                        variant="review"
+                      />
+                    </div>
+                    <p>
+                      Check the generated dependencies and decisions against the incident record.
+                      {!sampleSource(drill) && (
+                        <>
+                          {' '}To correct the map, edit the Jira description and create a new draft.
+                          Use a line such as <code>Services: checkout-api depends on redis-cache</code>.
+                        </>
+                      )}
+                    </p>
                     <details>
                       <summary>Review all decisions and outcomes</summary>
-                      {Object.values(drill.nodes).map(node => (
+                      {Object.values(drill.nodes).map((node) => (
                         <div key={node.nodeId}>
                           <strong>{node.prompt}</strong>
-                          <ul>{node.choices.map(c => <li key={c.id}>
-                            {c.label} (+{c.timeCostMinutes} min) — {c.clueOrBlastMessage}
-                          </li>)}</ul>
+                          <ul>
+                            {node.choices.map((c) => (
+                              <li key={c.id}>
+                                {c.label} (+{c.timeCostMinutes} min) — {c.clueOrBlastMessage}
+                              </li>
+                            ))}
+                          </ul>
                         </div>
                       ))}
                     </details>
-                    <p>{sampleSource(drill)
-                      ? 'This sample will be visible across the site and will remain after the original samples are removed.'
-                      : 'Anyone with access to the source can start this drill. Published guidance can appear in incident matches.'}
-                      {' '}Administrators can retire a published drill. Saved results are retained.</p>
-                    {replacement && <p className="fd-replace">Publishing will supersede {replacement.drillId}. That version will no longer accept attempts or contribute to coverage.</p>}
+                    <p>
+                      {sampleSource(drill)
+                        ? 'This sample will be visible across the site and will remain after the original samples are removed.'
+                        : 'Anyone with access to the source can start this drill. Published guidance can appear in incident matches.'}{' '}
+                      Administrators can retire a published drill. Saved results are retained.
+                    </p>
+                    {replacement && (
+                      <p className="fd-replace">
+                        Publishing will supersede {replacement.drillId}. That version will no longer accept attempts or contribute to coverage.
+                      </p>
+                    )}
                     <div className="fd-actions">
-                      <button type="button" className="fd-btn" disabled={busy} onClick={() => {
-                        setReviewId(null);
-                        reviewTrigger.current?.focus();
-                      }} autoFocus>Cancel</button>
-                      <button type="button" className="fd-btn fd-btn-primary" disabled={!validation.ok || busy}
-                        onClick={() => void handlePublish(drill.drillId)}>
+                      <button
+                        type="button"
+                        className="fd-btn"
+                        disabled={busy}
+                        onClick={() => {
+                          setReviewId(null);
+                          reviewTrigger.current?.focus();
+                        }}
+                        autoFocus
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        className="fd-btn fd-btn-primary"
+                        disabled={!validation.ok || busy}
+                        onClick={() => void handlePublish(drill.drillId)}
+                      >
                         {busyId === drill.drillId ? 'Publishing…' : 'Publish drill'}
                       </button>
                     </div>
                   </section>
                 )}
+
                 {isDraft && (
                   <ul className={`fd-checks ${validation.ok ? 'fd-status-ok' : 'fd-status-err'}`}>
-                    {ticks.map((tick, index) => <li key={index}>{tick}</li>)}
+                    {ticks.map((tick, index) => (
+                      <li key={index}>{tick}</li>
+                    ))}
                   </ul>
                 )}
-              </div>
+              </m.div>
             );
           })}
         </div>

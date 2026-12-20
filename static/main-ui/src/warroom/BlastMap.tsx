@@ -1,7 +1,8 @@
-import { useId, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { DrillService, ServiceStatus } from '@shared/types';
 import { Icon } from '../Icon';
-import { BOX_H, BOX_W, computeBlastLayout, computeBlastRadius } from './blastLayout';
+
+const BlenderGraph = lazy(() => import('./BlenderGraph'));
 
 interface BlastMapProps {
   primaryService: string;
@@ -11,13 +12,10 @@ interface BlastMapProps {
   recovered?: boolean;
 }
 
-const STATUS_STYLE: Record<
-  ServiceStatus,
-  { fill: string; stroke: string; text: string }
-> = {
-  healthy: { fill: '#102f31', stroke: '#379a82', text: '#86efd0' },
-  degraded: { fill: '#382a1d', stroke: '#d98c3d', text: '#ffd28a' },
-  down: { fill: '#401d2b', stroke: '#f37478', text: '#ffb3b7' },
+const STATUS_DOT: Record<ServiceStatus, string> = {
+  healthy: '#3ecf9a',
+  degraded: '#f5a524',
+  down: '#ff5c67',
 };
 
 export function BlastMap({
@@ -28,189 +26,96 @@ export function BlastMap({
   recovered = false,
 }: BlastMapProps) {
   const prevStatusRef = useRef<Record<string, ServiceStatus>>({});
-  const [pulsing, setPulsing] = useState<Record<string, boolean>>({});
-  const [selectedNode, setSelectedNode] = useState<string | null>(null);
+  const waveSeqRef = useRef(0);
+  const [shockwaves, setShockwaves] = useState<Record<string, number>>({});
+  const [tremorNodes, setTremorNodes] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const prev = prevStatusRef.current;
-    const changed: Record<string, boolean> = {};
-    let anyChanged = false;
+    const newlyDown: string[] = [];
+    const newlyRecovered: string[] = [];
+
     for (const [name, st] of Object.entries(serviceStatus)) {
-      if (prev[name] && prev[name] !== st) {
-        changed[name] = true;
-        anyChanged = true;
-      }
+      const prior = prev[name];
+      if (!prior || prior === st) continue;
+      if (st === 'down') newlyDown.push(name);
+      else if (st === 'healthy') newlyRecovered.push(name);
     }
     prevStatusRef.current = { ...serviceStatus };
-    if (!anyChanged) return;
 
-    setPulsing(changed);
-    const timer = window.setTimeout(() => setPulsing({}), 950);
-    return () => window.clearTimeout(timer);
-  }, [serviceStatus]);
+    if (newlyDown.length === 0 && newlyRecovered.length === 0) return;
 
-  useEffect(() => {
-    if (selectedNode && !services.some((s) => s.name === selectedNode)) {
-      setSelectedNode(null);
+    const seq = ++waveSeqRef.current;
+    const nextWaves: Record<string, number> = {};
+    const nextTremors: Record<string, boolean> = {};
+
+    for (const name of newlyDown) {
+      nextWaves[name] = seq;
+      nextTremors[name] = true;
     }
-  }, [services, selectedNode]);
+    if (recovered) {
+      for (const svc of services) {
+        nextWaves[svc.name] = seq;
+      }
+    }
 
-  useEffect(() => {
-    if (!selectedNode) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelectedNode(null);
+    setShockwaves((curr) => ({ ...curr, ...nextWaves }));
+    if (newlyDown.length > 0) setTremorNodes(nextTremors);
+    const tremorTimer = newlyDown.length > 0 ? window.setTimeout(() => setTremorNodes({}), 360) : undefined;
+    const waveTimer = window.setTimeout(() => setShockwaves({}), 820);
+    return () => {
+      if (tremorTimer) window.clearTimeout(tremorTimer);
+      window.clearTimeout(waveTimer);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedNode]);
+  }, [serviceStatus, recovered, services]);
 
-  const { nodes, edges, width, height } = useMemo(
-    () => computeBlastLayout(primaryService, services),
-    [primaryService, services],
-  );
-
-  const inspector = useMemo(
-    () => (selectedNode ? computeBlastRadius(selectedNode, services) : null),
-    [selectedNode, services],
-  );
-
-  const arrowId = useId().replace(/:/g, '');
   const statusOf = (name: string) => serviceStatus[name] ?? 'healthy';
   const downCount = services.filter(({ name }) => statusOf(name) === 'down').length;
   const downPct = services.length > 0 ? Math.round((downCount / services.length) * 100) : 0;
-
-  const serviceList = services.map(({ name, dependsOn }) => (
-    <div key={name}>
-      <strong>{name}</strong> · {statusOf(name)}
-      {dependsOn.length > 0 && <p>Depends on {dependsOn.join(', ')}</p>}
-    </div>
-  ));
+  const serviceList = services.map(({ name, dependsOn }) => {
+    const st = statusOf(name);
+    return (
+      <div key={name}>
+        <div className="bm-compact-row">
+          <span className="bm-dot" style={{ background: STATUS_DOT[st] }} aria-hidden="true" />
+          <strong>{name}</strong>
+          <span>· {st}</span>
+        </div>
+        {dependsOn.length > 0 && <p>Depends on {dependsOn.join(', ')}</p>}
+      </div>
+    );
+  });
   const summary = services.map(({ name }) => `${name}: ${statusOf(name)}`).join(', ');
 
   return (
     <div className="bm-panel" aria-label="Service dependencies">
       <div className="bm-heading">
-        <h3><Icon name="network" /> Service dependencies</h3>
+        <h3>
+          <Icon name="network" size={15} /> Service dependencies
+        </h3>
         <div className="bm-head-meta">
           {downCount > 0 && (
             <span className="bm-impact-badge" role="status">
               {downPct}% impacted · {downCount}/{services.length} down
             </span>
           )}
-          <span>{services.length} {services.length === 1 ? 'service' : 'services'}</span>
+          <span className="bm-heading-meta">
+            {services.length} {services.length === 1 ? 'service' : 'services'}
+          </span>
         </div>
       </div>
-      <svg
-        className="bm-canvas"
-        viewBox={`0 0 ${width} ${height}`}
-        role="group"
-        aria-label={`Service dependency and outage status map. ${summary}`}
-      >
-        <defs>
-          <marker id={arrowId} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
-            <path d="M0 0 L8 4 L0 8 Z" fill="context-stroke" />
-          </marker>
-        </defs>
-        {edges.map((edge) => {
-          const fromDown =
-            serviceStatus[edge.from.name] === 'down' ||
-            serviceStatus[edge.to.name] === 'down';
-          return (
-            <path
-              key={`${edge.from.name}->${edge.to.name}`}
-              d={edge.path}
-              markerEnd={`url(#${arrowId})`}
-              fill="none"
-              stroke={fromDown ? '#ff747b' : '#6584a5'}
-              strokeWidth={fromDown ? 2.2 : 1.6}
-              strokeDasharray={fromDown ? '5 4' : undefined}
-            />
-          );
-        })}
 
-        {nodes.map((node) => {
-          const status = statusOf(node.name);
-          const palette = STATUS_STYLE[status];
-          const isPulsing = Boolean(pulsing[node.name]);
-          const isSelected = selectedNode === node.name;
-          return (
-            <g
-              key={node.name}
-              className={`bm-node${isPulsing ? ' bm-node-pulse' : ''}${isSelected ? ' bm-node-selected' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-pressed={isSelected}
-              onClick={() => setSelectedNode(isSelected ? null : node.name)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setSelectedNode(isSelected ? null : node.name);
-                }
-              }}
-            >
-              <title>
-                {node.name} ({status}) — click to inspect dependencies
-              </title>
-              <rect
-                className="bm-node-rect"
-                x={node.x - BOX_W / 2}
-                y={node.y - BOX_H / 2}
-                width={BOX_W}
-                height={BOX_H}
-                rx={8}
-                fill={palette.fill}
-                stroke={isSelected ? '#ffffff' : palette.stroke}
-                strokeWidth={isSelected ? 2.4 : 1.6}
-              />
-              <text
-                x={node.x}
-                y={node.y - 2}
-                textAnchor="middle"
-                fill={palette.text}
-                fontSize={12.5}
-                fontWeight={600}
-                fontFamily="var(--fd-font)"
-              >
-                {node.name.length > 16 ? `${node.name.slice(0, 15)}…` : node.name}
-              </text>
-              <text x={node.x} y={node.y + 13} fill={palette.text} textAnchor="middle" fontSize={11}>
-                {status}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      {inspector && (
-        <div className="bm-inspector" role="region" aria-label={`Details for ${inspector.service}`}>
-          <div className="bm-inspector-head">
-            <div>
-              <strong>{inspector.service}</strong>{' '}
-              <span className={`bm-status-chip bm-status-${statusOf(inspector.service)}`}>
-                {statusOf(inspector.service)}
-              </span>
-            </div>
-            <button
-              type="button"
-              className="fd-btn fd-btn-link"
-              onClick={() => setSelectedNode(null)}
-            >
-              Close
-            </button>
-          </div>
-          <p className="bm-inspector-line">
-            <strong>Blast radius if down:</strong> {inspector.impactedPct}% ({inspector.impactedCount}/{inspector.totalServices} services)
-          </p>
-          <p className="bm-inspector-line">
-            <strong>Upstream callers:</strong>{' '}
-            {inspector.upstreamCallers.length > 0 ? inspector.upstreamCallers.join(', ') : 'None'}
-          </p>
-          <p className="bm-inspector-line">
-            <strong>Depends on:</strong>{' '}
-            {inspector.downstreamDeps.length > 0 ? inspector.downstreamDeps.join(', ') : 'None (leaf dependency)'}
-          </p>
-        </div>
-      )}
+      <Suspense fallback={<div className="bm-rf-skeleton" aria-hidden="true" />}>
+        <BlenderGraph
+          primaryService={primaryService}
+          services={services}
+          serviceStatus={serviceStatus}
+          shockwaves={shockwaves}
+          tremorNodes={tremorNodes}
+          recovered={recovered}
+          summary={summary}
+        />
+      </Suspense>
 
       <div
         className={`bm-blast-note${recovered ? ' recovered' : ''}`}
@@ -220,14 +125,15 @@ export function BlastMap({
       </div>
 
       <div className="bm-legend">
-        <span>Service → dependency (click node to inspect)</span>
+        <span>Caller → dependency (click node to inspect)</span>
         {(['down', 'degraded', 'healthy'] as const).map((status) => (
           <span key={status}>
-            <span className="bm-dot" style={{ background: STATUS_STYLE[status].stroke }} />
+            <span className="bm-dot" style={{ background: STATUS_DOT[status] }} aria-hidden="true" />
             {services.filter(({ name }) => statusOf(name) === status).length} {status}
           </span>
         ))}
       </div>
+
       <div className="bm-list bm-compact">{serviceList}</div>
       <details className="bm-list bm-expand">
         <summary>Service details</summary>

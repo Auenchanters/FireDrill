@@ -1,47 +1,42 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~10:20 IST · Aayush · last commit `c1ac3bc` · **333/333 tests green**, `typecheck` + `ui:build` + 13/13 listing checks OK, GitHub CI green on `4e9d93e` and `c1ac3bc`.
-- **Judge production `v3.2.0` tested live end to end** on `chowdharyapoorv26txg` (`KAN`) as a judge would: **no functional bugs**, 0 console errors.
-- **Not deployed:** `c1ac3bc` (Retired drills labels) is on `main` only. Production `v3.2.0` still shows "Hide history". Deploying it is optional.
-- Live versions unchanged: Judge `development` `v3.11.0`, `production` `v3.2.0`; Marketplace `production` `v2.2.0` (off install links).
+20 Dec 2026, ~12:38 IST · Satwik · `feat/fx-plan` (PR #1) merged with `origin/main` (`d48b0e0`, ElevenLabs × Blender UI redesign) · **373/373 tests green** (34 files, both editions), `0` high/critical npm audit vulns, `104/104` Playwright smoke (`0` console errors), `16/16` axe-core WCAG scans (`0` violations), `forge lint` (`0` errors, `0` warnings across 39 files on both editions), `13/13` listing checks OK.
+- **Branch note:** All `FX-001`–`FX-024` work + `origin/main` merge live strictly on **`feat/fx-plan` (PR #1)**; `main` untouched (`v3.4.0` / `v2.4.0` freeze preserved until manual PR review/merge).
+- **Live deployments on `main` (20 Dec, Pratun):**
+  - Judge `development` **`v3.13.0`** (`one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`; 0 `forge logs` errors).
+  - Judge `production` **`v3.4.0`** (`firedrill-au`, `chowdharyapoorv26txg` `Up-to-date`; 0 `forge logs` errors).
+  - Marketplace `production` **`v2.4.0`** (`Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
+- **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` `v3.12.0`): OAuth 2.1 listed 4 read-only tools and passed 10/10 live calls (`isError: false`). (PR #1 adds 5th read-only `GET` MCP tool `check-change-risk` with 0 new scopes, pending deploy if merged.)
+- **FD-006 Partner Portal:** Validated `13/13` copy blocks & `12` PNGs; paused at Atlassian 2-step email verification + Partner/Vendor account creation.
 
 ## 2. Goal right now
-Hold **feature freeze** on FD-062 and finish the submission items: Partner Portal (`FD-006`), two-user checks (Satwik),
-`v3.2.0` MCP re-check, demo video (`FD-056`, recording `v3.2.0`) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
+Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.4.0`), two-user checks (Satwik),
+demo video (`FD-056`, recording `v3.4.0` ElevenLabs × Blender UI) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · Aayush (Claude Code) · live judge-path test of production `v3.2.0`** on `chowdharyapoorv26txg` `KAN`. All passed:
-  firefly intro (plays once, Skip works) · `DRILL-101` wrong path 55 / right path 100 in 7 min · Library search + empty search ·
-  Draft by key `KAN-9999` refused cleanly, not-Done issue disabled · `KAN-15` → draft `DRILL-104` → Preview 100 (excluded from
-  Readiness) → Review for publication (alert, wrong move, fix, dependencies correct) → Publish · Live Mode: `KAN-16` got exactly
-  **one** FireDrill comment in under 20 s · issue panel on `KAN-16`: 100/100 match, `KAN-15`, `DRILL-104`, restart warning,
-  `products_v41`, **Start related drill** in panel (wrong path 55, -25 / -20), Back to incident · unlabelled issue shows the label hint ·
-  Readiness gained `search-api` · Settings presets, "Unsaved changes", unsaved edit kept across tabs · Retired drills view.
-- `4e9d93e` FD-008: README + `docs/DEVPOST.md` walkthroughs say "a Bug (or a Task, if the project has no Bug type)", then "issue".
-- `c1ac3bc` FD-062: `static/main-ui/src/library/DrillLibrary.tsx` toggle now "Retired drills" / "Hide retired drills" /
-  "Loading retired drills…"; empty text "No retired or replaced drills yet." Checked in the local preview.
-- 18 Dec (Pratun): promoted FD-062 to production (Judge `v3.2.0`, Marketplace `v2.2.0`) and refreshed live captures.
+- **20 Dec · Satwik · `feat/fx-plan` (PR #1) Phases 0–6 (`FX-001`–`FX-024`) + `origin/main` merge:**
+  - Implemented `FX-001`–`FX-024`: SHA-256 idempotent `finishAttempt` (`attemptKey`), secret redaction & prompt-injection framing (`src/shared/sanitize.ts`), `-5` repeated-ineffective-diagnostic penalty, SQL secondary indexes (`v007a`–`v007e`) + telemetry (`v008`) + feedback (`v009`), per-project `commentProjectKeys` allowlist, Matcher Lab & Score X-Ray, blame-free Reliability Heatmaps (`ReadinessHeatmaps.tsx`), barycenter layout + transitive blast-radius inspector (`blastLayout.ts`, `BlenderGraph.tsx`), Scenario Studio + Drills-as-Code JSON (`ScenarioStudio.tsx`), Hard Mode mutator & Hypothesis Box, 5th read-only MCP tool `check-change-risk` (0 new scopes), Diagnostics & Agent Radar (`DiagnosticsPanel.tsx`), Path-Diff + Copy Markdown debrief, feedback loop, metric deltas, Library multi-facets / War Room shortcuts (`1–4`, `r`) / Readiness CSV export, and CI `npm audit` + CodeQL.
+  - Merged `origin/main` (`d48b0e0`, ElevenLabs × Blender UI redesign) into `feat/fx-plan`, resolved all 9 UI conflicts preserving both the redesign (`ProjectApp` lazy split, `BlenderGraph`, `MiniTopology`, Geist tokens, motion) and every `FX-*` feature, aligned added styles to theme tokens, and verified both editions (`373/373` tests, `ui:build`, `lint:forge`, `13/13` listing, `104/104` smoke, `16/16` axe-core WCAG).
+- **20 Dec · Pratun · ElevenLabs × Blender UI redesign (`static/main-ui/`) + full multi-edition promotion (`v3.13.0` / `v3.4.0` / `v2.4.0`):**
+  - Self-hosted Latin Geist + Geist Mono fonts, dual-mode Alabaster Light / Obsidian Matte Dark tokens, Lucide icons, lazy-loaded Blender `@xyflow/react` dependency graph, `MiniTopology` thumbnails, hero-canvas War Room + MTTR telemetry strip, SVG radial Readiness rings + monogram responder chips, interactive Onboarding preview, Settings gauge, and lazy-split featherweight Issue Panel.
+- **20 Dec · Pravardhan (Antigravity):** Re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools), checked `FD-006` Partner Portal readiness.
+- **20 Dec · Pratun (`091e582`) & Aayush (`4e9d93e`, `c1ac3bc`):** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 bugs; deployed `v3.3.0`/`v2.3.0`.
 
 ## 4. In progress
-Nothing half done. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
-(published from `KAN-15`, has saved attempts), **`KAN-16`** (Task, `incident`, To Do, one FireDrill comment). Site settings untouched
-(comments **On**, threshold 60, samples loaded).
+Nothing half done on `feat/fx-plan` or `main`. PR #1 (`feat/fx-plan` → `main`) is conflict-free and ready for manual team review; if merged to `main`, Forge `deploy` + `install --upgrade` (no new scopes, SQL migrations `v007a`–`v009`) and MCP re-check of `check-change-risk` are needed on a Forge-authenticated machine. Demo video production (`FD-056`) is initialized outside the repo. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`**, **`DRILL-104`**, **`KAN-16`**.
 
 ## 5. Next steps, in order
-**Feature freeze:** no product/UI rewrites to `main` unless a live submission check finds a blocker.
-1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.2.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.11.0` (Satwik).
-3. Re-verify the four MCP tools on `v3.2.0` (coverage matches Jira Readiness).
-4. Optional, team call: deploy `c1ac3bc` to `development`, check the Library, then promote. Skip if nobody wants a redeploy before judging.
-5. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
-6. Record/publish the `v3.2.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
+**Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
+1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.4.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
+2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
+3. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
+4. Record/render/publish the `v3.4.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
 
 ## 6. Decisions and facts learned
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
-  window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow. Forge docs list no resize
-  call or `viewportSize` for this module; `layout: blank` is untested and would drop Jira's page header. Left as is during the freeze.
+  window), so content scrolls inside it beside Jira's page scrollbar. Our CSS has no `100vh`/root overflow.
 - Team-managed Jira projects (like `KAN`) have only Task and Epic; a Task labelled `incident` works exactly like a Bug.
 - The Retired drills panel lists both retired and superseded drills.
 - Administrator checks are mandatory on management operations (including `retireDrill`).
@@ -49,14 +44,13 @@ Nothing half done. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** 
 - Keep the root reference files and archives untouched.
 
 ## 7. Waiting on a human
-- Pravardhan: `FD-006` Partner Portal submission and the `v3.2.0` MCP re-check.
-- Satwik: two-account permissions, Confluence denial and concurrent draft checks.
-- Pratun or Pravardhan (Forge login): decide on deploying `c1ac3bc` (next step 4).
-- Aayush: remaining Devpost handles, video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`).
+- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.4.0`, Atlassian 2SV + Partner profile).
+- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
+- Pratun & Aayush: video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`, remaining Devpost handles).
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.11.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.2.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.2.0`, 0 installs.
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0`, 0 installs (`Not sharing`).
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.
@@ -70,6 +64,9 @@ Session usage percentages are unavailable (desktop app).
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  333 passed (333)).
 <!-- HANDOFF-BOT:START -->
+- `37cc496` · 20 Dec, 12:20 pm IST · Pratun · FD-062: ship ElevenLabs x Blender UI redesign and promote (Judge v3.4.0, Marketplace v2.4.0) · 39 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `docs/listing`, `docs/qa`, `static/main-ui`
+- `8ae4529` · 20 Dec, 11:59 am IST · Pravardhan · FD-035: record FD-062 v3.12.0 live MCP verification and UI redesign branch · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
+- `091e582` · 20 Dec, 11:23 am IST · Pratun · FD-062: deploy and promote c1ac3bc (Judge v3.3.0, Marketplace v2.3.0) · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `4234742` · 20 Dec, 10:10 am IST · Aayush Singh · handoff: Aayush tested production v3.2.0 live with no functional bugs, wording fixes pushed, label fix not deployed · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `4e9d93e` · 20 Dec, 10:02 am IST · Aayush Singh · FD-008: judge walkthroughs accept a Task when the project has no Bug type · 2 file(s): `README.md`, `docs/DEVPOST.md`
 - `9888351` · 18 Dec, 08:58 pm IST · Pratun · FD-006 / FD-007: promote FD-062 to production (Judge v3.2.0, Marketplace v2.2.0) and refresh live issue-panel captures · 6 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/LISTING.md`, `docs/STATUS.md`, `docs/listing`
@@ -107,7 +104,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `b0a6a99` · 16 Dec, 05:36 pm IST · Utkarsh Singh Yadav · FD-050 FD-057: give onboarding one demo entry and preserve active drills across tabs · 4 file(s): `static/main-ui`
 - `3bd7225` · 15 Dec, 11:06 pm IST · Pravardhan · FD-059: verify V9 external MCP live on Rovo-free pravardhan26 (8/8 calls) · 4 file(s): `HANDOFF.md`, `docs/BLUEPRINT.md`, `docs/SETUP_NOTES.md`, `docs/STATUS.md`
 - `6df6e34` · 15 Dec, 10:12 pm IST · Pravardhan · FD-005: deploy Judge dev v3.8.0 and verify live on pravardhan26 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `83bea2c` · 15 Dec, 09:02 pm IST · Aayush Singh · handoff: Aayush wraps up 15 Dec, 280 tests green, main not deployed, next is the development deploy · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `9827c56` · 15 Dec, 08:57 pm IST · Aayush Singh · handoff: Forge linters run on every file, Marketplace Confluence finding for the team · 1 file(s): `HANDOFF.md`
-- `bab9852` · 15 Dec, 08:57 pm IST · Aayush Singh · FD-006: run Forge's linters on every source file without a login · 2 file(s): `docs/SETUP_NOTES.md`, `scripts/forge-lint-local.mjs`
 <!-- HANDOFF-BOT:END -->
