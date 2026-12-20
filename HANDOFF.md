@@ -1,42 +1,37 @@
 # HANDOFF
 
 ## 1. Status
-20 Dec 2026, ~10:20 IST · Aayush · last commit `c1ac3bc` · **333/333 tests green**, `typecheck` + `ui:build` + 13/13 listing checks OK, GitHub CI green on `4e9d93e` and `c1ac3bc`.
-- **Judge production `v3.2.0` tested live end to end** on `chowdharyapoorv26txg` (`KAN`) as a judge would: **no functional bugs**, 0 console errors.
-- **Not deployed:** `c1ac3bc` (Retired drills labels) is on `main` only. Production `v3.2.0` still shows "Hide history". Deploying it is optional.
-- Live versions unchanged: Judge `development` `v3.11.0`, `production` `v3.2.0`; Marketplace `production` `v2.2.0` (off install links).
+20 Dec 2026, ~11:25 IST · Pratun · deployed `c1ac3bc` across all editions · **333/333 tests green**, `typecheck` + `ui:build` + `forge lint` (0 issues on both editions) + 13/13 listing checks OK.
+- **Deployed & promoted `c1ac3bc` (Retired drills labels):**
+  - Judge `development` **`v3.12.0`** (Runs on Atlassian eligible; `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26` `Up-to-date`).
+  - Judge `production` **`v3.3.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged).
+  - Marketplace `production` **`v2.3.0`** (Runs on Atlassian eligible; `Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
+- **Prior live check (20 Dec, Aayush):** Judge production `v3.2.0` tested end to end on `chowdharyapoorv26txg` (`KAN`): no functional bugs, 0 console errors. `c1ac3bc` adds only the two `DrillLibrary.tsx` Retired drills labels.
 
 ## 2. Goal right now
-Hold **feature freeze** on FD-062 and finish the submission items: Partner Portal (`FD-006`), two-user checks (Satwik),
-`v3.2.0` MCP re-check, demo video (`FD-056`, recording `v3.2.0`) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
+Hold **feature freeze** on `main` (`v3.3.0` / `v2.3.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.3.0`), two-user checks (Satwik),
+`v3.3.0` MCP re-check, demo video (`FD-056`, recording `v3.3.0`) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
-- **20 Dec · Aayush (Claude Code) · live judge-path test of production `v3.2.0`** on `chowdharyapoorv26txg` `KAN`. All passed:
-  firefly intro (plays once, Skip works) · `DRILL-101` wrong path 55 / right path 100 in 7 min · Library search + empty search ·
-  Draft by key `KAN-9999` refused cleanly, not-Done issue disabled · `KAN-15` → draft `DRILL-104` → Preview 100 (excluded from
-  Readiness) → Review for publication (alert, wrong move, fix, dependencies correct) → Publish · Live Mode: `KAN-16` got exactly
-  **one** FireDrill comment in under 20 s · issue panel on `KAN-16`: 100/100 match, `KAN-15`, `DRILL-104`, restart warning,
-  `products_v41`, **Start related drill** in panel (wrong path 55, -25 / -20), Back to incident · unlabelled issue shows the label hint ·
-  Readiness gained `search-api` · Settings presets, "Unsaved changes", unsaved edit kept across tabs · Retired drills view.
-- `4e9d93e` FD-008: README + `docs/DEVPOST.md` walkthroughs say "a Bug (or a Task, if the project has no Bug type)", then "issue".
-- `c1ac3bc` FD-062: `static/main-ui/src/library/DrillLibrary.tsx` toggle now "Retired drills" / "Hide retired drills" /
-  "Loading retired drills…"; empty text "No retired or replaced drills yet." Checked in the local preview.
-- 18 Dec (Pratun): promoted FD-062 to production (Judge `v3.2.0`, Marketplace `v2.2.0`) and refreshed live captures.
+- **20 Dec · Pratun · deployed and promoted `c1ac3bc` (`Retired drills` labels) across both editions:**
+  - Verified 333/333 tests, `typecheck`, `ui:build` (`verify-ui.mjs`), and `forge lint` (0 issues on Judge & Marketplace).
+  - Deployed Judge `development` **`v3.12.0`**, Judge `production` **`v3.3.0`**, and Marketplace `production` **`v2.3.0`** (all three Runs on Atlassian eligible; 0 errors in `forge logs`). Restored Judge locally (`npm run build:judge`) and confirmed all 5 Judge installations `Up-to-date` on Version `3`.
+- **20 Dec · Aayush (Claude Code) · live judge-path test of production `v3.2.0`** on `chowdharyapoorv26txg` `KAN`: all paths passed, 0 console errors; pushed `4e9d93e` (Task/Bug wording) and `c1ac3bc` (Retired drills labels).
+- 18 Dec (Pratun): promoted FD-062 to production (`v3.2.0` / `v2.2.0`) and refreshed live issue-panel captures.
 
 ## 4. In progress
-Nothing half done. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
+Nothing half done on `main`. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** (Task, `incident`, Done), **`DRILL-104`**
 (published from `KAN-15`, has saved attempts), **`KAN-16`** (Task, `incident`, To Do, one FireDrill comment). Site settings untouched
 (comments **On**, threshold 60, samples loaded).
 
 ## 5. Next steps, in order
 **Feature freeze:** no product/UI rewrites to `main` unless a live submission check finds a blocker.
-1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.2.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.11.0` (Satwik).
-3. Re-verify the four MCP tools on `v3.2.0` (coverage matches Jira Readiness).
-4. Optional, team call: deploy `c1ac3bc` to `development`, check the Library, then promote. Skip if nobody wants a redeploy before judging.
-5. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
-6. Record/publish the `v3.2.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
+1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.3.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
+2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.12.0` (Satwik).
+3. Re-verify the four MCP tools on `v3.3.0` (coverage matches Jira Readiness).
+4. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
+5. Record/publish the `v3.3.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
 
 ## 6. Decisions and facts learned
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
@@ -49,14 +44,13 @@ Nothing half done. Test data left on `chowdharyapoorv26txg` `KAN`: **`KAN-15`** 
 - Keep the root reference files and archives untouched.
 
 ## 7. Waiting on a human
-- Pravardhan: `FD-006` Partner Portal submission and the `v3.2.0` MCP re-check.
-- Satwik: two-account permissions, Confluence denial and concurrent draft checks.
-- Pratun or Pravardhan (Forge login): decide on deploying `c1ac3bc` (next step 4).
+- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.3.0`) and the `v3.3.0` MCP re-check.
+- Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.12.0`.
 - Aayush: remaining Devpost handles, video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`).
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.11.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.2.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.2.0`, 0 installs.
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.12.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.3.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.3.0`, 0 installs (`Not sharing`).
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.
