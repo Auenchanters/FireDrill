@@ -68,8 +68,9 @@ Nothing half done on `main`. All merged features + security hardening are deploy
 Session usage percentages are unavailable (desktop app).
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
-Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed ().
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  388 passed (388)).
 <!-- HANDOFF-BOT:START -->
+- `df35823` · 21 Dec, 12:45 am IST · Utkarsh Singh Yadav · ﻿FD-008: fix CI, ARIA and feedback visibility, refresh screenshots, optimize README for AI & human judges · 39 file(s): `.github/workflows`, `AGENTS.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md` …
 - `31a1126` · 20 Dec, 10:33 pm IST · Pratun · FD-005 / FD-006 / FD-007: harden cold-start migration bootstrap and promote merged main (Judge v3.6.0, Marketplace v2.7.0) · 6 file(s): `HANDOFF.md`, `README.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `static/main-ui`
 - `61fec51` · 20 Dec, 09:41 pm IST · Pravardhan · security: fix EXP-03, EXP-01, EXP-07, EXP-04 hardening · 21 file(s): `manifest.template.yml`, `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`
 - `d0dc9ef` · 20 Dec, 09:19 pm IST · Pravardhan · FD-008: add Pravardhan N (@pravardhan26) Devpost handle · 1 file(s): `docs/DEVPOST.md`
@@ -109,5 +110,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `eb48edb` · 16 Dec, 11:24 pm IST · Utkarsh Singh Yadav · FD-060: claim release review and record baseline · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 - `57c3666` · 16 Dec, 10:47 pm IST · Utkarsh Singh Yadav · FD-054: record independent UI findings, retests and open Jira verification · 1 file(s): `docs/qa`
 - `295d951` · 16 Dec, 10:44 pm IST · Utkarsh Singh Yadav · FD-020: cap concurrent Vitest workers for the matcher latency check · 1 file(s): `vitest.config.mts`
-- `214fba8` · 16 Dec, 10:42 pm IST · Utkarsh Singh Yadav · FD-040 FD-042 FD-054: start at drill header and vary sample response positions · 3 file(s): `scripts/ui-smoke.mjs`, `static/main-ui`
 <!-- HANDOFF-BOT:END -->
