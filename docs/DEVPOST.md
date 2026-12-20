@@ -15,7 +15,7 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Teamwork Graph (V7)** returned a real person (13 Dec, `one-atlas-lyot.atlassian.net`, `v3.5.0`: `FireDrill Graph responders { issues: 1, responders: 1, errors: 0 }` × 5; re-verified 18 Dec on `v3.11.0` `one-atlas-snol`: `{ issues: 1, responders: 1, errors: 0 }`).
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
-- [ ] **Marketplace** review-ticket link is in. If not, don't enter that bonus.
+- [x] **Marketplace** review-ticket link is in ([`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503) · listing `https://marketplace.atlassian.com/apps/3864066550`, submitted 20 Dec IST for free Jira-only `v2.4.0` build `2004000`, `pending approval`, install links disabled).
 - [ ] Confirm the test count against CI on the submitted revision (333 locally on 18 Dec).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
@@ -32,7 +32,7 @@ Anything still unchecked means deleting or changing the text it names.
 | Install link | https://developer.atlassian.com/console/install/f3be7939-4a5e-4b32-a692-a221f60ea409?signature=AYABeOcO71L8XyoCwbvVZVSDEvwAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBnc6y96KCh%2FpKOiffbwBpPwAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDNzh%2Fo%2Foc4%2FFRm39OwIBEIA7a59f4n1UZfE9c5fzBGLp2B1V8YQkjXJxzx2Ix9BG%2BhJ4EA4LJUgMTDTC96iIin4hOqt3jqmxnZvahYYAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHTiqsO%2FtN83Fwlbm69DC3mAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMDn635yXv4iDW8dWrAgEQgDuTkWhYH3n8BRa5UdnMS5nz7xfTo6ycVeFGM7qVdcr4yiA32vTtPOh2hOBrXMSKuarHrj2VEhVt7s0mGQAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAV7XuOBYDBxrP%2FgP4AmIIeAAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAy7A0Nt8US5vQ5%2FYGMCARCAO5iVApCR6WBCY3aZeietZ6Sb1nenOxJVHZD4FMMCv7K9iVx7ShhiafYGmnuRp%2FKz8YjiMFOUeBPsDIkHAgAAAAAMAAAQAAAAAAAAAAAAAAAAAFHddfJQt0unrpGNmU3cGuz%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADJcYzU1asqU9qeGNs%2FpDWDSb9o1fBuZ5WbypasBtRx%2BxBn3BTju%2Bo2zqo5v5sDMXrRSiJyY2DNlgan2iZvUxY6zk%2Bs%3D&product=jira&product=confluence |
 | Video | TODO (P6), public on YouTube, under 5 minutes |
 | Code | https://github.com/Auenchanters/FireDrill |
-| Marketplace review ticket | TODO (Pravardhan, FD-006) |
+| Marketplace review ticket | https://ecosystem.atlassian.net/browse/ECOHELP-200503 (listing: https://marketplace.atlassian.com/apps/3864066550 · status: pending approval, submitted 20 Dec 2026) |
 | Privacy policy | https://auenchanters.github.io/FireDrill/privacy.html |
 | Images | `docs/listing/highlight-1-war-room.png` first, then `extra-1-debrief.png`, `highlight-3-readiness.png`, `extra-2-library.png`, and `docs/img/architecture.png` (exported from `docs/img/architecture.svg`) |
 | Representative | Aayush Singh (team lead). Enters the submission for the team |
@@ -131,8 +131,7 @@ Jira history, and brings the lesson back into the new incident and the coding ag
   fix, read the runbook, find responders and check readiness.
 - **Best Teamwork Graph integration:** FireDrill reads the graph as the signed-in user to find who resolved each service's
   incidents. That answers "who knows this service?" and feeds Readiness.
-- **Best Marketplace published app:** TODO include only after submission with a listing or review-ticket link for the free Jira-only edition. It's the same
-  codebase with a separate app ID, so the judges' install link stays active.
+- **Best Marketplace published app:** Submitted the free Jira-only Marketplace edition (`com.auenchanters.firedrill`, Forge production `v2.4.0` build `2004000`, Runs on Atlassian eligible) for Atlassian Marketplace approval on 20 Dec 2026 — review ticket [ECOHELP-200503](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing `https://marketplace.atlassian.com/apps/3864066550`. It is the same codebase with a separate app ID, so the judges' install link stays active.
 
 ---
 

@@ -7,18 +7,18 @@
   - Judge `production` **`v3.4.0`** (Runs on Atlassian eligible; `firedrill-au` and `chowdharyapoorv26txg` `Up-to-date`, Distribution link unchanged, 0 `forge logs` errors).
   - Marketplace `production` **`v2.4.0`** (Runs on Atlassian eligible; `Not sharing`, 0 installs). Local `manifest.yml` restored to Judge.
 - **FD-062 External MCP live re-check (20 Dec, Pravardhan):** Verified on `pravardhan26` (`development` `v3.12.0`, identical backend to `v3.4.0`): OAuth 2.1 listed **only 4 read-only tools** and passed **10/10 live calls** (`isError: false`); verified sample isolation, multi-remedy pairing (`INC-251` + `INC-204`/`DRILL-101`, `RB-checkout step 4`), and unified Readiness coverage (`2 of 5 scored 85+ in 90 days` + 50/500 scope disclosure matching Jira Readiness).
-- **FD-006 Partner Portal:** Validated `13/13` copy blocks & `12` PNGs, confirmed `8fba85a1-...` (`v2.4.0`) stays `Not sharing`; Partner Portal paused at Atlassian 2-step email verification + Partner/Vendor account creation.
+- **FD-006 Partner Portal — SUBMITTED (20 Dec, Pravardhan):** Submitted free Jira-only **FireDrill** (`com.auenchanters.firedrill`, Marketplace App ID `3864066550`, Forge `8fba85a1-...`, production `v2.4.0` build `2004000`, Vendor `Auenchanters FireDrill`, `Commercial - no charge` + standard EULA) for Atlassian Marketplace approval. Status: **`Submitted` / `pending approval`** — review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), listing URL `https://marketplace.atlassian.com/apps/3864066550`. Developer Console confirmed install links automatically disabled (`No link available`).
 
 ## 2. Goal right now
-Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the submission items: Partner Portal (`FD-006`, Marketplace `v2.4.0`), two-user checks (Satwik),
-demo video (`FD-056`, recording `v3.4.0` ElevenLabs × Blender UI) and Devpost (`FD-008` / `FD-009`, due 22 Dec).
+Hold backend & UI freeze on `main` (`v3.4.0` / `v2.4.0`) and finish the remaining submission items: two-user checks (Satwik),
+demo video (`FD-056`, recording `v3.4.0` ElevenLabs × Blender UI) and Devpost (`FD-008` / `FD-009`, due 22 Dec). `FD-006` Marketplace submission is in review (`ECOHELP-200503`).
 Evidence docs: [FD-062](docs/qa/FD_062.md), [FD-061](docs/qa/ENTERPRISE_REVIEW.md), [FD-060](docs/qa/RELEASE_REVIEW.md).
 
 ## 3. Done this session
 - **20 Dec · Pratun · ElevenLabs × Blender UI redesign (`static/main-ui/`) + full multi-edition promotion (`v3.13.0` / `v3.4.0` / `v2.4.0`):**
   - Self-hosted Latin Geist + Geist Mono fonts, dual-mode Alabaster Light / Obsidian Matte Dark tokens, Lucide icons, lazy-loaded Blender `@xyflow/react` dependency graph with custom shader nodes/sockets/animated noodles/shockwave & recovery choreography/controls/inspector, `MiniTopology` thumbnails, hero-canvas War Room + MTTR telemetry strip, SVG radial Readiness rings + monogram responder chips, interactive Onboarding preview, Settings toggle/segmented presets/68-pt gauge, and lazy-split featherweight Issue Panel (`1.7 MB` total `dist/`).
   - Verified `0` audit vulns, `333/333` tests on both editions, `104/104` `ui-smoke.mjs` checks, `16/16` `a11y-scan.mjs` WCAG scans, `0` `forge lint` issues, refreshed dark-mode `docs/listing/` captures (kept live `highlight-2-issue-panel*.png`), promoted Judge `development` `v3.13.0`, Judge `production` `v3.4.0`, and Marketplace `production` `v2.4.0` (`Runs on Atlassian` eligible, 0 log errors), and restored Judge locally.
-- **20 Dec · Pravardhan (Antigravity):** Re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools), checked `FD-006` Partner Portal readiness, and pushed parallel UI branch `feat/elevenlabs-blender-ui` (`49c1a2b`).
+- **20 Dec · Pravardhan (Antigravity):** Completed **`FD-006`** Marketplace Partner Portal submission for **FireDrill** (`com.auenchanters.firedrill`, Marketplace ID `3864066550`, Forge `8fba85a1-...`, production `v2.4.0` build `2004000`, `Free`, `Jira Cloud`, `Commercial - no charge` + standard EULA, Logo + Banner + all 3 Highlights uploaded); status `Submitted` / `pending approval`, review ticket `https://ecosystem.atlassian.net/browse/ECOHELP-200503`, listing `https://marketplace.atlassian.com/apps/3864066550`, install links automatically disabled; recorded in `docs/DEVPOST.md` & `docs/STATUS.md`. Earlier today: re-verified External MCP live over OAuth 2.1 (`10/10` calls `isError: false`, 4 read-only tools) and pushed parallel UI branch `feat/elevenlabs-blender-ui` (`49c1a2b`).
 - **20 Dec · Pratun (`091e582`):** Deployed `c1ac3bc` (`Retired drills` labels) to Judge `v3.12.0`/`v3.3.0` and Marketplace `v2.3.0`.
 - **20 Dec · Aayush:** Live judge-path walkthrough on `chowdharyapoorv26txg` (`v3.2.0`), 0 functional bugs, 0 console errors; pushed `4e9d93e` and `c1ac3bc`.
 
@@ -29,10 +29,9 @@ Nothing half done on `main`. Demo video production (`FD-056`) is initialized out
 
 ## 5. Next steps, in order
 **Feature freeze:** no backend or manifest changes unless a live submission check finds a blocker.
-1. Marketplace Partner Portal listing & submission (`FD-006`, Marketplace `v2.4.0`, keep off install links) from `docs/LISTING.md` + `docs/listing/`; save the review-ticket link.
-2. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
-3. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
-4. Record/render/publish the `v3.4.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`).
+1. [Two-user checks](docs/qa/INCIDENT_ACCESS.md) on Judge `development` `v3.13.0` (Satwik).
+2. Before recording the video: delete `KAN-16` and retire `DRILL-104` on `chowdharyapoorv26txg` if you want a clean site (or record on `firedrill-au`).
+3. Record/render/publish the `v3.4.0` walkthrough (`FD-056`) and submit [the Devpost form](docs/DEVPOST.md) (`FD-008` / `FD-009`, Marketplace ticket `ECOHELP-200503` already filled in).
 
 ## 6. Decisions and facts learned
 - **Double scrollbar on long screens is Jira, not us.** Jira gives the `jira:projectPage` frame a fixed height (761 px on a 897 px
@@ -44,13 +43,13 @@ Nothing half done on `main`. Demo video production (`FD-056`) is initialized out
 - Keep the root reference files and archives untouched.
 
 ## 7. Waiting on a human
-- Pravardhan: `FD-006` Partner Portal submission (Marketplace `v2.4.0`, Atlassian 2SV + Partner profile).
 - Satwik: two-account permissions, Confluence denial and concurrent draft checks on Judge `development` `v3.13.0`.
 - Pratun & Aayush: video (`FD-056`) and Devpost submission (`FD-008` / `FD-009`, remaining Devpost handles).
+- Atlassian Marketplace review (`ECOHELP-200503`): monitor email/ticket in case Atlassian reviewers ask any follow-up questions.
 
 ## 8. Environment notes
 - **Public repo:** never write personal emails, tokens or passwords here or anywhere else.
-- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0`, 0 installs (`Not sharing`).
+- Judge app `f3be7939-4a5e-4b32-a692-a221f60ea409`: `development` `v3.13.0` on `one-atlas-lyot`, `one-atlas-snol`, `pravardhan26`; `production` `v3.4.0` on `chowdharyapoorv26txg` (Jira) and `firedrill-au` (Jira + Confluence). MCP URL `https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`. Marketplace app `8fba85a1-...` `production` `v2.4.0` (`com.auenchanters.firedrill`, Marketplace ID `3864066550`), `Submitted` / `pending approval` (`ECOHELP-200503`), install links disabled.
 - Finish `npm run ui:build` before `forge lint`. Restore Judge (`npm run build:judge`) after any Marketplace build.
 - On Windows run Forge in PowerShell or cmd (never Git Bash: it deletes credentials). Forge CLI 16.1.0 needs Node `^22.23.4 || ^24.22.1 || >=26.12.1`.
 - Local UI checks: `npm --prefix static/main-ui run dev`, then `node scripts/ui-smoke.mjs --shots <tmp>` (needs Playwright) and `node scripts/a11y-scan.mjs`. `node scripts/forge-lint-local.mjs` needs `@forge/lint` 6.4.2.
