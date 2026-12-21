@@ -1,5 +1,7 @@
+import { getAppContext } from '@forge/api';
 import { requestPageSearch } from './edition.generated';
 import { isJudgeEdition } from './editionFlags';
+import { installationKey } from './installation';
 import type { AuthMode } from './jira';
 
 export interface ConfluencePageExcerpt {
@@ -38,7 +40,7 @@ async function searchPages(
   if (!isJudgeEdition()) return none;
 
   try {
-    const res = await requestPageSearch(cql, limit, mode);
+    const res = await requestPageSearch(cql, limit, mode, maxChars > 0);
     if (!res?.ok) return none;
 
     const data = (await res.json()) as {
@@ -68,13 +70,86 @@ async function searchPages(
   }
 }
 
+// Per-invocation cache of Confluence page visibility (strictly scoped to installation + invocationId).
+// Stores in-flight Promises so parallel callers in Promise.all coalesce onto one Confluence query.
+const visiblePagesCache = new Map<string, { invocationId: string; checked: Map<string, Promise<boolean>> }>();
+
+function safeInvocationId(): string | undefined {
+  try {
+    return getAppContext()?.invocationId;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function visiblePageIds(ids: string[]): Promise<Set<string>> {
+  const valid = [...new Set(ids.filter(id => /^\d+$/.test(id)))];
+  if (valid.length === 0) return new Set<string>();
+
+  const invocationId = safeInvocationId();
+  let site: string | undefined;
+  if (invocationId) {
+    try {
+      site = installationKey();
+    } catch {
+      site = undefined;
+    }
+  }
+  let checkedMap: Map<string, Promise<boolean>> | undefined;
+  if (invocationId && site) {
+    const entry = visiblePagesCache.get(site);
+    if (entry?.invocationId === invocationId) {
+      checkedMap = entry.checked;
+    } else {
+      checkedMap = new Map<string, Promise<boolean>>();
+      visiblePagesCache.set(site, { invocationId, checked: checkedMap });
+    }
+  }
+
+  const pending: { id: string; promise: Promise<boolean> }[] = [];
+  const missing: string[] = [];
+  for (const id of valid) {
+    const known = checkedMap?.get(id);
+    if (known) pending.push({ id, promise: known });
+    else missing.push(id);
+  }
+
+  if (missing.length > 0) {
+    const batches: string[][] = [];
+    for (let i = 0; i < missing.length; i += 25) {
+      batches.push(missing.slice(i, i + 25));
+    }
+    const batchPromises = batches.map((batch) => {
+      const batchSet = new Set(batch);
+      return searchPages(`type = page AND id in (${batch.join(', ')})`, batch.length, 0, 'asUser')
+        .then(({ pages }) => {
+          const found = new Set<string>();
+          for (const page of pages) {
+            if (batchSet.has(page.id)) found.add(page.id);
+          }
+          return found;
+        });
+    });
+    for (let i = 0; i < batches.length; i += 1) {
+      const bp = batchPromises[i];
+      for (const id of batches[i]) {
+        const idPromise = bp.then((found) => found.has(id));
+        pending.push({ id, promise: idPromise });
+        if (checkedMap) {
+          checkedMap.set(id, idPromise);
+          const mapRef = checkedMap;
+          idPromise.catch(() => {
+            if (mapRef.get(id) === idPromise) mapRef.delete(id);
+          });
+        }
+      }
+    }
+  }
+
+  const results = await Promise.all(pending.map((item) => item.promise));
   const allowed = new Set<string>();
-  const valid = ids.filter(id => /^\d+$/.test(id));
-  for (let i = 0; i < valid.length; i += 25) {
-    const batch = valid.slice(i, i + 25);
-    const { pages } = await searchPages(`type = page AND id in (${batch.join(', ')})`, batch.length, 0, 'asUser');
-    for (const page of pages) if (batch.includes(page.id)) allowed.add(page.id);
+  for (let i = 0; i < pending.length; i += 1) {
+    if (results[i]) allowed.add(pending[i].id);
   }
   return allowed;
 }

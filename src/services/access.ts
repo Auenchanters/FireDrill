@@ -29,11 +29,17 @@ export async function visibleDrills(filter?: Parameters<typeof listDrills>[0]): 
 }
 
 export async function filterVisibleDrills(drills: DrillScenario[], demoMode: boolean): Promise<DrillScenario[]> {
-  const sources = drills.filter(d => !sampleSource(d)).map(d => d.sourceIncidentId);
-  const visible = sources.length ? await visibleIssueKeys(sources) : new Set<string>();
-  return readablePages(drills.filter(d => sampleSource(d)
-    ? d.createdBy !== 'demo' || demoMode
-    : visible.has(d.sourceIncidentId.toUpperCase())));
+  const candidates = drills.filter(d => !sampleSource(d) || d.createdBy !== 'demo' || demoMode);
+  const sources = candidates.filter(d => !sampleSource(d)).map(d => d.sourceIncidentId);
+  const pageIds = [...new Set(candidates.flatMap(d => d.sourcePageId ? [d.sourcePageId] : []))];
+  const [visible, readable] = await Promise.all([
+    sources.length ? visibleIssueKeys(sources) : Promise.resolve(new Set<string>()),
+    pageIds.length ? visiblePageIds(pageIds) : Promise.resolve(new Set<string>()),
+  ]);
+  return candidates.filter(d =>
+    (sampleSource(d) || visible.has(d.sourceIncidentId.toUpperCase())) &&
+    (!d.sourcePageId || readable.has(d.sourcePageId)),
+  );
 }
 
 export async function visibleDrill(id: unknown): Promise<DrillScenario | null> {
@@ -42,8 +48,11 @@ export async function visibleDrill(id: unknown): Promise<DrillScenario | null> {
   if (!drill || drill.status === 'retired') return null;
   if (drill.createdBy === 'demo') return (await getAllSettings()).demoMode ? drill : null;
   if (sampleSource(drill)) return drill;
-  if (!(await readablePages([drill])).length) return null;
   if (!validIssueKey(drill.sourceIncidentId)) return null;
-  const issue = await getJiraIssue(drill.sourceIncidentId, 'asUser');
+  const [readable, issue] = await Promise.all([
+    readablePages([drill]),
+    getJiraIssue(drill.sourceIncidentId, 'asUser', 'key'),
+  ]);
+  if (!readable.length) return null;
   return issue?.key?.toUpperCase() === drill.sourceIncidentId.toUpperCase() ? drill : null;
 }

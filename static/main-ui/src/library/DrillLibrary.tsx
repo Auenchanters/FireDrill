@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { m } from 'motion/react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { serializeDrillJson } from '@shared/customDrill';
 import { sourceKey } from '@shared/lifecycle';
 import { isCustomDrill, sampleSource } from '@shared/provenance';
@@ -11,7 +10,10 @@ import { DrillSources } from '../SourceLinks';
 import { draftDrillFromIncident, getFeedbackSummary, listDrills, listIncidentIssues, publishDrill, retireDrill } from '../lib/api';
 import type { FeedbackSummary, IncidentIssueOption } from '../lib/types';
 import { MiniTopology } from '../warroom/MiniTopology';
-import { ScenarioStudio } from './ScenarioStudio';
+
+const ScenarioStudio = lazy(() =>
+  import('./ScenarioStudio').then((mod) => ({ default: mod.ScenarioStudio })),
+);
 
 interface DrillLibraryProps {
   filter: string;
@@ -416,20 +418,22 @@ export function DrillLibrary({
       )}
 
       {canManage && studioOpen && (
-        <ScenarioStudio
-          key={studioSeed?.drillId ?? activeStudioService ?? 'starter'}
-          initialDrill={studioSeed}
-          initialService={activeStudioService}
-          onClose={() => { setStudioOpen(false); setStudioSeed(null); setActiveStudioService(null); }}
-          onSaved={async (drillId, title) => {
-            setStudioOpen(false);
-            setStudioSeed(null);
-            setActiveStudioService(null);
-            onFilter('');
-            setInfoMsg(`Custom draft ${drillId} (${title}) saved. Preview and review it before publishing.`);
-            await onRefresh();
-          }}
-        />
+        <Suspense fallback={<div className="fd-skeleton" style={{ height: 280 }} />}>
+          <ScenarioStudio
+            key={studioSeed?.drillId ?? activeStudioService ?? 'starter'}
+            initialDrill={studioSeed}
+            initialService={activeStudioService}
+            onClose={() => { setStudioOpen(false); setStudioSeed(null); setActiveStudioService(null); }}
+            onSaved={async (drillId, title) => {
+              setStudioOpen(false);
+              setStudioSeed(null);
+              setActiveStudioService(null);
+              onFilter('');
+              setInfoMsg(`Custom draft ${drillId} (${title}) saved. Preview and review it before publishing.`);
+              await onRefresh();
+            }}
+          />
+        </Suspense>
       )}
 
       {pickerOpen && (
@@ -616,12 +620,10 @@ export function DrillLibrary({
             const ticks = isDraft ? summarizeDraftTicks(drill) : [];
 
             return (
-              <m.div
-                className={`fd-card fd-drill${isDraft ? ' fd-draft' : ''}`}
+              <div
+                className={`fd-card fd-drill fd-enter-up${isDraft ? ' fd-draft' : ''}`}
                 key={drill.drillId}
-                initial={{ y: 6 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(idx * 0.035, 0.16), ease: [0.24, 1, 0.4, 1] }}
+                style={{ animationDelay: `${Math.min(idx * 35, 160)}ms` }}
               >
                 <div className="fd-drill-row">
                   <div className="fd-drill-main">
@@ -847,7 +849,7 @@ export function DrillLibrary({
                     ))}
                   </ul>
                 )}
-              </m.div>
+              </div>
             );
           })}
         </div>

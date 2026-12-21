@@ -35,7 +35,7 @@ export async function handler(
 
     const cloudId = typeof context?.cloudId === 'string' ? context.cloudId : undefined;
     const [result] = await loadReadiness(serviceName, cloudId);
-    await logEvent({
+    const logPromise = logEvent({
       kind: 'mcp',
       action: 'get-service-readiness',
       outcome: result.responderCount > 0 || result.publishedDrillIds.length > 0 ? 'hit' : 'miss',
@@ -43,7 +43,9 @@ export async function handler(
       durationMs: Date.now() - started,
     });
     const text = formatReadinessSummary(result);
-    return formatActionOutput(text, result, { untrustedEvidence: true });
+    const output = formatActionOutput(text, result, { untrustedEvidence: true });
+    await logPromise;
+    return output;
   } catch (err) {
     console.error('get-service-readiness failed:', err);
     await logEvent({

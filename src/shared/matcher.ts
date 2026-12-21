@@ -31,8 +31,9 @@ const UUID_RE =
 const ISO_TS_RE =
   /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b/gi;
 const CLOCK_TS_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/g;
-const PURE_NUMBER_RE = /^\d+$/;
-const HEX_6_PLUS_RE = /^[0-9a-f]{8,}$/i;
+const TIMED_OUT_RE = /\btimed?\s+out\b/gi;
+const HTTP_PLURAL_RE = /\b([45]\d{2})s\b/gi;
+const TICKET_KEY_RE = /\b(?!ORA-)([A-Z]+)-\d+\b/g;
 /**
  * Upper bound on total incident-memory characters scanned per matchIncidents call
  * so a large batch of crafted high-entropy incidents cannot burn unbounded CPU/heap (EXP-14).
@@ -61,19 +62,6 @@ export function capSymptomText(text: string, maxChars: number = MAX_SYMPTOM_CHAR
   return text.length > maxChars ? text.slice(0, maxChars) : text;
 }
 
-/** O(n) digit check replacing catastrophic-backtracking regex `/(?:\D*\d){3,}/` (EXP-01). */
-function hasThreeOrMoreDigits(token: string): boolean {
-  let digits = 0;
-  for (let i = 0; i < token.length; i += 1) {
-    const code = token.charCodeAt(i);
-    if (code >= 48 && code <= 57) {
-      digits += 1;
-      if (digits >= 3) return true;
-    }
-  }
-  return false;
-}
-
 // Normalize common operational inflections without rewriting arbitrary identifiers.
 const forms: Record<string, string> = {
   retries: 'retry', retrying: 'retry', timeouts: 'timeout', keys: 'key', rotated: 'rotation',
@@ -84,115 +72,157 @@ const forms: Record<string, string> = {
 };
 const canonical = (term: string) => Object.hasOwn(forms, term) ? forms[term] : term;
 
-function isUpper(code: number): boolean {
-  return code >= 65 && code <= 90;
-}
-
-function isLower(code: number): boolean {
-  return code >= 97 && code <= 122;
-}
-
-function isDigit(code: number): boolean {
-  return code >= 48 && code <= 57;
-}
-
-/** Strictly O(n) camelCase/acronym splitter with zero regex backtracking. */
-function splitCamelCase(token: string): string[] {
-  if (!token) return [];
-  const parts: string[] = [];
-  let start = 0;
-  for (let i = 1; i < token.length; i += 1) {
-    const curr = token.charCodeAt(i);
-    if (!isUpper(curr)) continue;
-    const prev = token.charCodeAt(i - 1);
-    const splitAfterLowerOrDigit = isLower(prev) || isDigit(prev);
-    const splitBeforeAcronymEnd =
-      isUpper(prev) && i + 1 < token.length && isLower(token.charCodeAt(i + 1));
-    if (splitAfterLowerOrDigit || splitBeforeAcronymEnd) {
-      parts.push(token.slice(start, i));
-      start = i;
+/** Zero-regex O(n) token filter preserving exact digit/hex/status-code rules (EXP-01). */
+function shouldKeepToken(token: string): boolean {
+  const len = token.length;
+  if (len < 2) return false;
+  if (STOP_WORDS.has(token)) return false;
+  if (token === 'x509' || token === 'sha256' || token === 'p999') return true;
+  let digits = 0;
+  let allDigits = true;
+  let allHex = len >= 8;
+  for (let i = 0; i < len; i += 1) {
+    const c = token.charCodeAt(i);
+    if (c >= 48 && c <= 57) {
+      digits += 1;
+    } else {
+      allDigits = false;
+      if (allHex && !((c >= 97 && c <= 102) || (c >= 65 && c <= 70))) {
+        allHex = false;
+      }
     }
   }
-  parts.push(token.slice(start));
-  return parts;
+  if (allDigits) {
+    if (len === 3) {
+      const c0 = token.charCodeAt(0);
+      return c0 === 52 || c0 === 53;
+    }
+    return len === 4 || len === 5;
+  }
+  if (allHex) return false;
+  return digits < 3;
 }
 
-function shouldKeepToken(token: string): boolean {
-  if (token.length < 2) return false;
-  if (STOP_WORDS.has(token)) return false;
-  if (/^(?:[45]\d{2}|\d{4,5}|x509|sha256|p999)$/.test(token)) return true;
-  if (PURE_NUMBER_RE.test(token)) return false;
-  if (HEX_6_PLUS_RE.test(token)) return false;
-  if (hasThreeOrMoreDigits(token)) return false;
-  return true;
+function isTokenChar(c: number): boolean {
+  return (
+    (c >= 97 && c <= 122) || // a-z
+    (c >= 65 && c <= 90) ||  // A-Z
+    (c >= 48 && c <= 57) ||  // 0-9
+    c === 95 ||              // _
+    c === 45                 // -
+  );
+}
+
+/** Emits strictly O(n) camelCase/acronym lowercase tokens directly into `out` without intermediate arrays. */
+function emitCamelTokens(text: string, start: number, end: number, out: string[]): void {
+  if (end - start < 2) return;
+  let hasUpper = false;
+  for (let i = start; i < end; i += 1) {
+    const c = text.charCodeAt(i);
+    if (c >= 65 && c <= 90) {
+      hasUpper = true;
+      break;
+    }
+  }
+  if (!hasUpper) {
+    const tok = text.slice(start, end);
+    if (shouldKeepToken(tok)) out.push(tok);
+    return;
+  }
+  let segStart = start;
+  for (let i = start + 1; i < end; i += 1) {
+    const curr = text.charCodeAt(i);
+    if (curr < 65 || curr > 90) continue;
+    const prev = text.charCodeAt(i - 1);
+    const splitAfterLowerOrDigit = (prev >= 97 && prev <= 122) || (prev >= 48 && prev <= 57);
+    const next = i + 1 < end ? text.charCodeAt(i + 1) : 0;
+    const splitBeforeAcronymEnd = prev >= 65 && prev <= 90 && next >= 97 && next <= 122;
+    if (splitAfterLowerOrDigit || splitBeforeAcronymEnd) {
+      const sub = text.slice(segStart, i).toLowerCase();
+      if (shouldKeepToken(sub)) out.push(sub);
+      segStart = i;
+    }
+  }
+  const tail = text.slice(segStart, end).toLowerCase();
+  if (shouldKeepToken(tail)) out.push(tail);
 }
 
 export function normalise(text: string): string[] {
   if (!text) return [];
   const bounded = capSymptomText(text);
 
-  const cleaned = bounded
-    .replace(UUID_RE, ' ')
-    .replace(ISO_TS_RE, ' ')
-    .replace(CLOCK_TS_RE, ' ')
-    .replace(/\btimed?\s+out\b/gi, 'timeout')
-    .replace(/\b([45]\d{2})s\b/gi, '$1')
-    .replace(/\b(?!ORA-)([A-Z]+)-\d+\b/g, '$1');
+  // Single-pass scan to skip inapplicable full-string regex passes.
+  let hasDigit = false;
+  let hasColon = false;
+  let hasHyphen = false;
+  let hasT = false;
+  for (let i = 0; i < bounded.length; i += 1) {
+    const c = bounded.charCodeAt(i);
+    if (c >= 48 && c <= 57) hasDigit = true;
+    else if (c === 58) hasColon = true;
+    else if (c === 45) hasHyphen = true;
+    else if (c === 116 || c === 84) hasT = true;
+  }
 
-  const rawChunks = cleaned.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
+  let cleaned = bounded;
+  if (hasDigit && hasHyphen) {
+    cleaned = cleaned.replace(UUID_RE, ' ').replace(ISO_TS_RE, ' ');
+  }
+  if (hasDigit && hasColon) {
+    cleaned = cleaned.replace(CLOCK_TS_RE, ' ');
+  }
+  if (hasT) {
+    cleaned = cleaned.replace(TIMED_OUT_RE, 'timeout');
+  }
+  if (hasDigit) {
+    cleaned = cleaned.replace(HTTP_PLURAL_RE, '$1');
+    if (hasHyphen) cleaned = cleaned.replace(TICKET_KEY_RE, '$1');
+  }
+
   const tokens: string[] = [];
-
-  for (const chunk of rawChunks) {
-    const lowerChunk = chunk.toLowerCase().replace(/_/g, '-');
-    const hasJoiner = chunk.includes('-') || chunk.includes('_');
-
+  const len = cleaned.length;
+  let i = 0;
+  while (i < len) {
+    while (i < len && !isTokenChar(cleaned.charCodeAt(i))) i += 1;
+    if (i >= len) break;
+    const chunkStart = i;
+    let hasJoiner = false;
+    let hasUnderscore = false;
+    let hasUpper = false;
+    while (i < len) {
+      const c = cleaned.charCodeAt(i);
+      if (!isTokenChar(c)) break;
+      if (c === 45) hasJoiner = true;
+      else if (c === 95) {
+        hasJoiner = true;
+        hasUnderscore = true;
+      } else if (c >= 65 && c <= 90) {
+        hasUpper = true;
+      }
+      i += 1;
+    }
+    const chunkEnd = i;
     if (hasJoiner) {
+      let lowerChunk = cleaned.slice(chunkStart, chunkEnd);
+      if (hasUpper) lowerChunk = lowerChunk.toLowerCase();
+      if (hasUnderscore) lowerChunk = lowerChunk.replace(/_/g, '-');
       if (shouldKeepToken(lowerChunk)) {
         tokens.push(lowerChunk);
       }
-      const parts = chunk.split(/[-_]+/).filter(Boolean);
-      for (const part of parts) {
-        for (const sub of splitCamelCase(part)) {
-          const low = sub.toLowerCase();
-          if (shouldKeepToken(low)) {
-            tokens.push(low);
-          }
-        }
+      let p = chunkStart;
+      while (p < chunkEnd) {
+        while (p < chunkEnd && (cleaned.charCodeAt(p) === 45 || cleaned.charCodeAt(p) === 95)) p += 1;
+        if (p >= chunkEnd) break;
+        const partStart = p;
+        while (p < chunkEnd && cleaned.charCodeAt(p) !== 45 && cleaned.charCodeAt(p) !== 95) p += 1;
+        emitCamelTokens(cleaned, partStart, p, tokens);
       }
     } else {
-      for (const sub of splitCamelCase(chunk)) {
-        const low = sub.toLowerCase();
-        if (shouldKeepToken(low)) {
-          tokens.push(low);
-        }
-      }
+      emitCamelTokens(cleaned, chunkStart, chunkEnd, tokens);
     }
   }
 
   return tokens;
-}
-
-function termFrequencies(tokens: string[]): Map<string, number> {
-  const tf = new Map<string, number>();
-  for (const t of tokens) {
-    const key = canonical(t);
-    tf.set(key, (tf.get(key) ?? 0) + 1);
-  }
-  return tf;
-}
-
-function buildTfIdfVector(
-  tf: Map<string, number>,
-  idf: (term: string) => number,
-): { vec: Map<string, number>; norm: number } {
-  const vec = new Map<string, number>();
-  let sumSq = 0;
-  for (const [term, count] of tf.entries()) {
-    const weight = count * idf(term);
-    vec.set(term, weight);
-    sumSq += weight * weight;
-  }
-  return { vec, norm: Math.sqrt(sumSq) };
 }
 
 export interface MatchExplanation {
@@ -286,33 +316,79 @@ function extractSnippet(text: string, terms: readonly string[], maxLen = 180): s
 function scoreCandidates(
   symptom: string,
   memory: IncidentMemory[],
-  opts?: { service?: string; limit?: number },
+  opts?: { service?: string; limit?: number; includeDetails?: boolean },
 ): MatchExplanation[] {
-  if (memory.length === 0) return [];
+  const N = memory.length;
+  if (N === 0) return [];
 
   const limit = opts?.limit ?? 3;
   if (limit <= 0) return [];
+  const includeDetails = opts?.includeDetails ?? true;
 
   const cappedSymptom = capSymptom(symptom);
   const queryTokens = normalise(cappedSymptom);
-  const queryTf = termFrequencies(queryTokens);
+
+  // Assign dense integer term IDs: query terms occupy 0..Q-1 so document ingestion
+  // detects query overlap in O(1) without allocating a Map per document.
+  const termToId = new Map<string, number>();
+  const idToTerm: string[] = [];
+  const queryCounts: number[] = [];
+  const dfArr: number[] = [];
+  const seenStamp: number[] = [];
+
+  for (let i = 0; i < queryTokens.length; i += 1) {
+    const term = canonical(queryTokens[i]);
+    let id = termToId.get(term);
+    if (id === undefined) {
+      id = idToTerm.length;
+      termToId.set(term, id);
+      idToTerm.push(term);
+      queryCounts.push(1);
+      dfArr.push(0);
+      seenStamp.push(0);
+    } else {
+      queryCounts[id] += 1;
+    }
+  }
+  const Q = idToTerm.length;
+
+  const getOrCreateId = (term: string): number => {
+    let id = termToId.get(term);
+    if (id === undefined) {
+      id = idToTerm.length;
+      termToId.set(term, id);
+      idToTerm.push(term);
+      dfArr.push(0);
+      seenStamp.push(0);
+    }
+    return id;
+  };
 
   // Alerts repeat service names, titles and boilerplate. Reuse work only inside
   // this call, so no Jira text or caller permissions survive across requests.
-  // Only cache short strings (service names, short titles) so unique high-entropy
-  // symptom blobs are not retained in memory alongside document term maps.
-  const parsed = new Map<string, string[]>();
-  function tokens(text: string) {
-    if (!text) return [];
+  // Only cache short strings (<= 256 chars) so unique high-entropy blobs stay uncached.
+  const parsedIds = new Map<string, number[]>();
+  const EMPTY_IDS: number[] = [];
+  function tokenIds(text: string): number[] {
+    if (!text) return EMPTY_IDS;
     if (text.length <= 256) {
-      let value = parsed.get(text);
-      if (!value) {
-        value = normalise(text).map(canonical);
-        parsed.set(text, value);
+      let ids = parsedIds.get(text);
+      if (!ids) {
+        const toks = normalise(text);
+        ids = new Array<number>(toks.length);
+        for (let k = 0; k < toks.length; k += 1) {
+          ids[k] = getOrCreateId(canonical(toks[k]));
+        }
+        parsedIds.set(text, ids);
       }
-      return value;
+      return ids;
     }
-    return normalise(text).map(canonical);
+    const toks = normalise(text);
+    const ids = new Array<number>(toks.length);
+    for (let k = 0; k < toks.length; k += 1) {
+      ids[k] = getOrCreateId(canonical(toks[k]));
+    }
+    return ids;
   }
 
   let remainingChars = MAX_TOTAL_MEMORY_CHARS;
@@ -328,82 +404,223 @@ function scoreCandidates(
     return slice;
   };
 
-  const df = new Map<string, number>();
-  const scannedTexts: { title: string; symptoms: string }[] = [];
-  const documents = memory.map(inc => {
-    const counts = new Map<string, number>();
-    const add = (terms: string[]) => {
-      for (const term of terms) counts.set(term, (counts.get(term) ?? 0) + 1);
-    };
-    const title = inc.symptoms !== inc.title && !inc.symptoms.startsWith(inc.title + '\n')
+  const scannedTitle = new Array<string>(N);
+  const scannedSymptoms = new Array<string>(N);
+  // Only store token slices for documents that share at least one query term.
+  const overlappingDocs: ([number[], number[], number[]] | null)[] = new Array(N).fill(null);
+
+  for (let i = 0; i < N; i += 1) {
+    const inc = memory[i];
+    const title = inc.symptoms !== inc.title &&
+      !(inc.symptoms.length > inc.title.length &&
+        inc.symptoms.charCodeAt(inc.title.length) === 10 &&
+        inc.symptoms.startsWith(inc.title))
       ? takeText(inc.title)
       : '';
     const symptoms = takeText(inc.symptoms);
     const service = takeText(inc.service);
-    scannedTexts.push({ title, symptoms });
-    if (title) add(tokens(title));
-    if (symptoms) add(tokens(symptoms));
-    if (service) add(tokens(service));
-    for (const term of counts.keys()) df.set(term, (df.get(term) ?? 0) + 1);
-    return counts;
-  });
-  const N = memory.length;
-  const weights = new Map<string, number>();
-  for (const [term, count] of df) weights.set(term, Math.log((N + 1) / (count + 1)) + 1);
-  const unknownWeight = Math.log(N + 1) + 1;
-  const idf = (term: string) => weights.get(term) ?? unknownWeight;
+    scannedTitle[i] = title;
+    scannedSymptoms[i] = symptoms;
 
-  const queryVec = buildTfIdfVector(queryTf, idf);
-  const queryWords = new Set(cappedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(trimTrailingDots));
+    const tIds = title ? tokenIds(title) : EMPTY_IDS;
+    const sIds = symptoms ? tokenIds(symptoms) : EMPTY_IDS;
+    const vIds = service ? tokenIds(service) : EMPTY_IDS;
+
+    const stamp = i + 1;
+    let hasQueryMatch = false;
+    for (let k = 0; k < tIds.length; k += 1) {
+      const id = tIds[k];
+      if (id < Q) hasQueryMatch = true;
+      if (seenStamp[id] !== stamp) {
+        seenStamp[id] = stamp;
+        dfArr[id] += 1;
+      }
+    }
+    for (let k = 0; k < sIds.length; k += 1) {
+      const id = sIds[k];
+      if (id < Q) hasQueryMatch = true;
+      if (seenStamp[id] !== stamp) {
+        seenStamp[id] = stamp;
+        dfArr[id] += 1;
+      }
+    }
+    for (let k = 0; k < vIds.length; k += 1) {
+      const id = vIds[k];
+      if (id < Q) hasQueryMatch = true;
+      if (seenStamp[id] !== stamp) {
+        seenStamp[id] = stamp;
+        dfArr[id] += 1;
+      }
+    }
+    if (hasQueryMatch) {
+      overlappingDocs[i] = [tIds, sIds, vIds];
+    }
+  }
+
+  const V = idToTerm.length;
+  const idfArr = new Float64Array(V);
+  const logBase = N + 1;
+  for (let id = 0; id < V; id += 1) {
+    idfArr[id] = Math.log(logBase / (dfArr[id] + 1)) + 1;
+  }
+
+  const queryWeights = new Float64Array(Q);
+  let querySumSq = 0;
+  for (let id = 0; id < Q; id += 1) {
+    const w = queryCounts[id] * idfArr[id];
+    queryWeights[id] = w;
+    querySumSq += w * w;
+  }
+  const queryNorm = Math.sqrt(querySumSq);
+
+  const queryWords = new Set(
+    cappedSymptom.toLowerCase().replaceAll('_', '-').split(/[^a-z0-9.-]+/).map(trimTrailingDots),
+  );
   const optServiceLower = opts?.service?.toLowerCase().trim().replaceAll('_', '-');
-  const errorTokens = new Set(cappedSymptom.toLowerCase().match(ERROR_TOKEN_RE) ?? []);
+  const rawErrorMatches = cappedSymptom.toLowerCase().match(ERROR_TOKEN_RE);
+  const errorMatchers: { tok: string; re: RegExp }[] = [];
+  if (rawErrorMatches) {
+    const seenErr = new Set<string>();
+    for (const tok of rawErrorMatches) {
+      if (!seenErr.has(tok)) {
+        seenErr.add(tok);
+        errorMatchers.push({ tok, re: new RegExp(`\\b${tok}\\b`, 'i') });
+      }
+    }
+  }
 
-  const explanations: MatchExplanation[] = [];
+  // Reusable scratch arrays for TF accumulation on the small subset of overlapping docs (zero per-doc Map).
+  const tfStamp = new Int32Array(V);
+  const tfCount = new Int32Array(V);
+  const docUniqueIds: number[] = [];
+  const serviceNormCache = new Map<string, { norm: string; terms: Set<string> }>();
+  const getServiceInfo = (raw: string) => {
+    let info = serviceNormCache.get(raw);
+    if (!info) {
+      const norm = raw.toLowerCase().trim().replaceAll('_', '-');
+      const terms = new Set<string>([norm]);
+      for (const part of norm.split(/[-.]/)) terms.add(canonical(part));
+      info = { norm, terms };
+      serviceNormCache.set(raw, info);
+    }
+    return info;
+  };
 
-  for (let i = 0; i < memory.length; i++) {
+  interface ScoredCandidate {
+    inc: IncidentMemory;
+    score: number;
+    rawScore: number;
+    textSimPoints: number;
+    clueBoostPoints: number;
+    serviceBonusPoints: number;
+    errorTokenBonusPoints: number;
+    cappedByInsufficientClues: boolean;
+    clues: number;
+    matchedErrorTokens: string[];
+    matchedWithWeight: { term: string; weight: number }[];
+  }
+
+  const candidates: ScoredCandidate[] = [];
+
+  // Cache error-token match bitmask for repeated short strings (<= 256 chars, up to 30 query error tokens).
+  const errMaskCache = errorMatchers.length > 0 && errorMatchers.length <= 30 ? new Map<string, number>() : null;
+  const getErrMask = (text: string): number => {
+    if (!text) return 0;
+    if (errMaskCache && text.length <= 256) {
+      const cached = errMaskCache.get(text);
+      if (cached !== undefined) return cached;
+      let mask = 0;
+      for (let e = 0; e < errorMatchers.length; e += 1) {
+        if (errorMatchers[e].re.test(text)) mask |= 1 << e;
+      }
+      errMaskCache.set(text, mask);
+      return mask;
+    }
+    let mask = 0;
+    for (let e = 0; e < errorMatchers.length; e += 1) {
+      if (errorMatchers[e].re.test(text)) mask |= 1 << e;
+    }
+    return mask;
+  };
+
+  for (let i = 0; i < N; i += 1) {
     const inc = memory[i];
-    const docTf = documents[i];
+    const docToks = overlappingDocs[i];
+    const svcInfo = getServiceInfo(inc.service);
+    const service = svcInfo.norm;
+    const svc = !!service && (optServiceLower === service || queryWords.has(service));
+
+    let matchedErrorTokens: string[] = [];
+    if (errorMatchers.length > 0 && (scannedTitle[i] || scannedSymptoms[i])) {
+      const st = scannedTitle[i];
+      const ss = scannedSymptoms[i];
+      if (errMaskCache) {
+        const mask = getErrMask(st) | getErrMask(ss);
+        if (mask !== 0) {
+          for (let e = 0; e < errorMatchers.length; e += 1) {
+            if (mask & (1 << e)) matchedErrorTokens.push(errorMatchers[e].tok);
+          }
+        }
+      } else {
+        for (let e = 0; e < errorMatchers.length; e += 1) {
+          const em = errorMatchers[e];
+          if ((st && em.re.test(st)) || (ss && em.re.test(ss))) {
+            matchedErrorTokens.push(em.tok);
+          }
+        }
+      }
+    }
+    const err = matchedErrorTokens.length > 0;
+    if (!svc && !err && docToks === null) continue;
+
     let dot = 0;
-    const matchedWithWeight: { term: string; weight: number }[] = [];
-    for (const [term, qWeight] of queryVec.vec) {
-      const count = docTf.get(term);
-      if (count) {
-        const weight = count * idf(term);
-        dot += qWeight * weight;
-        matchedWithWeight.push({ term, weight });
-      }
-    }
     let sumSq = 0;
-    if (dot) {
-      for (const [term, count] of docTf) {
-        const weight = count * idf(term);
+    const matchedWithWeight: { term: string; weight: number }[] = [];
+
+    if (docToks !== null) {
+      const stamp = i + 1;
+      docUniqueIds.length = 0;
+      for (let g = 0; g < 3; g += 1) {
+        const arr: number[] = docToks[g];
+        for (let k = 0; k < arr.length; k += 1) {
+          const id = arr[k];
+          if (tfStamp[id] !== stamp) {
+            tfStamp[id] = stamp;
+            tfCount[id] = 1;
+            docUniqueIds.push(id);
+          } else {
+            tfCount[id] += 1;
+          }
+        }
+      }
+      for (let u = 0; u < docUniqueIds.length; u += 1) {
+        const id = docUniqueIds[u];
+        const weight = tfCount[id] * idfArr[id];
         sumSq += weight * weight;
+        if (id < Q) {
+          dot += queryWeights[id] * weight;
+          matchedWithWeight.push({ term: idToTerm[id], weight });
+        }
       }
     }
+
     const docNorm = Math.sqrt(sumSq);
     const textSim =
-      queryVec.norm > 0 && docNorm > 0
-        ? dot / (queryVec.norm * docNorm)
+      queryNorm > 0 && docNorm > 0
+        ? dot / (queryNorm * docNorm)
         : 0;
 
-    const service = inc.service.toLowerCase().trim().replaceAll('_', '-');
-    const svc = !!service && (optServiceLower === service || queryWords.has(service));
-    const scanned = scannedTexts[i];
-    const matchedErrorTokens = errorTokens.size > 0 && (scanned.title || scanned.symptoms)
-      ? Array.from(
-          new Set(
-            (`${scanned.title} ${scanned.symptoms}`.toLowerCase().match(ERROR_TOKEN_RE) ?? [])
-              .filter(tok => errorTokens.has(tok)),
-          ),
-        )
-      : [];
-    const err = matchedErrorTokens.length > 0;
     if (!svc && !err && dot === 0) continue;
+
     // Component names identify where a problem occurred, not what failed. Count
     // independent symptom terms before boosting a match into the panel or Live Mode.
-    const serviceTerms = new Set([service, ...service.split(/[-.]/).map(canonical)]);
-    const clues = matchedWithWeight.filter(({ term }) =>
-      !serviceTerms.has(term) && !GENERIC.has(term) && !term.includes('-')).length;
+    let clues = 0;
+    for (let m = 0; m < matchedWithWeight.length; m += 1) {
+      const term = matchedWithWeight[m].term;
+      if (!svcInfo.terms.has(term) && !GENERIC.has(term) && !term.includes('-')) {
+        clues += 1;
+      }
+    }
     const evidence = Math.min(1, textSim + Math.min(0.36, 0.14 * Math.max(0, clues - 1)));
     const serviceBonusPoints = svc ? 30 : 0;
     const errorTokenBonusPoints = err ? 10 : 0;
@@ -416,35 +633,60 @@ function scoreCandidates(
     const textSimPoints = Math.min(evidencePoints, Math.round(60 * Math.min(1, textSim)));
     const clueBoostPoints = Math.max(0, evidencePoints - textSimPoints);
 
+    candidates.push({
+      inc,
+      score,
+      rawScore,
+      textSimPoints,
+      clueBoostPoints,
+      serviceBonusPoints,
+      errorTokenBonusPoints,
+      cappedByInsufficientClues,
+      clues,
+      matchedErrorTokens,
+      matchedWithWeight,
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score || a.inc.id.localeCompare(b.inc.id));
+  const top = candidates.length > limit ? candidates.slice(0, limit) : candidates;
+
+  // Defer term sorting, share percentages, and snippet extraction to the top `limit` winners only.
+  return top.map((c) => {
+    const { inc, matchedWithWeight } = c;
     matchedWithWeight.sort((a, b) => b.weight - a.weight);
     const matchedTerms = matchedWithWeight.slice(0, 6).map((m) => m.term);
-    const totalWeight = matchedWithWeight.reduce((acc, item) => acc + item.weight, 0);
-    const termWeights = matchedWithWeight.slice(0, 8).map((item) => ({
-      term: item.term,
-      sharePct: totalWeight > 0 ? Math.round((item.weight / totalWeight) * 100) : 0,
-    }));
 
+    let termWeights: { term: string; sharePct: number }[] = [];
     const matchedSpans: MatchExplanation['matchedSpans'] = [];
-    if (inc.title) {
-      matchedSpans.push({
-        field: 'title',
-        snippet: extractSnippet(inc.title, matchedTerms, 160),
-        terms: matchedTerms,
-      });
-    }
-    if (inc.symptoms && inc.symptoms !== inc.title) {
-      matchedSpans.push({
-        field: 'symptoms',
-        snippet: extractSnippet(inc.symptoms, matchedTerms, 200),
-        terms: matchedTerms,
-      });
+    if (includeDetails) {
+      let totalWeight = 0;
+      for (let k = 0; k < matchedWithWeight.length; k += 1) totalWeight += matchedWithWeight[k].weight;
+      termWeights = matchedWithWeight.slice(0, 8).map((item) => ({
+        term: item.term,
+        sharePct: totalWeight > 0 ? Math.round((item.weight / totalWeight) * 100) : 0,
+      }));
+      if (inc.title) {
+        matchedSpans.push({
+          field: 'title',
+          snippet: extractSnippet(inc.title, matchedTerms, 160),
+          terms: matchedTerms,
+        });
+      }
+      if (inc.symptoms && inc.symptoms !== inc.title) {
+        matchedSpans.push({
+          field: 'symptoms',
+          snippet: extractSnippet(inc.symptoms, matchedTerms, 200),
+          terms: matchedTerms,
+        });
+      }
     }
 
-    explanations.push({
+    return {
       result: {
         incidentId: inc.id,
         title: inc.title,
-        score,
+        score: c.score,
         matchedTerms,
         service: inc.service,
         trap: inc.trap,
@@ -453,22 +695,19 @@ function scoreCandidates(
         ...(inc.drillId !== undefined ? { drillId: inc.drillId } : {}),
       },
       breakdown: {
-        textSimPoints,
-        clueBoostPoints,
-        serviceBonusPoints,
-        errorTokenBonusPoints,
-        rawScore,
-        cappedByInsufficientClues,
-        independentClueCount: clues,
-        matchedErrorTokens,
+        textSimPoints: c.textSimPoints,
+        clueBoostPoints: c.clueBoostPoints,
+        serviceBonusPoints: c.serviceBonusPoints,
+        errorTokenBonusPoints: c.errorTokenBonusPoints,
+        rawScore: c.rawScore,
+        cappedByInsufficientClues: c.cappedByInsufficientClues,
+        independentClueCount: c.clues,
+        matchedErrorTokens: c.matchedErrorTokens,
         termWeights,
       },
       matchedSpans,
-    });
-  }
-
-  explanations.sort((a, b) => b.result.score - a.result.score || a.result.incidentId.localeCompare(b.result.incidentId));
-  return explanations.slice(0, limit);
+    };
+  });
 }
 
 export function matchIncidents(
@@ -476,7 +715,7 @@ export function matchIncidents(
   memory: IncidentMemory[],
   opts?: { service?: string; limit?: number },
 ): MatchResult[] {
-  return scoreCandidates(symptom, memory, opts).map((item) => item.result);
+  return scoreCandidates(symptom, memory, { ...opts, includeDetails: false }).map((item) => item.result);
 }
 
 export function explainMatches(
@@ -484,7 +723,7 @@ export function explainMatches(
   memory: IncidentMemory[],
   opts?: { service?: string; limit?: number },
 ): MatchExplanation[] {
-  return scoreCandidates(symptom, memory, opts);
+  return scoreCandidates(symptom, memory, { ...opts, includeDetails: true });
 }
 
 export function sweepThresholds(

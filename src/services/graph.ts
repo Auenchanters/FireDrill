@@ -60,6 +60,7 @@ export async function findRespondersViaGraph(
   if (!cloudId || !ids.length) return [];
 
   const issueByAri = new Map(ids.map((id) => [`ari:cloud:jira:${cloudId}:issue/${id}`, id]));
+  const idSet = new Set(ids);
 
   try {
     const res = await api.asUser().requestTeamworkGraph(ISSUE_ASSIGNEES_QUERY, { ids: [...issueByAri.keys()] });
@@ -75,7 +76,7 @@ export async function findRespondersViaGraph(
     for (const row of rows) {
       if (!row) continue;
       const issueId = issueIdFromRow(row, issueByAri);
-      if (!issueId || !ids.includes(issueId)) continue;
+      if (!issueId || !idSet.has(issueId)) continue;
       const person = row.data?.assignee;
       if (typeof person?.accountId !== 'string' || !person.accountId.trim()) continue;
       if (typeof person.name !== 'string' || !person.name.trim()) continue;

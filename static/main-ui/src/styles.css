@@ -341,6 +341,12 @@ h3 {
   height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--fd-ember);
+  animation: fd-tab-in 180ms var(--fd-ease) both;
+}
+
+@keyframes fd-tab-in {
+  from { transform: scaleX(0.35); opacity: 0.6; }
+  to { transform: scaleX(1); opacity: 1; }
 }
 
 .fd-tab:focus-visible {
@@ -3263,6 +3269,10 @@ code {
 .fd-picker,
 .fd-impact {
   animation: fd-in var(--fd-enter) var(--fd-ease) both;
+}
+
+.fd-enter-up {
+  animation: fd-in 220ms var(--fd-ease) both;
 }
 
 @keyframes fd-in {

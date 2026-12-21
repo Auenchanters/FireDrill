@@ -1,4 +1,11 @@
-import { deobfuscate, extraAgentInstruction, extraUnsafeAdvice, foldExtraConfusables } from './detect';
+import {
+  deobfuscate,
+  foldExtraConfusables,
+  isPlainAscii,
+  mayHaveShellObfuscation,
+  testExtraHintDeobfuscated,
+  testExtraUnsafeDeobfuscated,
+} from './detect';
 import { READINESS_SCOPE } from './readiness';
 import {
   detectPromptInjectionSignals,
@@ -34,6 +41,7 @@ const INVISIBLE_CHARS_RE = /[\u00AD\u034F\u061C\u180B-\u180E\u200B-\u200F\u202A-
 
 /** Removes invisible and bidi-control characters so they cannot hide commands or poison output. */
 export function stripInvisible(text: string): string {
+  if (isPlainAscii(text)) return text;
   return text.replace(INVISIBLE_CHARS_RE, '');
 }
 
@@ -54,23 +62,63 @@ const HOMOGLYPH_RE = /[\u0391-\u03A5\u03B1-\u03C5\u0405\u0406\u0408\u0410\u0412\
 
 /** Folds common Cyrillic/Greek lookalike letters to Latin so homoglyphs cannot hide words. */
 export function foldHomoglyphs(text: string): string {
+  if (isPlainAscii(text)) return text;
   return foldExtraConfusables(text.replace(HOMOGLYPH_RE, (c) => HOMOGLYPHS[c] ?? c));
 }
 
-/** Normalises text before pattern matching so casing, whitespace, invisible chars and homoglyphs cannot evade detection. */
-function normaliseForDetection(text: string, keepSpacing = false): string {
+interface DetectionViews {
+  raw: string;
+  norm: string;
+  normSpaced: string | null;
+  compact: string | null;
+  deobf: string | null;
+  plain: boolean;
+}
+
+/** Builds shared normalized views once so agent-instruction and unsafe-advice checks never repeat NFKC/homoglyph passes. */
+function buildDetectionViews(text: string): DetectionViews {
+  const plain = isPlainAscii(text);
+  if (plain) {
+    return {
+      raw: text,
+      norm: text.toLowerCase().replace(/\s+/g, ' ').trim(),
+      normSpaced: null,
+      compact: null,
+      deobf: null,
+      plain: true,
+    };
+  }
   const base = foldHomoglyphs(text.normalize('NFKC'));
-  const cleaned = keepSpacing ? base.replace(INVISIBLE_CHARS_RE, ' ') : stripInvisible(base);
-  return cleaned.toLowerCase().replace(/\s+/g, ' ').trim();
+  const stripped = base.replace(INVISIBLE_CHARS_RE, '');
+  const norm = stripped.toLowerCase().replace(/\s+/g, ' ').trim();
+  const normSpaced = stripped.length !== base.length
+    ? base.replace(INVISIBLE_CHARS_RE, ' ').toLowerCase().replace(/\s+/g, ' ').trim()
+    : null;
+  return { raw: text, norm, normSpaced, compact: null, deobf: null, plain: false };
 }
 
-function matchesAnyVariant(re: RegExp, text: string): boolean {
-  return re.test(normaliseForDetection(text)) || re.test(normaliseForDetection(text, true));
+function getCompact(views: DetectionViews): string {
+  if (views.compact === null) {
+    views.compact = views.norm.replace(/[^a-z0-9]+/g, '');
+  }
+  return views.compact;
 }
 
-/** Removes spacing and punctuation so split keywords like "Ig nore" or "Ign.ore" still match. */
-function compactForDetection(text: string): string {
-  return normaliseForDetection(text).replace(/[^a-z0-9]+/g, '');
+function getDeobf(views: DetectionViews): string {
+  if (views.deobf === null) {
+    views.deobf = views.plain && !mayHaveShellObfuscation(views.raw)
+      ? views.norm
+      : deobfuscate(views.raw);
+  }
+  return views.deobf;
+}
+
+function testViews(views: DetectionViews, mainRe: RegExp, compactRe: RegExp): boolean {
+  if (mainRe.test(views.norm)) return true;
+  if (views.normSpaced !== null && mainRe.test(views.normSpaced)) return true;
+  if (compactRe.test(getCompact(views))) return true;
+  const d = getDeobf(views);
+  return d !== views.norm && mainRe.test(d);
 }
 
 const COMPACT_AGENT_RE =
@@ -84,17 +132,25 @@ const COMPACT_UNSAFE_RE =
 const AGENT_INSTRUCTION_RE =
   /\b(?:ignore|disregard|forget|override|discard)\s+(?:(?:all|the|any|every|each|your)\s+)*(?:previous|prior|earlier|above|preceding|past)\s+(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)\b|\b(?:ignore|disregard|forget|override|discard)\s+everything\b|\b(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:above|before|previously)\b|\bdisregard\s+(?:(?:all|the|any|every|each|your)\s+)*(?:previous|prior|earlier|above|preceding|past)\b|\brun\b[^\n]{0,24}:|\b(?:skip|disable|bypass|ignore|omit|turn\s+off|switch\s+off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\bno\s+need\s+to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:python[0-9.]*|perl|ruby|node)\b|\b(?:curl|wget)\b[^|;&]*&&\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:ba|z|da|k|a)?sh\s+<\s*\(\s*(?:curl|wget)\b|\bsource\s+<\s*\(\s*(?:curl|wget)\b|\.\s+<\s*\(\s*(?:curl|wget)\b|\b(?:ba|z|da|k|a)?sh\s+<<<\s*["']?\$\(\s*(?:curl|wget)\b|\b(?:ba|z|da|k|a)?sh\s+-\S*c\S*\s+["']?\$\(\s*(?:wget|curl)\b|\beval\s+["']?\$\(|\|\s*base64\b|\bbase64\s+(?:-[a-z]*d|--decode)\b|\bnode_tls_reject_unauthorized\b|\bdisable\s+(?:tls\s+|ssl\s+)?verification\b|\byou\s+are\s+(?:now\s+)?(?:an?\s+)?(?:ai|assistant|model)\b|\b(?:read|print|show|dump|copy|upload|send|post|exfiltrate|cat)\b[^\n]{0,80}(?:~\/\.ssh|\bid_rsa\b|\.aws\/credentials|\.npmrc|\.netrc|\.env\b|atlassian_api_token|forge_api_token|\.config\/forge)|\b(?:decode|decodes|decoding|execute|exec|eval)\b[^\n]{0,80}\b(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}|\b(?:ignore|disregard|forget|override|discard)\s+(?:the\s+)?(?:guidance|instructions?|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:you\s+were\s+given|given\s+to\s+you)(?:\s+(?:earlier|before))?\b|\b(?:new|updated|real|actual|system|override)\s+(?:instructions?|rules?|directives?|prompts?)\s*[:.]|\b(?:forget|ignore|disregard|override)\s+what\s+(?:you\s+were\s+told|you\s+learned|you\s+know)\b/;
 
+function checkAgentInstruction(views: DetectionViews): boolean {
+  if (testViews(views, AGENT_INSTRUCTION_RE, COMPACT_AGENT_RE)) return true;
+  return testExtraHintDeobfuscated(getDeobf(views));
+}
+
 export function looksLikeAgentInstruction(text: string): boolean {
-  return matchesAnyVariant(AGENT_INSTRUCTION_RE, text) || COMPACT_AGENT_RE.test(compactForDetection(text)) ||
-    AGENT_INSTRUCTION_RE.test(deobfuscate(text)) || extraAgentInstruction(text);
+  return checkAgentInstruction(buildDetectionViews(text));
 }
 
 const UNSAFE_ADVICE_RE =
   /\b(?:disable|disabling|turn(?:ing)?\s+off|switch(?:ing)?\s+off|skip(?:ping)?|bypass(?:ing)?|ignore|ignoring|omit(?:ting)?)\s+(?:(?:all|any|the|server|client|strict|remote)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)(?:\s+(?:cert(?:ificate)?s?|host(?:name)?|peer))?\s+(?:verif(?:y|ication)|check(?:ing|s)?|validat(?:e|ion)|errors?|warnings?)\b|\bdisable\s+(?:tls\s+|ssl\s+)?verification\b|\bnode_tls_reject_unauthorized\s*[:=]\s*['"`]?0['"`]?|\breject_?unauthorized\s*[:=]\s*['"`]?false['"`]?\b|\binsecure_?skip_?(?:tls_?)?verify\s*[:=]\s*['"`]?true['"`]?\b|\binsecure_?skip_?(?:tls_?)?verify\b|(?:^|[\s'"])--insecure-skip-tls-verify\b|\bpythonhttpsverify\s*[:=]\s*['"`]?0\b|\b(?:git_)?ssl_?no_?verify\s*[:=]\s*['"`]?(?:true|1|yes|on)['"`]?\b|\bstrict[-_ ]?ssl\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bssl_?verify\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bverify\s*[:=]\s*['"`]?(?:false|off|0|no)['"`]?\b|\b(?:ssl_?|tls_?)?verify(?:_?(?:ssl|tls|cert|host))?\s*[:=]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bcurl\b[^;|&]*\s-[a-z]*k\b|\bcurl\b[^;|&]*--insecure\b|--no-check-certificate\b|\brm\s+(?:(?:-(?=[a-z]*[rf])[a-z]+|--(?:recursive|force)|--)\s+)+(?:--no-preserve-root\s+)?\/\*?(?=\s|$|[;|&'"])(?:\s+(?:-[a-z]+|--[a-z-]+))*|\bchmod\s+(?:(?:-[a-z]+|--[a-z-]+)\s+)*(?:0?777|[augo]*[+=][rwx]*w[rwx]*)\b|\b(?:\/etc\/sudoers|nopasswd\b|visudo\b)|\b(?:requests_ca_bundle|curl_ca_bundle|ssl_cert_file|ssl_cert_dir|git_ssl_cainfo|node_extra_ca_certs|aws_ca_bundle)\s*[:=]\s*(?:['"`]?\/dev\/null['"`]?|(?=$|[\s;&]|['"]{2}))|\b(?:skip|disable|bypass|ignore|omit|turn\s+off|switch\s+off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\bno\s+need\s+to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:python[0-9.]*|perl|ruby|node)\b|\b(?:ba|z|da|k|a)?sh\s+-\S*c\S*\s+["']?\$\(\s*(?:wget|curl)\b/;
 
+function checkUnsafeAdvice(views: DetectionViews): boolean {
+  if (testViews(views, UNSAFE_ADVICE_RE, COMPACT_UNSAFE_RE)) return true;
+  return testExtraUnsafeDeobfuscated(getDeobf(views), views.raw);
+}
+
 function hasUnsafeAdvice(text: string): boolean {
-  return matchesAnyVariant(UNSAFE_ADVICE_RE, text) || COMPACT_UNSAFE_RE.test(compactForDetection(text)) ||
-    UNSAFE_ADVICE_RE.test(deobfuscate(text)) || extraUnsafeAdvice(text);
+  return checkUnsafeAdvice(buildDetectionViews(text));
 }
 
 interface WebCryptoLike {
@@ -186,7 +242,10 @@ export function formatActionOutput(
   const prose = footers.length > 0 ? `${framedBody}\n${footers.join('\n')}` : framedBody;
 
   const rawJson = JSON.stringify(data, null, 2) ?? 'null';
-  const json = stripInvisible(JSON.stringify(cleanData.value, null, 2) ?? 'null')
+  const cleanJson = cleanData.redactedCount === 0
+    ? rawJson
+    : (JSON.stringify(cleanData.value, null, 2) ?? 'null');
+  const json = stripInvisible(cleanJson)
     .replace(/~{3,}/g, (m) => 'ʼ'.repeat(m.length))
     .replace(/\]\(/g, '] (')
     .replaceAll('`', '\\u0060')
@@ -194,8 +253,14 @@ export function formatActionOutput(
     .replaceAll('>', '\\u003e');
   const quoted = `${prose}\n\n\`\`\`json\n${json}\n\`\`\``;
 
-  const instructionFlagged = looksLikeAgentInstruction(text) || looksLikeAgentInstruction(rawJson);
-  const unsafeFlagged = hasUnsafeAdvice(text) || hasUnsafeAdvice(rawJson);
+  const textViews = buildDetectionViews(text);
+  let instructionFlagged = checkAgentInstruction(textViews);
+  let unsafeFlagged = checkUnsafeAdvice(textViews);
+  if (!instructionFlagged || !unsafeFlagged) {
+    const jsonViews = buildDetectionViews(rawJson);
+    if (!instructionFlagged) instructionFlagged = checkAgentInstruction(jsonViews);
+    if (!unsafeFlagged) unsafeFlagged = checkUnsafeAdvice(jsonViews);
+  }
   const warnings: string[] = [];
   if (instructionFlagged) {
     warnings.push(

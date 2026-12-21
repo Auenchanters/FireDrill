@@ -16,7 +16,7 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [x] **Marketplace** review-ticket link is in ([`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503) · listing `https://marketplace.atlassian.com/apps/3864066550`, submitted 20 Dec IST for free Jira-only `v2.4.0` build `2004000`, `pending approval`, install links disabled).
-- [x] Confirm the test count against CI on the submitted revision (388 passing across 36 files on both editions, plus 104 Playwright smoke checks and 24 axe-core WCAG 2.1 AA scans).
+- [x] Confirm the test count against CI on the submitted revision (512 core tests across 41 files + 90 adversarial pentest tests across 14 files = 602 Vitest tests on both editions, plus 104 Playwright smoke checks and 24 axe-core WCAG 2.1 AA scans).
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
 
@@ -81,8 +81,8 @@ FireDrill is a single Forge app, built during Codegeist 2026. This is how it mee
 - **Forge SQL:** drills, attempts and incident records
 
 There are no external servers, no Forge LLM calls and no paid AI. Fixed rules write drafts, and the validator decides whether a
-draft can be played. The drill engine, draft builder, scoring, validator, linear O(n) matcher, change-risk evaluator, analytics
-heatmaps, and secret sanitizer are pure TypeScript. The suite has **388 automated tests across 36 files**, **104 Playwright smoke checks**,
+draft can be played. The drill engine, draft builder, scoring, validator, integer-indexed linear O(n) matcher (`1.4 ms` / 1,004 incidents), change-risk evaluator, analytics
+heatmaps, shared shell deobfuscator (`detect.ts`), and secret sanitizer are pure TypeScript running on Forge `nodejs22.x` (`arm64`, `1024 MB`) with single-hop bootstrap resolvers and batched Forge SQL writes. The suite has **602 automated Vitest tests** (**512 core** across 41 files + **90 adversarial pentest** across 14 files), **104 Playwright smoke checks**,
 and **24 axe-core WCAG 2.1 AA scans**, including end-to-end multi-user walkthroughs against a simulated Jira and SQLite database.
 
 ## Challenges we ran into

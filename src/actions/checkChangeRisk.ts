@@ -64,7 +64,7 @@ export async function handler(
     );
 
     const text = formatChangeRiskSummary(result);
-    await logEvent({
+    const logPromise = logEvent({
       kind: 'mcp',
       action: 'check-change-risk',
       outcome: result.matchedIncidents.length > 0 ? 'hit' : 'miss',
@@ -77,7 +77,9 @@ export async function handler(
       isSampleOnly && (result.matchedIncidents.length > 0 || result.readiness.responderCount > 0)
         ? 'Sample data for practice only. Do not use this guidance in production.\n'
         : '';
-    return formatActionOutput(notice + text, result, { untrustedEvidence: true });
+    const output = formatActionOutput(notice + text, result, { untrustedEvidence: true });
+    await logPromise;
+    return output;
   } catch (err) {
     console.error('check-change-risk failed:', err);
     await logEvent({

@@ -112,7 +112,7 @@ export async function handler(payload: RunbookPayload): Promise<string> {
     ].filter(c => c.fix || c.trap);
     const text = formatRunbookSummary({ ...result, cases });
     const hasHit = verifiedSteps.length > 0 || knownTraps.length > 0 || Boolean(confluenceExcerpt);
-    await logEvent({
+    const logPromise = logEvent({
       kind: 'mcp',
       action: 'get-verified-runbook',
       outcome: hasHit ? 'hit' : 'miss',
@@ -120,7 +120,9 @@ export async function handler(payload: RunbookPayload): Promise<string> {
       durationMs: Date.now() - started,
     });
     const notice = onlyDemo ? 'Sample runbook for practice only. Do not use this guidance in production.\n' : '';
-    return formatActionOutput(notice + text, result, { untrustedEvidence: true });
+    const output = formatActionOutput(notice + text, result, { untrustedEvidence: true });
+    await logPromise;
+    return output;
   } catch (err) {
     console.error('get-verified-runbook failed:', err);
     await logEvent({

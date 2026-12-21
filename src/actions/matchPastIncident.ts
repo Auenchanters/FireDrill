@@ -41,7 +41,7 @@ export async function handler(payload: MatchPayload): Promise<string> {
       memory.length,
       resolvedByById,
     );
-    await logEvent({
+    const logPromise = logEvent({
       kind: 'mcp',
       action: 'match-past-incident',
       outcome: matches.length > 0 ? 'hit' : 'miss',
@@ -50,7 +50,9 @@ export async function handler(payload: MatchPayload): Promise<string> {
       durationMs: Date.now() - started,
     });
     const notice = !real.length && matches.length ? 'Sample incident for practice only. Do not use this guidance in production.\n' : '';
-    return formatActionOutput(notice + text, matches, { untrustedEvidence: true });
+    const output = formatActionOutput(notice + text, matches, { untrustedEvidence: true });
+    await logPromise;
+    return output;
   } catch (err) {
     console.error('match-past-incident failed:', err);
     await logEvent({

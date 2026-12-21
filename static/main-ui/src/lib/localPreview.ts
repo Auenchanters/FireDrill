@@ -173,6 +173,45 @@ export async function localInvoke<T>(
       return info as T;
     }
 
+    case 'getProjectBootstrap': {
+      return {
+        settings: { ...store.settings },
+        drills: [...current],
+      } as T;
+    }
+
+    case 'getIssuePanelData': {
+      const issue = store.incidents.find((i) => (i.jiraIssueKey ?? i.id) === payload?.issueKey);
+      const previewSymptom = new URLSearchParams(window.location.search).get('symptom');
+      const explanations = previewSymptom
+        ? explainMatches(previewSymptom, store.incidents.filter((i) => i !== issue), { limit: 3 })
+        : issue
+          ? explainMatches(
+              `${issue.title} ${issue.symptoms}`,
+              store.incidents.filter((i) => i !== issue),
+              { service: issue.service, limit: 3 },
+            )
+          : [];
+      const matches = explanations.map((e) => e.result);
+      const match: IssueMatchResponse = {
+        matches,
+        ...(explanations.length > 0 ? { explanations } : {}),
+        isIncident: Boolean(issue || previewSymptom),
+        isResolved: Boolean(issue),
+      };
+      const linkedPages: Record<string, string> = {};
+      for (const m of matches) {
+        if (!m.drillId) continue;
+        const found = current.find((d) => d.drillId === m.drillId && d.status === 'published');
+        if (found?.sourcePageId) linkedPages[found.drillId] = found.sourcePageId;
+      }
+      return {
+        settings: { ...store.settings },
+        match,
+        linkedPages,
+      } as T;
+    }
+
     case 'listDrills': {
       const status = payload?.status as DrillScenario['status'] | undefined;
       if (status === 'retired' && !store.settings.canManage) throw new Error('Administrator access required.');

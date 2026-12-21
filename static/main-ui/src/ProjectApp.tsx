@@ -1,22 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { LazyMotion, MotionConfig, domAnimation, m } from 'motion/react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { DrillScenario, ServiceReadiness } from '@shared/types';
 import {
   clearDemo,
+  getProjectBootstrap,
   getReadiness,
-  getSettings,
-  listDrills,
   loadDemoDrills,
   saveSettings,
 } from './lib/api';
 import type { ContextInfo, FireDrillSettings } from './lib/types';
-import { DrillLibrary } from './library/DrillLibrary';
 import { FireflyIntro, shouldShowIntro } from './onboarding/FireflyIntro';
 import { OnboardingBanner } from './onboarding/OnboardingBanner';
-import { ReadinessTab } from './readiness/ReadinessTab';
-import { SettingsTab } from './settings/SettingsTab';
 import { Icon } from './Icon';
 import { WarRoom } from './warroom/WarRoom';
+
+// Split secondary tabs out of the initial ProjectApp chunk so Simulation renders immediately.
+const loadDrillLibrary = () => import('./library/DrillLibrary');
+const loadReadinessTab = () => import('./readiness/ReadinessTab');
+const loadSettingsTab = () => import('./settings/SettingsTab');
+const DrillLibrary = lazy(() =>
+  loadDrillLibrary().then((mod) => ({ default: mod.DrillLibrary })),
+);
+const ReadinessTab = lazy(() =>
+  loadReadinessTab().then((mod) => ({ default: mod.ReadinessTab })),
+);
+const SettingsTab = lazy(() =>
+  loadSettingsTab().then((mod) => ({ default: mod.SettingsTab })),
+);
+
+function prefetchTab(key: TabKey): void {
+  if (key === 'library') void loadDrillLibrary();
+  else if (key === 'readiness') void loadReadinessTab();
+  else if (key === 'settings') void loadSettingsTab();
+}
 
 type TabKey = 'warroom' | 'library' | 'readiness' | 'settings';
 
@@ -24,6 +39,12 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
   const [opening, setOpening] = useState(shouldShowIntro);
   const finishIntro = useCallback(() => setOpening(false), []);
   const [tab, setTab] = useState<TabKey>('warroom');
+  const [settingsVisited, setSettingsVisited] = useState(false);
+
+  const selectTab = useCallback((next: TabKey) => {
+    if (next === 'settings') setSettingsVisited(true);
+    setTab(next);
+  }, []);
 
   const [drills, setDrills] = useState<DrillScenario[]>([]);
   // A preview ends when its draft is published or removed. Always play the latest loaded row.
@@ -67,15 +88,14 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
     setSettingsLoading(true);
     setBannerError(null);
     try {
-      // Load settings first so first-run SQL migrations finish in a single invocation
-      // without 3-way Forge SQL lock contention across parallel resolvers.
-      const s = await getSettings();
+      // Single-hop bootstrap loads settings + visible drills in one FaaS invocation
+      // (completing first-run migrations cleanly without lock contention).
+      const { settings: s, drills: dList } = await getProjectBootstrap();
       setSettings(s);
       setSettingsLoading(false);
+      setDrills(dList);
       // A slow or unavailable responder lookup must not block practice or administration.
       void refreshReadiness();
-      const dList = await listDrills();
-      setDrills(dList);
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not load FireDrill data.');
     } finally {
@@ -101,13 +121,13 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
       await loadDemoDrills();
       await saveSettings({ onboarded: true });
       void refreshReadiness();
-      const [dList, s] = await Promise.all([listDrills(), getSettings()]);
+      const { drills: dList, settings: s } = await getProjectBootstrap();
       setDrills(dList);
       setSettings(s);
       if (openFirstDrill) {
         const firstPublished = dList.find((d) => d.createdBy === 'demo' && d.status === 'published') ?? null;
         setSelectedDrill(firstPublished);
-        setTab('warroom');
+        selectTab('warroom');
       }
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Could not load demo drills.');
@@ -144,193 +164,192 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
   const showOnboarding = !drillsLoading && settings?.canManage && !settings.onboarded && !selectedDrill && !drills.length;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <LazyMotion features={domAnimation}>
-        <div className="fd-app">
-          <header className="fd-topbar">
-            <div className="fd-brand-row">
-              <button
-                type="button"
-                className="fd-logo-replay"
-                aria-label="Replay FireDrill animation"
-                onClick={() => setOpening(true)}
-                disabled={!!selectedDrill || tab !== 'warroom' || demoBusy}
-              >
-                <img className="fd-logo-mark" src={new URL('../../icons/firedrill.svg', import.meta.url).href} alt="" />
-              </button>
-              <div className="fd-brand-meta">
-                <h1 className="fd-brand-title">FireDrill</h1>
-                <span className="fd-brand-sub">
-                  {ctx.projectKey || 'Incident readiness'}
-                </span>
-              </div>
-            </div>
+    <div className="fd-app">
+      <header className="fd-topbar">
+        <div className="fd-brand-row">
+          <button
+            type="button"
+            className="fd-logo-replay"
+            aria-label="Replay FireDrill animation"
+            onClick={() => setOpening(true)}
+            disabled={!!selectedDrill || tab !== 'warroom' || demoBusy}
+          >
+            <img className="fd-logo-mark" src={new URL('../../icons/firedrill.svg', import.meta.url).href} alt="" />
+          </button>
+          <div className="fd-brand-meta">
+            <h1 className="fd-brand-title">FireDrill</h1>
+            <span className="fd-brand-sub">
+              {ctx.projectKey || 'Incident readiness'}
+            </span>
+          </div>
+        </div>
 
-            <nav className="fd-tabs" role="tablist" aria-label="FireDrill sections">
-              {(
-                [
-                  ['warroom', 'Simulation'],
-                  ['library', 'Drill library'],
-                  ['readiness', 'Readiness'],
-                  ['settings', 'Settings'],
-                ] as [TabKey, string][]
-              ).map(([key, label], index, tabs) => {
-                const isActive = tab === key;
-                return (
-                  <button
-                    key={key}
-                    id={`fd-tab-${key}`}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls="fd-tabpanel"
-                    tabIndex={isActive ? 0 : -1}
-                    className={`fd-tab${isActive ? ' active' : ''}`}
-                    onClick={() => setTab(key)}
-                    onKeyDown={(e) => {
-                      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-                      const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : index + step;
-                      if (target === index || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-                      e.preventDefault();
-                      const [next] = tabs[(target + tabs.length) % tabs.length];
-                      setTab(next);
-                      document.getElementById(`fd-tab-${next}`)?.focus();
-                    }}
-                  >
-                    <Icon name={key} size={15} />
-                    <span>{label}</span>
-                    {isActive && (
-                      <m.span
-                        layoutId="fd-active-tab"
-                        className="fd-tab-indicator"
-                        transition={{ type: 'spring', stiffness: 460, damping: 38, mass: 0.8 }}
-                        aria-hidden="true"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </header>
-
-          {bannerError && (tab === 'library' || (tab === 'settings' && settings) ||
-            (tab === 'warroom' && (showOnboarding || selectedDrill || drills.some((d) => d.status === 'published')))) && (
-            <div className="fd-section-msg error" role="alert">
-              <span>{bannerError} Refresh to check the current status before trying again.</span>
+        <nav className="fd-tabs" role="tablist" aria-label="FireDrill sections">
+          {(
+            [
+              ['warroom', 'Simulation'],
+              ['library', 'Drill library'],
+              ['readiness', 'Readiness'],
+              ['settings', 'Settings'],
+            ] as [TabKey, string][]
+          ).map(([key, label], index, tabs) => {
+            const isActive = tab === key;
+            return (
               <button
+                key={key}
+                id={`fd-tab-${key}`}
                 type="button"
-                className="fd-btn"
-                onClick={() => void refreshData()}
+                role="tab"
+                aria-selected={isActive}
+                aria-controls="fd-tabpanel"
+                tabIndex={isActive ? 0 : -1}
+                className={`fd-tab${isActive ? ' active' : ''}`}
+                onMouseEnter={() => prefetchTab(key)}
+                onFocus={() => prefetchTab(key)}
+                onClick={() => selectTab(key)}
+                onKeyDown={(e) => {
+                  const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                  const target = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : index + step;
+                  if (target === index || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+                  e.preventDefault();
+                  const [next] = tabs[(target + tabs.length) % tabs.length];
+                  selectTab(next);
+                  document.getElementById(`fd-tab-${next}`)?.focus();
+                }}
               >
-                Refresh status
+                <Icon name={key} size={15} />
+                <span>{label}</span>
+                {isActive && <span className="fd-tab-indicator" aria-hidden="true" />}
               </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {bannerError && (tab === 'library' || (tab === 'settings' && settings) ||
+        (tab === 'warroom' && (showOnboarding || selectedDrill || drills.some((d) => d.status === 'published')))) && (
+        <div className="fd-section-msg error" role="alert">
+          <span>{bannerError} Refresh to check the current status before trying again.</span>
+          <button
+            type="button"
+            className="fd-btn"
+            onClick={() => void refreshData()}
+          >
+            Refresh status
+          </button>
+        </div>
+      )}
+
+      <main>
+        <div id="fd-tabpanel" data-tab={tab} role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
+          {showOnboarding && tab === 'warroom' && (
+            <OnboardingBanner
+              busy={demoBusy}
+              onTryDemo={() => handleLoadDemo(true)}
+              onUseOwnIncidents={() => {
+                void markOnboarded();
+                selectTab('settings');
+              }}
+              onBuildCustom={() => {
+                void markOnboarded();
+                setStudioService(null);
+                setOpenStudio(true);
+                selectTab('library');
+              }}
+              onSkip={() => void markOnboarded()}
+            />
+          )}
+
+          {/* Keep the attempt mounted when consulting the Library or Readiness. */}
+          {!showOnboarding && (tab === 'warroom' || selectedDrill) && (
+            <div hidden={tab !== 'warroom'}>
+              <WarRoom
+                canManage={settings?.canManage === true}
+                key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}:${playNumber}` : 'picker'}
+                drills={drills}
+                selectedDrill={selectedDrill}
+                loading={drillsLoading}
+                error={bannerError}
+                demoBusy={demoBusy}
+                onSelectDrill={(drill) => {
+                  if (!drill && selectedDrill?.status === 'draft') selectTab('library');
+                  setSelectedDrill(drill);
+                }}
+                onProgressChange={setInProgress}
+                onLoadDemo={() => handleLoadDemo(true)}
+                onRetry={refreshData}
+                onAttemptFinished={() => {
+                  void refreshReadiness();
+                }}
+              />
             </div>
           )}
 
-          <main>
-            <div id="fd-tabpanel" data-tab={tab} role="tabpanel" aria-labelledby={`fd-tab-${tab}`}>
-              {showOnboarding && tab === 'warroom' && (
-                <OnboardingBanner
-                  busy={demoBusy}
-                  onTryDemo={() => handleLoadDemo(true)}
-                  onUseOwnIncidents={() => {
-                    void markOnboarded();
-                    setTab('settings');
-                  }}
-                  onBuildCustom={() => {
-                    void markOnboarded();
-                    setStudioService(null);
-                    setOpenStudio(true);
-                    setTab('library');
-                  }}
-                  onSkip={() => void markOnboarded()}
-                />
-              )}
+          {tab === 'library' && (
+            <Suspense fallback={<div className="fd-skeleton" style={{ height: 240 }} />}>
+              <DrillLibrary
+                filter={libraryFilter}
+                onFilter={setLibraryFilter}
+                openPicker={openPicker}
+                onPickerOpened={() => setOpenPicker(false)}
+                openStudio={openStudio}
+                studioService={studioService}
+                onStudioOpened={() => setOpenStudio(false)}
+                canManage={settings?.canManage === true}
+                key={settings?.demoMode ? 'demo' : 'site'}
+                drills={drills}
+                loading={drillsLoading}
+                error={bannerError}
+                demoMode={Boolean(settings?.demoMode)}
+                incidentLabel={settings?.incidentLabel || 'incident'}
+                demoBusy={demoBusy}
+                activeDrillId={inProgress ? selectedDrill?.drillId : undefined}
+                onPlayDrill={(d) => {
+                  if (!inProgress || selectedDrill?.drillId !== d.drillId || selectedDrill?.status !== d.status) {
+                    setPlayNumber((n) => n + 1);
+                    setSelectedDrill(d);
+                  }
+                  selectTab('warroom');
+                }}
+                onRefresh={refreshData}
+                onLoadDemo={() => handleLoadDemo(false)}
+                onClearDemo={handleClearDemo}
+              />
+            </Suspense>
+          )}
 
-              {/* Keep the attempt mounted when consulting the Library or Readiness. */}
-              {!showOnboarding && (tab === 'warroom' || selectedDrill) && (
-                <div hidden={tab !== 'warroom'}>
-                  <WarRoom
-                    canManage={settings?.canManage === true}
-                    key={selectedDrill ? `${selectedDrill.drillId}:${selectedDrill.status}:${playNumber}` : 'picker'}
-                    drills={drills}
-                    selectedDrill={selectedDrill}
-                    loading={drillsLoading}
-                    error={bannerError}
-                    demoBusy={demoBusy}
-                    onSelectDrill={(drill) => {
-                      if (!drill && selectedDrill?.status === 'draft') setTab('library');
-                      setSelectedDrill(drill);
-                    }}
-                    onProgressChange={setInProgress}
-                    onLoadDemo={() => handleLoadDemo(true)}
-                    onRetry={refreshData}
-                    onAttemptFinished={() => {
-                      void refreshReadiness();
-                    }}
-                  />
-                </div>
-              )}
+          {tab === 'readiness' && (
+            <Suspense fallback={<div className="fd-skeleton" style={{ height: 220 }} />}>
+              <ReadinessTab
+                rows={readinessRows}
+                loading={readinessLoading}
+                error={readinessError}
+                drills={drills}
+                canManage={settings?.canManage === true}
+                onOpenLibrary={(service) => {
+                  setLibraryFilter(service);
+                  selectTab('library');
+                }}
+                onRetry={refreshReadiness}
+              />
+            </Suspense>
+          )}
 
-              {tab === 'library' && (
-                <DrillLibrary
-                  filter={libraryFilter}
-                  onFilter={setLibraryFilter}
-                  openPicker={openPicker}
-                  onPickerOpened={() => setOpenPicker(false)}
-                  openStudio={openStudio}
-                  studioService={studioService}
-                  onStudioOpened={() => setOpenStudio(false)}
-                  canManage={settings?.canManage === true}
-                  key={settings?.demoMode ? 'demo' : 'site'}
-                  drills={drills}
-                  loading={drillsLoading}
-                  error={bannerError}
-                  demoMode={Boolean(settings?.demoMode)}
-                  incidentLabel={settings?.incidentLabel || 'incident'}
-                  demoBusy={demoBusy}
-                  activeDrillId={inProgress ? selectedDrill?.drillId : undefined}
-                  onPlayDrill={(d) => {
-                    if (!inProgress || selectedDrill?.drillId !== d.drillId || selectedDrill?.status !== d.status) {
-                      setPlayNumber((n) => n + 1);
-                      setSelectedDrill(d);
-                    }
-                    setTab('warroom');
-                  }}
-                  onRefresh={refreshData}
-                  onLoadDemo={() => handleLoadDemo(false)}
-                  onClearDemo={handleClearDemo}
-                />
-              )}
-
-              {tab === 'readiness' && (
-                <ReadinessTab
-                  rows={readinessRows}
-                  loading={readinessLoading}
-                  error={readinessError}
-                  drills={drills}
-                  canManage={settings?.canManage === true}
-                  onOpenLibrary={(service) => {
-                    setLibraryFilter(service);
-                    setTab('library');
-                  }}
-                  onRetry={refreshReadiness}
-                />
-              )}
-
-              {/* Keep unsubmitted site settings while users inspect other tabs. */}
-              <div hidden={tab !== 'settings'}>
+          {/* Lazy-load Settings on first visit, then keep mounted so unsaved edits survive tab switches. */}
+          {(settingsVisited || tab === 'settings') && (
+            <div hidden={tab !== 'settings'}>
+              <Suspense fallback={<div className="fd-skeleton" style={{ height: 240 }} />}>
                 <SettingsTab
                   onChooseIncident={() => {
                     setLibraryFilter('');
                     setOpenPicker(true);
-                    setTab('library');
+                    selectTab('library');
                   }}
                   onBuildCustomDrill={(service) => {
                     setLibraryFilter('');
                     setStudioService(service ?? null);
                     setOpenStudio(true);
-                    setTab('library');
+                    selectTab('library');
                   }}
                   settings={settings}
                   loading={settingsLoading}
@@ -341,11 +360,11 @@ export default function ProjectApp({ ctx }: { ctx: ContextInfo }) {
                   onLoadDemo={() => handleLoadDemo(false)}
                   onClearDemo={handleClearDemo}
                 />
-              </div>
+              </Suspense>
             </div>
-          </main>
+          )}
         </div>
-      </LazyMotion>
-    </MotionConfig>
+      </main>
+    </div>
   );
 }

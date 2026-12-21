@@ -16,22 +16,31 @@ export async function testSourceNavigation(browser, base, check, shots) {
       contentType: 'text/javascript',
       body: `
         export const __esModule = true;
-        export const view = { theme: { enable: async () => {} } };
+        export const view = {
+          theme: { enable: async () => {} },
+          getContext: async () => ({ moduleKey: 'firedrill-issue-panel', extension: { issue: { key: 'QA-8' } } }),
+        };
         window.opened = [];
         export const router = { open: async target => window.opened.push(target) };
+        const issueMatch = { isIncident: true, isResolved: true, matches: [{
+          incidentId: 'QA-7', service: 'search-api', score: 78, matchedTerms: ['EmptyIndexError'],
+          title: 'Search returns no results', trap: 'Restarting the API cleared the cache.',
+          verifiedFix: 'Check the alias against the last successful build.', drillId: 'DRILL-229',
+          runbookRef: 'Search recovery'
+        }, {
+          incidentId: 'QA-9', service: 'indexer', score: 78, matchedTerms: ['EmptyIndexError'],
+          title: 'Incomplete index build', verifiedFix: 'Repeat the index build.'
+        }] };
         export const invoke = async (name, params) => {
           switch (name) {
             case 'getContextInfo': return { moduleKey: 'firedrill-issue-panel', issueKey: 'QA-8', isJudgeEdition: true };
             case 'getSettings': return { canManage: true };
-            case 'getIssueMatch': return { isIncident: true, isResolved: true, matches: [{
-              incidentId: 'QA-7', service: 'search-api', score: 78, matchedTerms: ['EmptyIndexError'],
-              title: 'Search returns no results', trap: 'Restarting the API cleared the cache.',
-              verifiedFix: 'Check the alias against the last successful build.', drillId: 'DRILL-229',
-              runbookRef: 'Search recovery'
-            }, {
-              incidentId: 'QA-9', service: 'indexer', score: 78, matchedTerms: ['EmptyIndexError'],
-              title: 'Incomplete index build', verifiedFix: 'Repeat the index build.'
-            }] };
+            case 'getIssueMatch': return issueMatch;
+            case 'getIssuePanelData': return {
+              settings: { canManage: true },
+              match: issueMatch,
+              linkedPages: { 'DRILL-229': '812' },
+            };
             case 'getReadiness': return [];
             case 'draftDrillFromIncident':
               window.version = 'draft';

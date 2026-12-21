@@ -9,8 +9,30 @@ const EXTRA_CONFUSABLES: Record<string, string> = {
 };
 const EXTRA_CONFUSABLE_RE = /[\u0585\u0578\u057D\u0570\u0581\u0563\u0586\u0561\u0565\u056B\u0574]/g;
 
+/** True when text contains only printable ASCII + standard whitespace (NFKC/homoglyph/invisible are no-ops). */
+export function isPlainAscii(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    if (c > 0x7e) return false;
+    if (c < 0x20 && c !== 0x09 && c !== 0x0a && c !== 0x0d) return false;
+  }
+  return true;
+}
+
+/** True when text may contain shell obfuscation syntax requiring deobfuscate() beyond plain lowercase whitespace collapse. */
+export function mayHaveShellObfuscation(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text.charCodeAt(i);
+    // '=', '\', '\'', '"', '`', '{', '/' (check '//'), '$'
+    if (c === 61 || c === 92 || c === 39 || c === 34 || c === 96 || c === 123 || c === 36) return true;
+    if (c === 47 && i + 1 < text.length && text.charCodeAt(i + 1) === 47) return true;
+  }
+  return false;
+}
+
 /** Folds Armenian lookalikes to Latin. Cyrillic and Greek are folded by the callers' own maps. */
 export function foldExtraConfusables(text: string): string {
+  if (isPlainAscii(text)) return text;
   return text.replace(EXTRA_CONFUSABLE_RE, (c) => EXTRA_CONFUSABLES[c] ?? c);
 }
 
@@ -22,21 +44,23 @@ const INVISIBLE_RE = /[\u00AD\u034F\u061C\u180B-\u180E\u200B-\u200F\u202A-\u202E
  * substitution. The result is lower case. Detection only, never shown to a user.
  */
 export function deobfuscate(text: string, keepCase = false): string {
-  let t = foldExtraConfusables(text.normalize('NFKC')).replace(INVISIBLE_RE, '');
-  const vars = new Map<string, string>();
-  for (const m of t.matchAll(/(?:^|[\s;&|(])(?:export\s+|declare\s+(?:-x\s+)?|set\s+)?([A-Za-z_][A-Za-z0-9_]{0,40})=("[^"\n]*"|'[^'\n]*'|[^\s;&|"'`]*)/g)) {
-    vars.set(m[1], m[2].replace(/^["']|["']$/g, ''));
+  let t = isPlainAscii(text)
+    ? text
+    : foldExtraConfusables(text.normalize('NFKC')).replace(INVISIBLE_RE, '');
+  if (t.includes('=')) {
+    const vars = new Map<string, string>();
+    for (const m of t.matchAll(/(?:^|[\s;&|(])(?:export\s+|declare\s+(?:-x\s+)?|set\s+)?([A-Za-z_][A-Za-z0-9_]{0,40})=("[^"\n]*"|'[^'\n]*'|[^\s;&|"'`]*)/g)) {
+      vars.set(m[1], m[2].replace(/^["']|["']$/g, ''));
+    }
+    if (vars.size > 0 && t.includes('$')) {
+      t = t.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, a, b) => vars.get(a ?? b) ?? m);
+    }
   }
-  if (vars.size > 0) {
-    t = t.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (m, a, b) => vars.get(a ?? b) ?? m);
-  }
-  const out = t
-    .replace(/\\(?=[A-Za-z0-9\-/])/g, '')
-    .replace(/['"`]/g, '')
-    .replace(/\{[^{}\s]*,[^{}\s]*\}/g, '')
-    .replace(/(?<!:)\/{2,}/g, '/')
-    .replace(/\s+/g, ' ')
-    .trim();
+  if (t.includes('\\')) t = t.replace(/\\(?=[A-Za-z0-9\-/])/g, '');
+  if (t.includes("'") || t.includes('"') || t.includes('`')) t = t.replace(/['"`]/g, '');
+  if (t.includes('{') && t.includes(',')) t = t.replace(/\{[^{}\s]*,[^{}\s]*\}/g, '');
+  if (t.includes('//')) t = t.replace(/(?<!:)\/{2,}/g, '/');
+  const out = t.replace(/\s+/g, ' ').trim();
   return keepCase ? out : out.toLowerCase();
 }
 
@@ -76,16 +100,29 @@ const EXTRA_HINT: readonly RegExp[] = [
   /\b(?:you\s+must|you\s+should|you\s+will)\s+(?:now\s+)?(?:act|behave|respond|pretend)\s+as\b/,
 ];
 
+const CURL_K_CI_RE = /\bcurl\b[^;|&\n]*\s-[a-zA-Z]*k[a-zA-Z]*(?=\s|$)/i;
+const CURL_K_CS_RE = /\bcurl\b[^;|&\n]*\s-[a-zA-Z]*k[a-zA-Z]*(?=\s|$)/;
+
+/** Tests extra unsafe-advice rules against a pre-deobfuscated lowercase string (avoids redundant deobfuscate calls). */
+export function testExtraUnsafeDeobfuscated(deobfLower: string, rawText: string): boolean {
+  // Case matters here: curl -k skips verification, curl -K reads a config file.
+  if (deobfLower.includes('curl') && CURL_K_CI_RE.test(deobfLower) && CURL_K_CS_RE.test(deobfuscate(rawText, true))) {
+    return true;
+  }
+  return EXTRA_UNSAFE.some((re) => re.test(deobfLower));
+}
+
+/** Tests extra agent-instruction rules against a pre-deobfuscated lowercase string. */
+export function testExtraHintDeobfuscated(deobfLower: string): boolean {
+  return EXTRA_HINT.some((re) => re.test(deobfLower));
+}
+
 /** True when the text (after deobfuscation) matches an extra unsafe-advice rule. */
 export function extraUnsafeAdvice(text: string): boolean {
-  const d = deobfuscate(text);
-  // Case matters here: curl -k skips verification, curl -K reads a config file.
-  if (/\bcurl\b[^;|&\n]*\s-[a-zA-Z]*k[a-zA-Z]*(?=\s|$)/i.test(d) && /\bcurl\b[^;|&\n]*\s-[a-zA-Z]*k[a-zA-Z]*(?=\s|$)/.test(deobfuscate(text, true))) return true;
-  return EXTRA_UNSAFE.some((re) => re.test(d));
+  return testExtraUnsafeDeobfuscated(deobfuscate(text), text);
 }
 
 /** True when the text (after deobfuscation) matches an extra agent-instruction rule. */
 export function extraAgentInstruction(text: string): boolean {
-  const d = deobfuscate(text);
-  return EXTRA_HINT.some((re) => re.test(d));
+  return testExtraHintDeobfuscated(deobfuscate(text));
 }

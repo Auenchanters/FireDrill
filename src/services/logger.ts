@@ -22,16 +22,27 @@ export interface LogEventInput {
   meta?: Record<string, string | number | boolean | null>;
 }
 
+const ACTOR_HASH_CACHE_MAX = 500;
+const actorHashCache = new Map<string, string>();
+
 /** Returns a 12-char installation-salted SHA-256 hash of accountId (never correlatable across sites). */
 export async function hashActor(accountId?: string): Promise<string | null> {
   const trimmed = accountId?.trim();
   if (!trimmed) return null;
   const payload = `${installationKey()}:${trimmed}`;
+  const cached = actorHashCache.get(payload);
+  if (cached !== undefined) return cached;
   const bytes = new TextEncoder().encode(payload);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  return Array.from(digest, (b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .slice(0, 12);
+  let hex = '';
+  for (let i = 0; i < 6; i += 1) {
+    hex += digest[i].toString(16).padStart(2, '0');
+  }
+  if (actorHashCache.size >= ACTOR_HASH_CACHE_MAX) {
+    actorHashCache.clear();
+  }
+  actorHashCache.set(payload, hex);
+  return hex;
 }
 
 function safeInvocationId(): string | undefined {

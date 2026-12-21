@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import type { AnalyticsBundle } from '@shared/analytics';
 import { safeCsvCell } from '@shared/diagnostics';
 import { READINESS_SCOPE } from '@shared/readiness';
@@ -7,7 +7,10 @@ import { sampleSource } from '@shared/provenance';
 import type { DrillScenario, ServiceReadiness } from '@shared/types';
 import { Icon } from '../Icon';
 import { getAnalytics } from '../lib/api';
-import { ReadinessHeatmaps } from './ReadinessHeatmaps';
+
+const ReadinessHeatmaps = lazy(() =>
+  import('./ReadinessHeatmaps').then((mod) => ({ default: mod.ReadinessHeatmaps })),
+);
 
 interface ReadinessTabProps {
   rows: ServiceReadiness[];
@@ -168,13 +171,15 @@ export function ReadinessTab({ rows, drills, canManage, onOpenLibrary, loading, 
         </div>
       </div>
       {view === 'heatmaps' ? (
-        <ReadinessHeatmaps
-          analytics={analytics}
-          loading={analyticsLoading}
-          error={analyticsError}
-          onRetry={loadAnalytics}
-          onOpenLibrary={onOpenLibrary}
-        />
+        <Suspense fallback={<div className="fd-skeleton" style={{ height: 260 }} />}>
+          <ReadinessHeatmaps
+            analytics={analytics}
+            loading={analyticsLoading}
+            error={analyticsError}
+            onRetry={loadAnalytics}
+            onOpenLibrary={onOpenLibrary}
+          />
+        </Suspense>
       ) : (
       <div className="fd-table-wrap">
         <table className="fd-table" aria-label="Service readiness">

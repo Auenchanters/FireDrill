@@ -25,9 +25,6 @@ export default defineConfig({
           if (id.includes('@xyflow') || id.includes('d3-') || id.includes('zustand')) {
             return 'xyflow-vendor';
           }
-          if (id.includes('/motion/') || id.includes('framer-motion')) {
-            return 'motion-vendor';
-          }
           if (id.includes('lucide-react')) {
             return 'icons-vendor';
           }

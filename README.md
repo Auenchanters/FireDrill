@@ -13,7 +13,7 @@
 <br>
 [![CI](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/Auenchanters/FireDrill/actions/workflows/codeql.yml/badge.svg)](https://github.com/Auenchanters/FireDrill/actions/workflows/codeql.yml)
-[![tests](https://img.shields.io/badge/tests-388_passing-3FB950)](test/)
+[![tests](https://img.shields.io/badge/tests-512_core_%2B_90_pentest-3FB950)](test/)
 [![WCAG 2.1 AA](https://img.shields.io/badge/a11y-24%2F24_axe_clean-3FB950)](scripts/a11y-scan.mjs)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React + Vite](https://img.shields.io/badge/React_%2B_Vite-UI-61DAFB?logo=react&logoColor=black)](static/main-ui/)
@@ -36,6 +36,7 @@
 - [What FireDrill does](#what-firedrill-does)
 - [Screenshots](#screenshots)
 - [Verified results](#verified-results)
+- [Performance and efficiency](#performance-and-efficiency)
 - [Architecture and how FireDrill works](#architecture-and-how-firedrill-works)
 - [Codegeist 2026 bonus integrations](#codegeist-2026-bonus-integrations)
 - [Judge walkthrough](#judge-walkthrough)
@@ -63,10 +64,10 @@ Every claim in this repository maps directly to verifiable source code, automate
 | Judging dimension | How FireDrill satisfies it | Direct evidence in repo / live |
 |---|---|---|
 | **Problem fit & impact** | Converts resolved Jira incidents into repeatable drills, surfaces verified fixes in the Jira issue panel and coding agents, and measures service readiness without ranking individuals. | [`docs/IMPACT.md`](docs/IMPACT.md) · [`docs/DEVPOST.md`](docs/DEVPOST.md) · [3:24 Demo Video](https://www.youtube.com/watch?v=T8srFiB_VK0) |
-| **Atlassian Forge depth** | Single-codebase Forge app (`Runs on Atlassian` eligible) using `jira:projectPage`, `jira:issuePanel`, `avi:jira:created:issue` trigger, daily `scheduledTrigger` privacy reporter, Forge SQL (12 idempotent MySQL migrations), `rovo:mcp` (5 `GET` tools), Teamwork Graph (`objects(ids)` as user), and optional Confluence in Judge edition. | [`manifest.template.yml`](manifest.template.yml) · [`src/services/db.ts`](src/services/db.ts) · [`src/services/graph.ts`](src/services/graph.ts) · [`src/services/confluence.ts`](src/services/confluence.ts) |
-| **Code quality & architecture** | Strict TypeScript (`strict: true`, zero `any`/`@ts-ignore`), pure ES2022 domain core (`src/shared/*` has zero `@forge/*` or DOM imports), single template generating two editions (`editions.json`), lazy-loaded React 18 + Vite UI chunks verified clean of preview fixtures. | [`tsconfig.json`](tsconfig.json) · [`src/shared/`](src/shared/) · [`scripts/verify-ui.mjs`](scripts/verify-ui.mjs) · [`test/tooling/resolver-keys.test.mjs`](test/tooling/resolver-keys.test.mjs) |
-| **Security & privacy** | Zero external egress, least-privilege scopes (`10` Judge / `7` Marketplace), `asUser` reads + source visibility checks, mandatory Jira Admin RBAC on management actions, adversarial hardening (`EXP-01/03/04/07`: secret redaction, linear O(n) matcher, prompt-injection detection, `<untrusted_firedrill_data>` MCP framing, null-prototype maps), CodeQL + `0` npm audit vulns, weekly Atlassian privacy reporting. | [`SECURITY.md`](SECURITY.md) · [`src/shared/sanitize.ts`](src/shared/sanitize.ts) · [`test/shared/security-hardening.test.ts`](test/shared/security-hardening.test.ts) · [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml) · [Privacy Policy](https://auenchanters.github.io/FireDrill/privacy.html) |
-| **Testing & verification** | **388 passing Vitest tests** across **36 files** (both editions), 1,500-case fuzz suite, 19-pos/16-neg matcher benchmark, 16 Forge AST linters (`0` errors/warnings), **104/104 Playwright smoke checks** (`0` console errors), and **24/24 axe-core WCAG 2.1 AA scans** (`0` violations) gated in CI. | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · [`test/`](test/) · [`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs) · [`scripts/a11y-scan.mjs`](scripts/a11y-scan.mjs) |
+| **Atlassian Forge depth** | Single-codebase Forge app (`Runs on Atlassian` eligible, `nodejs22.x` `arm64` / `1024 MB`) using `jira:projectPage`, `jira:issuePanel`, `avi:jira:created:issue` trigger, daily `scheduledTrigger` privacy reporter, Forge SQL (14 idempotent MySQL migrations with cold-start fast-path), `rovo:mcp` (5 `GET` tools), Teamwork Graph (`objects(ids)` as user), and optional Confluence in Judge edition. | [`manifest.template.yml`](manifest.template.yml) · [`src/services/db.ts`](src/services/db.ts) · [`src/services/graph.ts`](src/services/graph.ts) · [`src/services/confluence.ts`](src/services/confluence.ts) |
+| **Code quality & architecture** | Strict TypeScript (`strict: true`), pure ES2022 domain core (`src/shared/*` has zero `@forge/*` or DOM imports), single template generating two editions (`editions.json`), zero-`motion` CSS animations, `.woff2`-only fonts, and lazy-split React 18 + Vite UI chunks verified clean of preview fixtures (`534.8 KB` total gzipped `dist/assets`). | [`tsconfig.json`](tsconfig.json) · [`src/shared/`](src/shared/) · [`scripts/verify-ui.mjs`](scripts/verify-ui.mjs) · [`test/tooling/resolver-keys.test.mjs`](test/tooling/resolver-keys.test.mjs) |
+| **Security & privacy** | Zero external egress, least-privilege scopes (`10` Judge / `7` Marketplace), fail-closed signed-in principal gate across all 25 UI resolvers, `asUser` reads + source visibility checks, mandatory Jira Admin RBAC on management actions, 8-round adversarial pentest hardening (shared deobfuscator `src/shared/detect.ts`, ReDoS-free linear regexes, secret redaction, `<untrusted_firedrill_data>` MCP framing, null-prototype maps, per-account attempt rate limit & retention), CodeQL + `0` npm audit vulns, weekly Atlassian privacy reporting. | [`SECURITY.md`](SECURITY.md) · [`pentest/`](pentest/) · [`src/shared/detect.ts`](src/shared/detect.ts) · [`src/shared/sanitize.ts`](src/shared/sanitize.ts) · [`.github/workflows/codeql.yml`](.github/workflows/codeql.yml) · [Privacy Policy](https://auenchanters.github.io/FireDrill/privacy.html) |
+| **Testing & verification** | **602 automated Vitest tests** (**512 core** across 41 files + **90 adversarial pentest** across 14 files, both editions), 1,500-case fuzz suite, 19-pos/16-neg matcher benchmark (`1.4 ms` / 1,004 incidents), 16 Forge AST linters (`0` errors/warnings), **104/104 Playwright smoke checks** (`0` console errors), and **24/24 axe-core WCAG 2.1 AA scans** (`0` violations) gated in CI. | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · [`test/`](test/) · [`pentest/`](pentest/) · [`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs) · [`scripts/a11y-scan.mjs`](scripts/a11y-scan.mjs) |
 | **UX & accessibility** | Dual-theme (Alabaster Light / Obsidian Matte Dark) UI with self-hosted Geist fonts, interactive `@xyflow/react` dependency graph with narrow-viewport accessible fallback, arrow-key roving-tabindex navigation, `prefers-reduced-motion` support, and full loading/empty/error/success states. | [`static/main-ui/src/`](static/main-ui/src/) · [`scripts/a11y-scan.mjs`](scripts/a11y-scan.mjs) · [Screenshots](#screenshots) |
 
 ---
@@ -127,15 +128,35 @@ Every metric below comes from an automated test, benchmark, or recorded live che
 
 | Check | Measured result | Evidence |
 |---|---|---|
-| **Unit, integration & tooling suite** | **388 passing** across **36 files** on both Judge and Marketplace editions | [`test/`](test/) · [CI workflow](.github/workflows/ci.yml) |
+| **Unit, integration & tooling suite** | **512 passing** across **41 files** + **90 adversarial pentest tests** across **14 files** (**602 total**) on both Judge and Marketplace editions | [`test/`](test/) · [`pentest/`](pentest/) · [CI workflow](.github/workflows/ci.yml) |
 | **Drill scoring (`DRILL-101`)** | Trap path → expert path: **55 → 100** (`−25` primary DB cascade, `−20` over-target MTTR) | [`test/shared/score.test.ts`](test/shared/score.test.ts) |
-| **Security hardening (`EXP-01/03/04/07`)** | Linear O(n) ReDoS-free matcher, secret redaction before SQL write, prompt-injection detection + `<untrusted_firedrill_data>` MCP framing, reserved-key rejection, visibility-scoped feedback summaries | [`test/shared/security-hardening.test.ts`](test/shared/security-hardening.test.ts) · [`test/integration/judge-path.test.mjs`](test/integration/judge-path.test.mjs) |
+| **Security & adversarial hardening (Rounds 1–8)** | Fail-closed auth on all 25 UI resolvers, shared shell deobfuscation & confusable folding (`src/shared/detect.ts`), CodeQL-verified ReDoS-free linear regexes (`66` probes), secret redaction before SQL write, `<untrusted_firedrill_data>` MCP framing, per-account rate limit (`30/10 min`) & retention (`50/drill`, `365d`) | [`pentest/`](pentest/) · [`test/shared/detect-redos.test.ts`](test/shared/detect-redos.test.ts) · [`test/shared/security-hardening.test.ts`](test/shared/security-hardening.test.ts) |
 | **No-AI draft fuzzing** | Every demo incident + judge walkthrough drafts cleanly (`100` clean / `<70` trap); **1,500-case fuzz** yields zero invalid playable drills | [`test/shared/draft.test.ts`](test/shared/draft.test.ts) |
-| **Matcher benchmark** | **19/19** right incident ranked #1 (also amid 100 unrelated noise incidents, MRR `1.00`); **0/16** false matches on unrelated & same-service lookalikes; `~6–80 ms` over 1,004 incidents | [`test/shared/matcher-benchmark.test.ts`](test/shared/matcher-benchmark.test.ts) · [`docs/qa/MATCHER_BENCHMARK.md`](docs/qa/MATCHER_BENCHMARK.md) |
+| **Matcher benchmark** | **19/19** right incident ranked #1 (also amid 100 unrelated noise incidents, MRR `1.00`); **0/16** false matches on unrelated & same-service lookalikes; **`1.4 ms/query`** over 1,004 incidents (**5.2× faster** than baseline `7.3 ms`) | [`test/shared/matcher-benchmark.test.ts`](test/shared/matcher-benchmark.test.ts) · [`docs/qa/MATCHER_BENCHMARK.md`](docs/qa/MATCHER_BENCHMARK.md) |
 | **MCP surface & live OAuth checks** | Exactly **5 read-only (`GET`) tools** in manifest (`test/actions/mcp.test.ts`); 12 Dec live 4-tool baseline returned `INC-204` at `86%` **5/5** times; 20 Dec live OAuth 2.1 passed **10/10** calls (`v3.12.0`); 5th tool `check-change-risk` verified in automated tests | [`test/actions/mcp.test.ts`](test/actions/mcp.test.ts) · [`docs/evidence/fd-004-mcp.png`](docs/evidence/fd-004-mcp.png) · [`docs/MCP.md`](docs/MCP.md) |
 | **Teamwork Graph (live)** | `api.asUser().requestTeamworkGraph(objects(ids))` returned real Jira responders with `errors: 0` across **5/5** live calls (Judge `v3.5.0`, `v3.11.0`, `v3.6.0` prod) | [`docs/GRAPH_NOTES.md`](docs/GRAPH_NOTES.md) · [`HANDOFF.md`](HANDOFF.md) |
 | **UI smoke & accessibility** | **104/104** Playwright browser checks (`0` console errors) · **24/24** `axe-core` WCAG 2.1 AA scans across light & dark modes (`0` violations) · **16/16** Forge AST linters (`0` errors/warnings) · **0** npm audit vulnerabilities (root & UI) | [`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs) · [`scripts/a11y-scan.mjs`](scripts/a11y-scan.mjs) · [`scripts/forge-lint-local.mjs`](scripts/forge-lint-local.mjs) |
 | **Live Forge deployments (20 Dec 2026)** | Judge `production` **`v3.6.0`** (`Runs on Atlassian`, clean-site Distribution install verified on `firedrill-au` & `chowdharyapoorv26txg`, `0` prod log errors) · Marketplace `production` **`v2.7.0`** submitted via Partner Portal (`ECOHELP-200503`) | [`HANDOFF.md`](HANDOFF.md) · [`docs/DEVPOST.md`](docs/DEVPOST.md) |
+
+---
+
+## Performance and efficiency
+
+Every layer—from the Forge serverless runtime and Bridge IPC down to TiDB SQL batching, Jira/Confluence network parallelism, pure-TypeScript hot loops, and the browser asset payload—has been profiled and benchmarked.
+
+| Layer & workload | Before | After | Measured improvement | Implementation |
+|---|---|---|---|---|
+| **Forge Runtime (`manifest.template.yml`)** | `x86_64`, `512 MB` default | **`arm64`, `1024 MB`** | **2× vCPU** + Graviton cold-start/compute uplift | [`manifest.template.yml`](manifest.template.yml) |
+| **Cold-start SQL migrations** | 3 sequential TiDB DDL RPCs on every cold container | **1 fast `/api/v1/execute` read** on `__migrations` (skips DDL when schema current) | Eliminates cold-start DDL queue stalls | [`src/services/db.ts`](src/services/db.ts) |
+| **Project Page to interactive** | 3 sequential FaaS hops (`getContextInfo` → `getSettings` → `listDrills`) | **`view.getContext()` (~2 ms local IPC) + 1 `getProjectBootstrap` hop** (`~756 ms` simulated vs `~2,297 ms` waterfall) | **3× fewer FaaS hops**, zero blocking context call | [`static/main-ui/src/lib/api.ts`](static/main-ui/src/lib/api.ts) · [`src/resolvers/index.ts`](src/resolvers/index.ts) |
+| **Issue Panel to first match** | 4 FaaS hops (`getContextInfo`, `getIssueMatch`, `getSettings`, `getDrill`) | **`view.getContext()` + 1 `getIssuePanelData` hop** (`~1,235 ms` vs `~3,204 ms` waterfall) | **4× fewer FaaS hops**, linked postmortems bundled | [`static/main-ui/src/panel/IssuePanel.tsx`](static/main-ui/src/panel/IssuePanel.tsx) · [`src/resolvers/index.ts`](src/resolvers/index.ts) |
+| **Demo load / clear (`loadDemo` / `clearDemo`)** | 12 sequential SQL writes (`~1,184 ms`) / 4 sequential deletes (`~612 ms`) | **4 batched multi-row SQL writes (`~192 ms`)** / parallel deletes (`~140 ms`) | **6.2× faster load**, **4.4× faster clear** | [`src/services/db.ts`](src/services/db.ts) · [`src/services/demo.ts`](src/services/demo.ts) |
+| **Jira & Confluence ACL batching** | Serial 50-key / 25-page loops + full `expand=body.storage` HTML bodies | **Concurrent batches + in-flight per-invocation cache + zero body expansion** (`~726 → ~216 ms`, `~670 → ~203 ms`) | **3.3×–3.4× faster** + eliminates MB of discarded HTML | [`src/services/jira.ts`](src/services/jira.ts) · [`src/services/confluence.ts`](src/services/confluence.ts) |
+| **Outage matcher (`1,004` incidents)** | `5.87 ms/op` (`7.3 ms` in suite) | **`1.24 ms/op`** (`1.4 ms` in suite) via dense integer term IDs, stamp arrays & `charCodeAt` tokenization | **4.7×–5.2× faster CPU**, identical `100%` top-1 / `1.00` MRR | [`src/shared/matcher.ts`](src/shared/matcher.ts) |
+| **Safety & redaction (`detect` / `draft` / `sanitize`)** | 22 redundant NFKC/homoglyph passes on clean MCP output | **Plain-ASCII fast path + shared `DetectionViews` + substring guards** (`hasUnsafeFixAdvice`: `0.035 → 0.0078 ms`; `redactObjectStrings`: `0.147 → 0.064 ms`) | **2.3×–4.5× faster CPU**, 90/90 pentest tests green | [`src/shared/detect.ts`](src/shared/detect.ts) · [`src/shared/format.ts`](src/shared/format.ts) · [`src/shared/sanitize.ts`](src/shared/sanitize.ts) |
+| **Frontend assets (`static/main-ui/dist`)** | `1,805.7 KB` raw (`1,115.0 KB` gzip); `motion-vendor` `264.9 KB`; `ProjectApp` `116.3 KB`; `.woff`+`.woff2` `186.2 KB`; video `589.4 KB` | **`1,054.4 KB` raw (`534.8 KB` gzip)**; **`0 KB` motion** (CSS animations); **`ProjectApp` `13.1 KB`** (lazy tabs + hover prefetch); **`.woff2`-only `81.0 KB`**; VP9 video **`201.0 KB`** | **52% smaller gzip payload**, **8.9× smaller initial `ProjectApp` chunk** | [`static/main-ui/src/`](static/main-ui/src/) |
+
+*Note on language/runtime choice:* Forge executes inside a managed `nodejs22.x` sandbox (*Runs on Atlassian* forbids native N-API addons or external compute). Porting our 16 KB text matcher to Rust/WASM would add binary cold-start compilation and UTF-16→UTF-8 marshaling overhead while pure V8 `charCodeAt` loops already execute in `~1.2 ms`. Eliminating network/SQL/FaaS waterfalls, cutting Confluence HTML over-fetching, upgrading Forge compute to `arm64`/`1024 MB`, and stripping 580 KB of gzipped UI assets yields the true end-to-end speedup with zero external dependencies.
 
 ---
 
@@ -270,7 +291,8 @@ npm ci && npm ci --prefix static/main-ui
 
 npm run build:judge                   # generate manifest.yml + edition flag
 npm run typecheck                     # strict TypeScript, zero emitted files
-npm test                              # 388 tests across 36 files (Forge APIs mocked, offline)
+npm test                              # 512 core tests across 41 files (Forge APIs mocked, offline)
+npm run test:attack                   # 90 adversarial pentest tests across 14 files (Rounds 1–8)
 npm run ui:build                      # production Vite bundle + fixture-leak verification
 npm --prefix static/main-ui run dev   # interactive local preview on http://localhost:5173
 ```
@@ -291,9 +313,9 @@ Deploy to a free Atlassian developer site ([go.atlassian.com/cloud-dev](https://
 
 ## Testing and quality
 
-- **388 automated tests across 36 files** ([`vitest.config.mts`](vitest.config.mts)), enforced by [CI](.github/workflows/ci.yml) on **both** `judge` and `marketplace` editions alongside strict `tsc --noEmit`, `npm audit --audit-level=high`, `ui:build` (`verify-ui.mjs`), 16 Forge AST linters, and Marketplace copy-limit checks (`scripts/check-listing.mjs`).
-- **Pure core isolation:** `src/shared/*` (engine, score, validator, draft, customDrill, mutator, optimalPath, matcher, changeRisk, analytics, diagnostics, readiness, sanitize, format, lifecycle) contains zero `@forge/*` or DOM imports.
-- **Contract & regression guards:** [`test/tooling/resolver-keys.test.mjs`](test/tooling/resolver-keys.test.mjs) asserts parity across `api.ts`, `src/resolvers/index.ts`, and `localPreview.ts`; [`test/shared/security-hardening.test.ts`](test/shared/security-hardening.test.ts) guards EXP-01/03/04/07; [`test/integration/judge-path.test.mjs`](test/integration/judge-path.test.mjs) replays the entire multi-user judge walkthrough against simulated Jira, Confluence, and SQLite.
+- **602 automated tests across 55 files** (**512 core** across 41 files + **90 adversarial pentest** across 14 files), enforced by [CI](.github/workflows/ci.yml) on **both** `judge` and `marketplace` editions alongside strict `tsc --noEmit`, `npm audit --audit-level=high`, `ui:build` (`verify-ui.mjs`), 16 Forge AST linters, and Marketplace copy-limit checks (`scripts/check-listing.mjs`).
+- **Pure core isolation:** `src/shared/*` (engine, score, validator, draft, customDrill, mutator, optimalPath, matcher, changeRisk, analytics, diagnostics, readiness, detect, attemptPolicy, sanitize, format, lifecycle) contains zero `@forge/*` or DOM imports.
+- **Contract, security & performance guards:** [`test/tooling/resolver-keys.test.mjs`](test/tooling/resolver-keys.test.mjs) asserts parity across `api.ts`, `src/resolvers/index.ts`, and `localPreview.ts`; [`test/services/perf-optimizations.test.mjs`](test/services/perf-optimizations.test.mjs) verifies per-invocation cache coalescing, batched SQL writes, SQL feedback aggregation, and zero Confluence body expansion on ACL checks; [`pentest/`](pentest/) and [`test/shared/detect-redos.test.ts`](test/shared/detect-redos.test.ts) verify 8 rounds of adversarial security probes; [`test/integration/judge-path.test.mjs`](test/integration/judge-path.test.mjs) replays the entire multi-user judge walkthrough against simulated Jira, Confluence, and SQLite.
 - **Browser & accessibility gates in CI:** [`scripts/ui-smoke.mjs`](scripts/ui-smoke.mjs) executes **104 browser checks** with zero console errors; [`scripts/a11y-scan.mjs`](scripts/a11y-scan.mjs) runs **24 axe-core WCAG 2.1 AA scans** across every tab, dialog, Studio, Heatmaps, Matcher Lab, Diagnostics, and Issue Panel in both light and dark themes (`0` violations).
 
 ---
@@ -324,13 +346,14 @@ src/
                  readiness, lifecycle, provenance, sanitize, format
   actions/       5 strictly read-only MCP actions (match, check-change-risk, runbook, responders, readiness)
   resolvers/     permission-checked Forge resolvers for Project Page, Issue Panel, Studio, Heatmaps, Lab & Diagnostics
-  services/      Atlassian platform adapters: Forge SQL (12 migrations), Jira, Confluence (Judge), Teamwork Graph, logger
-  triggers/      Live Mode (avi:jira:created:issue) + weekly privacy reporter (scheduledTrigger)
+  services/      Atlassian platform adapters: Forge SQL (14 migrations, batched writes, invocation caches), Jira, Confluence (Judge), Teamwork Graph, logger
+  triggers/      Live Mode (avi:jira:created:issue) + daily retention & weekly privacy reporter (scheduledTrigger)
   demo/          synthetic demo drills, incidents, attempts and responders (isolated from real Jira guidance)
-static/main-ui/  React 18 + Vite UI: Simulation (Blender @xyflow/react BlastMap, Path-Diff, Hard Mode),
+static/main-ui/  React 18 + Vite UI (0 motion JS, woff2-only fonts, lazy-split tabs): Simulation (Blender @xyflow/react BlastMap, Path-Diff, Hard Mode),
                  Drill Library & Scenario Studio, Readiness & Risk Heatmaps, Settings (Matcher Lab & Diagnostics), Issue Panel
 scripts/         manifest/edition compiler, UI fixture verifier, Forge AST linter, listing checker, 104-check smoke & 24-scan a11y
-test/            36 Vitest suites (388 tests) mirroring src/, plus integration, security hardening & tooling checks
+test/            41 Vitest suites (512 tests) mirroring src/, plus integration, security hardening, performance & tooling checks
+pentest/         14 adversarial security test suites (90 tests) + Round 1–8 red-team verification reports
 docs/            blueprint, MCP guide, Graph notes, impact research, Devpost worksheet, QA reviews, listing & UI screenshots
 manifest.template.yml · editions.json   single template compiling both Judge and Marketplace editions
 ```

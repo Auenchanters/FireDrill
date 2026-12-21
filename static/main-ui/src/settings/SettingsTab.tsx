@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ClearDemoButton } from '../ClearDemoButton';
 import { Icon } from '../Icon';
 import { saveSettings } from '../lib/api';
 import type { FireDrillSettings } from '../lib/types';
-import { DiagnosticsPanel } from './DiagnosticsPanel';
-import { MatcherLab } from './MatcherLab';
+
+const DiagnosticsPanel = lazy(() =>
+  import('./DiagnosticsPanel').then((mod) => ({ default: mod.DiagnosticsPanel })),
+);
+const MatcherLab = lazy(() =>
+  import('./MatcherLab').then((mod) => ({ default: mod.MatcherLab })),
+);
 
 interface SettingsTabProps {
   onChooseIncident: () => void;
@@ -353,10 +358,12 @@ export function SettingsTab({
         </div>
       </form>
 
-      <MatcherLab threshold={threshold} demoMode={settings.demoMode} />
-      {settings.canManage && (
-        <DiagnosticsPanel onBuildDrillForService={(svc) => onBuildCustomDrill?.(svc)} />
-      )}
+      <Suspense fallback={<div className="fd-skeleton" style={{ height: 180 }} />}>
+        <MatcherLab threshold={threshold} demoMode={settings.demoMode} />
+        {settings.canManage && (
+          <DiagnosticsPanel onBuildDrillForService={(svc) => onBuildCustomDrill?.(svc)} />
+        )}
+      </Suspense>
       </div>
 
       <aside className="fd-settings-aside" aria-label="Site setup and integrations">

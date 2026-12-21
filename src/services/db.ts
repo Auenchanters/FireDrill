@@ -32,12 +32,42 @@ export const DEFAULT_SETTINGS: SettingsMap = {
 // Each installation has its own database, so each one needs its own migration run.
 const migrationsByInstallation = new Map<string, Promise<boolean>>();
 
+const REQUIRED_MIGRATIONS = [
+  'v001_create_drills',
+  'v002_create_attempts',
+  'v003_create_incidents',
+  'v004_create_live_comments',
+  'v006_ensure_settings',
+  'v007a_idx_drills_source',
+  'v007b_idx_drills_status_service',
+  'v007c_idx_attempts_drill_completed',
+  'v007d_idx_attempts_account',
+  'v007e_idx_incidents_service',
+  'v008_create_telemetry_events',
+  'v008b_idx_telemetry_kind_created',
+  'v009_create_feedback',
+  'v009b_idx_feedback_target',
+] as const;
+
 // Returns the installation's historical default for automatic comments.
 export async function runMigrations(): Promise<boolean> {
   const key = installationKey();
   let migrations = migrationsByInstallation.get(key);
   if (!migrations) {
     migrations = (async () => {
+      // Fast path on cold starts of already-migrated sites: one lightweight read on
+      // /api/v1/execute skips 3 sequential TiDB DDL RPCs (CREATE TABLE IF NOT EXISTS + 2x list).
+      try {
+        const existing = await sql.prepare<{ name: string }>('SELECT name FROM __migrations').execute();
+        if (existing.rows.length >= REQUIRED_MIGRATIONS.length) {
+          const applied = new Set(existing.rows.map((r) => r.name));
+          if (REQUIRED_MIGRATIONS.every((name) => applied.has(name))) {
+            return applied.has('v005_create_settings');
+          }
+        }
+      } catch {
+        // Fresh installation (table absent) or test mock: fall through to migrationRunner.
+      }
       migrationRunner
         .enqueue(
           'v001_create_drills',
@@ -256,8 +286,13 @@ function parseDrillRow(row: DrillRow): DrillScenario | null {
   return drill;
 }
 
-// Per-invocation cache of parsed drill rows to avoid repeated JSON.parse inside one handler.
-const drillsCache = new Map<string, { invocationId: string; rows: DrillScenario[] }>();
+// Per-invocation in-flight Promise caches (strictly keyed by installationKey + invocationId).
+// Parallel calls inside Promise.all coalesce onto a single SQL round-trip; writes invalidate immediately;
+// missing invocationId disables caching so separate callers or tests never share rows.
+const drillsCache = new Map<string, { invocationId: string; promise: Promise<DrillScenario[]> }>();
+const settingsCache = new Map<string, { invocationId: string; promise: Promise<SettingsMap> }>();
+const incidentsCache = new Map<string, { invocationId: string; promise: Promise<IncidentMemory[]> }>();
+const attemptsCache = new Map<string, { invocationId: string; entries: Map<string, Promise<DrillAttempt[]>> }>();
 
 function currentInvocationId(): string | undefined {
   try {
@@ -271,6 +306,18 @@ function invalidateDrillsCache(): void {
   drillsCache.delete(installationKey());
 }
 
+function invalidateSettingsCache(): void {
+  settingsCache.delete(installationKey());
+}
+
+function invalidateIncidentsCache(): void {
+  incidentsCache.delete(installationKey());
+}
+
+function invalidateAttemptsCache(): void {
+  attemptsCache.delete(installationKey());
+}
+
 export async function listDrills(filter?: {
   status?: DrillScenario['status'];
   service?: string;
@@ -280,16 +327,24 @@ export async function listDrills(filter?: {
   const invId = currentInvocationId();
   const site = installationKey();
   const cached = invId ? drillsCache.get(site) : undefined;
-  let rows: DrillScenario[];
+  let rowsPromise: Promise<DrillScenario[]>;
   if (invId && cached?.invocationId === invId) {
-    rows = cached.rows;
+    rowsPromise = cached.promise;
   } else {
     // Apply the service and status filters after version selection. Otherwise a
     // service rename or a retirement could bring back an obsolete publication.
-    const res = await sql.prepare<DrillRow>('SELECT drill_id, json FROM drills ORDER BY drill_id ASC').execute();
-    rows = versions(res.rows.flatMap(row => parseDrillRow(row) ?? []));
-    if (invId) drillsCache.set(site, { invocationId: invId, rows });
+    rowsPromise = sql
+      .prepare<DrillRow>('SELECT drill_id, json FROM drills ORDER BY drill_id ASC')
+      .execute()
+      .then((res) => versions(res.rows.flatMap((row) => parseDrillRow(row) ?? [])));
+    if (invId) {
+      drillsCache.set(site, { invocationId: invId, promise: rowsPromise });
+      rowsPromise.catch(() => {
+        if (drillsCache.get(site)?.promise === rowsPromise) drillsCache.delete(site);
+      });
+    }
   }
+  const rows = await rowsPromise;
   return rows.filter(d =>
     (!filter?.service || d.serviceName.toLowerCase() === filter.service.toLowerCase()) &&
     (d.status === 'retired'
@@ -340,6 +395,30 @@ export async function upsertDrill(s: DrillScenario): Promise<void> {
   invalidateDrillsCache();
 }
 
+export async function upsertDrillsBatch(drills: readonly DrillScenario[]): Promise<void> {
+  if (drills.length === 0) return;
+  await runMigrations();
+  const placeholders = drills.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const params: unknown[] = [];
+  for (const s of drills) params.push(...drillParams(s));
+  await sql
+    .prepare(
+      `INSERT INTO drills (drill_id, title, service, source_id, status, created_by, json, updated_at)
+       VALUES ${placeholders}
+       ON DUPLICATE KEY UPDATE
+         title = VALUES(title),
+         service = VALUES(service),
+         source_id = VALUES(source_id),
+         status = VALUES(status),
+         created_by = VALUES(created_by),
+         json = VALUES(json),
+         updated_at = VALUES(updated_at)`,
+    )
+    .bindParams(...params)
+    .execute();
+  invalidateDrillsCache();
+}
+
 // A single conditional write prevents stale Publish requests from reviving a
 // withdrawn drill. Keep attempts and the reviewed scenario intact for audit.
 export async function changeDrillStatus(drill: DrillScenario, action: 'publish' | 'retire'): Promise<boolean> {
@@ -379,6 +458,20 @@ export async function nextDrillId(): Promise<string> {
   return `DRILL-${maxNum + 1}`;
 }
 
+function attemptParams(a: DrillAttempt): unknown[] {
+  return [
+    a.attemptId.slice(0, 40),
+    a.drillId.slice(0, 16),
+    a.accountId.slice(0, 128),
+    JSON.stringify(a.path),
+    a.simulatedMttrMinutes,
+    a.score,
+    a.band,
+    JSON.stringify(a.mistakesMade),
+    a.completedAt,
+  ];
+}
+
 export async function insertAttempt(a: DrillAttempt): Promise<void> {
   await runMigrations();
   await sql
@@ -393,38 +486,44 @@ export async function insertAttempt(a: DrillAttempt): Promise<void> {
          mistakes = VALUES(mistakes),
          completed_at = VALUES(completed_at)`,
     )
-    .bindParams(
-      a.attemptId.slice(0, 40),
-      a.drillId.slice(0, 16),
-      a.accountId.slice(0, 128),
-      JSON.stringify(a.path),
-      a.simulatedMttrMinutes,
-      a.score,
-      a.band,
-      JSON.stringify(a.mistakesMade),
-      a.completedAt,
-    )
+    .bindParams(...attemptParams(a))
     .execute();
+  invalidateAttemptsCache();
+}
+
+export async function insertAttemptsBatch(attempts: readonly DrillAttempt[]): Promise<void> {
+  if (attempts.length === 0) return;
+  await runMigrations();
+  const placeholders = attempts.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const params: unknown[] = [];
+  for (const a of attempts) params.push(...attemptParams(a));
+  await sql
+    .prepare(
+      `INSERT INTO attempts (attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at)
+       VALUES ${placeholders}
+       ON DUPLICATE KEY UPDATE
+         path = VALUES(path),
+         mttr = VALUES(mttr),
+         score = VALUES(score),
+         band = VALUES(band),
+         mistakes = VALUES(mistakes),
+         completed_at = VALUES(completed_at)`,
+    )
+    .bindParams(...params)
+    .execute();
+  invalidateAttemptsCache();
 }
 
 /** Inserts an attempt once. Retries with the same attemptId keep the original row untouched. */
 export async function insertAttemptOnce(a: DrillAttempt): Promise<boolean> {
   await runMigrations();
-  return insertNew(
+  const inserted = await insertNew(
     `INSERT INTO attempts (attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      a.attemptId.slice(0, 40),
-      a.drillId.slice(0, 16),
-      a.accountId.slice(0, 128),
-      JSON.stringify(a.path),
-      a.simulatedMttrMinutes,
-      a.score,
-      a.band,
-      JSON.stringify(a.mistakesMade),
-      a.completedAt,
-    ],
+    attemptParams(a),
   );
+  if (inserted) invalidateAttemptsCache();
+  return inserted;
 }
 
 /** Attempts one account stored at or after `sinceIso` (uses idx_attempts_account). */
@@ -462,18 +561,24 @@ export async function listAttemptRefs(
   }));
 }
 
-/** Deletes attempts by ID, in batches of 100. Sample-data rows are never touched. */
+/** Deletes attempts by ID, in parallel batches of 100. Sample-data rows are never touched. */
 export async function deleteAttemptsByIds(attemptIds: string[]): Promise<void> {
   const ids = attemptIds.filter((id) => typeof id === 'string' && !id.startsWith('demo-'));
   if (ids.length === 0) return;
   await runMigrations();
+  const batches: string[][] = [];
   for (let i = 0; i < ids.length; i += 100) {
-    const batch = ids.slice(i, i + 100);
-    await sql
-      .prepare(`DELETE FROM attempts WHERE attempt_id IN (${batch.map(() => '?').join(', ')})`)
-      .bindParams(...batch)
-      .execute();
+    batches.push(ids.slice(i, i + 100));
   }
+  await Promise.all(
+    batches.map((batch) =>
+      sql
+        .prepare(`DELETE FROM attempts WHERE attempt_id IN (${batch.map(() => '?').join(', ')})`)
+        .bindParams(...batch)
+        .execute(),
+    ),
+  );
+  invalidateAttemptsCache();
 }
 
 /** Site-wide retention sweep: deletes real attempts older than `cutoffIso`. */
@@ -483,6 +588,7 @@ export async function pruneAttemptsBefore(cutoffIso: string): Promise<void> {
     .prepare("DELETE FROM attempts WHERE completed_at < ? AND attempt_id NOT LIKE 'demo-%'")
     .bindParams(cutoffIso)
     .execute();
+  invalidateAttemptsCache();
 }
 
 const MAX_ATTEMPTS_LIMIT = 2000;
@@ -496,6 +602,29 @@ export async function listAttempts(filter?: {
     return [];
   }
 
+  const capped =
+    typeof filter?.limit === 'number' && Number.isFinite(filter.limit)
+      ? Math.max(1, Math.min(MAX_ATTEMPTS_LIMIT, Math.floor(filter.limit)))
+      : undefined;
+
+  const invId = currentInvocationId();
+  const site = installationKey();
+  const idsKey = filter?.drillIds ? [...new Set(filter.drillIds)].sort().join(',') : '*';
+  const exactKey = `${idsKey}|${capped ?? 'all'}`;
+  const unboundedKey = `${idsKey}|all`;
+
+  if (invId) {
+    const siteCache = attemptsCache.get(site);
+    if (siteCache?.invocationId === invId) {
+      const exact = siteCache.entries.get(exactKey);
+      if (exact) return exact;
+      if (capped !== undefined) {
+        const unbounded = siteCache.entries.get(unboundedKey);
+        if (unbounded) return unbounded.then((rows) => rows.slice(0, capped));
+      }
+    }
+  }
+
   let query =
     'SELECT attempt_id, drill_id, account_id, path, mttr, score, band, mistakes, completed_at FROM attempts';
   const params: unknown[] = [];
@@ -506,32 +635,43 @@ export async function listAttempts(filter?: {
     params.push(...filter.drillIds);
   }
   query += ' ORDER BY completed_at DESC';
-  const capped =
-    typeof filter?.limit === 'number' && Number.isFinite(filter.limit)
-      ? Math.max(1, Math.min(MAX_ATTEMPTS_LIMIT, Math.floor(filter.limit)))
-      : undefined;
   if (capped !== undefined) {
     query += ` LIMIT ${capped}`;
   }
 
   const stmt = sql.prepare<AttemptRow>(query);
   if (params.length > 0) stmt.bindParams(...params);
-  const res = await stmt.execute();
-  if (capped !== undefined && res.rows.length >= capped) {
-    console.warn(`listAttempts truncated at ${capped} rows.`);
+  const promise = stmt.execute().then((res) => {
+    if (capped !== undefined && res.rows.length >= capped) {
+      console.warn(`listAttempts truncated at ${capped} rows.`);
+    }
+    return res.rows.map((r) => ({
+      attemptId: r.attempt_id,
+      drillId: r.drill_id,
+      accountId: r.account_id,
+      path: safeJsonParse<string[]>(r.path, []),
+      simulatedMttrMinutes: Number(r.mttr),
+      score: Number(r.score),
+      band: r.band as Band,
+      mistakesMade: safeJsonParse<string[]>(r.mistakes, []),
+      completedAt: r.completed_at,
+    }));
+  });
+
+  if (invId) {
+    let siteCache = attemptsCache.get(site);
+    if (!siteCache || siteCache.invocationId !== invId) {
+      siteCache = { invocationId: invId, entries: new Map() };
+      attemptsCache.set(site, siteCache);
+    }
+    siteCache.entries.set(exactKey, promise);
+    promise.catch(() => {
+      const curr = attemptsCache.get(site);
+      if (curr?.entries.get(exactKey) === promise) curr.entries.delete(exactKey);
+    });
   }
 
-  return res.rows.map((r) => ({
-    attemptId: r.attempt_id,
-    drillId: r.drill_id,
-    accountId: r.account_id,
-    path: safeJsonParse<string[]>(r.path, []),
-    simulatedMttrMinutes: Number(r.mttr),
-    score: Number(r.score),
-    band: r.band as Band,
-    mistakesMade: safeJsonParse<string[]>(r.mistakes, []),
-    completedAt: r.completed_at,
-  }));
+  return promise;
 }
 
 /** Every real person with stored attempts, dated from their oldest one. Demo players are invented. */
@@ -554,6 +694,7 @@ export async function deleteAttemptsByAccounts(accountIds: string[]): Promise<vo
     .prepare(`DELETE FROM attempts WHERE account_id IN (${accountIds.map(() => '?').join(', ')})`)
     .bindParams(...accountIds)
     .execute();
+  invalidateAttemptsCache();
 }
 
 /** Versions before 13 Dec 2026 saved the assignee of a real incident. Nothing reads that copy. */
@@ -562,6 +703,7 @@ export async function eraseSavedAssignees(): Promise<void> {
   await sql
     .prepare("UPDATE incidents SET resolved_by = '[]' WHERE is_demo = 0 AND resolved_by <> '[]'")
     .execute();
+  invalidateIncidentsCache();
 }
 
 function mapIncidentRow(r: IncidentRow): IncidentMemory {
@@ -597,14 +739,45 @@ export async function getIncident(id: string): Promise<IncidentMemory | null> {
   return mapIncidentRow(res.rows[0]);
 }
 
+function incidentParams(i: IncidentMemory): unknown[] {
+  return [
+    i.id.slice(0, 32),
+    i.jiraIssueKey ? i.jiraIssueKey.slice(0, 32) : null,
+    i.service.slice(0, 100),
+    i.title.slice(0, 300),
+    i.symptoms,
+    i.trap,
+    i.verifiedFix,
+    i.postmortem ?? null,
+    i.runbookRef ? i.runbookRef.slice(0, 200) : null,
+    i.drillId ? i.drillId.slice(0, 16) : null,
+    JSON.stringify(i.resolvedBy ?? []),
+    i.occurredAt,
+    i.isDemo ? 1 : 0,
+  ];
+}
+
 export async function listIncidents(): Promise<IncidentMemory[]> {
   await runMigrations();
-  const res = await sql
+  const invId = currentInvocationId();
+  const site = installationKey();
+  const cached = invId ? incidentsCache.get(site) : undefined;
+  if (invId && cached?.invocationId === invId) {
+    return cached.promise;
+  }
+  const promise = sql
     .prepare<IncidentRow>(
       'SELECT id, jira_key, service, title, symptoms, trap, fix, postmortem, runbook_ref, drill_id, resolved_by, occurred_at, is_demo FROM incidents ORDER BY occurred_at DESC',
     )
-    .execute();
-  return res.rows.map(mapIncidentRow);
+    .execute()
+    .then((res) => res.rows.map(mapIncidentRow));
+  if (invId) {
+    incidentsCache.set(site, { invocationId: invId, promise });
+    promise.catch(() => {
+      if (incidentsCache.get(site)?.promise === promise) incidentsCache.delete(site);
+    });
+  }
+  return promise;
 }
 
 export async function upsertIncident(i: IncidentMemory): Promise<void> {
@@ -627,22 +800,38 @@ export async function upsertIncident(i: IncidentMemory): Promise<void> {
          occurred_at = VALUES(occurred_at),
          is_demo = VALUES(is_demo)`,
     )
-    .bindParams(
-      i.id.slice(0, 32),
-      i.jiraIssueKey ? i.jiraIssueKey.slice(0, 32) : null,
-      i.service.slice(0, 100),
-      i.title.slice(0, 300),
-      i.symptoms,
-      i.trap,
-      i.verifiedFix,
-      i.postmortem ?? null,
-      i.runbookRef ? i.runbookRef.slice(0, 200) : null,
-      i.drillId ? i.drillId.slice(0, 16) : null,
-      JSON.stringify(i.resolvedBy ?? []),
-      i.occurredAt,
-      i.isDemo ? 1 : 0,
-    )
+    .bindParams(...incidentParams(i))
     .execute();
+  invalidateIncidentsCache();
+}
+
+export async function upsertIncidentsBatch(incidents: readonly IncidentMemory[]): Promise<void> {
+  if (incidents.length === 0) return;
+  await runMigrations();
+  const placeholders = incidents.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const params: unknown[] = [];
+  for (const i of incidents) params.push(...incidentParams(i));
+  await sql
+    .prepare(
+      `INSERT INTO incidents (id, jira_key, service, title, symptoms, trap, fix, postmortem, runbook_ref, drill_id, resolved_by, occurred_at, is_demo)
+       VALUES ${placeholders}
+       ON DUPLICATE KEY UPDATE
+         jira_key = VALUES(jira_key),
+         service = VALUES(service),
+         title = VALUES(title),
+         symptoms = VALUES(symptoms),
+         trap = VALUES(trap),
+         fix = VALUES(fix),
+         postmortem = VALUES(postmortem),
+         runbook_ref = VALUES(runbook_ref),
+         drill_id = VALUES(drill_id),
+         resolved_by = VALUES(resolved_by),
+         occurred_at = VALUES(occurred_at),
+         is_demo = VALUES(is_demo)`,
+    )
+    .bindParams(...params)
+    .execute();
+  invalidateIncidentsCache();
 }
 
 export async function hasLiveComment(issueKey: string): Promise<boolean> {
@@ -695,52 +884,90 @@ export async function setSetting(k: string, v: string): Promise<void> {
     )
     .bindParams(k.slice(0, 64), v)
     .execute();
+  invalidateSettingsCache();
+}
+
+export async function setSettingsBatch(entries: readonly [string, string][]): Promise<void> {
+  if (entries.length === 0) return;
+  if (entries.length === 1) {
+    await setSetting(entries[0][0], entries[0][1]);
+    return;
+  }
+  await runMigrations();
+  const placeholders = entries.map(() => '(?, ?)').join(', ');
+  const params: unknown[] = [];
+  for (const [k, v] of entries) params.push(k.slice(0, 64), v);
+  await sql
+    .prepare(
+      `INSERT INTO settings (k, v) VALUES ${placeholders}
+       ON DUPLICATE KEY UPDATE v = VALUES(v)`,
+    )
+    .bindParams(...params)
+    .execute();
+  invalidateSettingsCache();
 }
 
 export async function getAllSettings(): Promise<SettingsMap> {
   const existingSite = await runMigrations();
-  const res = await sql
+  const invId = currentInvocationId();
+  const site = installationKey();
+  const cached = invId ? settingsCache.get(site) : undefined;
+  if (invId && cached?.invocationId === invId) {
+    return cached.promise;
+  }
+  const promise = sql
     .prepare<SettingRow>('SELECT k, v FROM settings')
-    .execute();
-  const map = new Map(res.rows.map((r) => [r.k, r.v]));
+    .execute()
+    .then((res) => {
+      const map = new Map(res.rows.map((r) => [r.k, r.v]));
 
-  const rawProjects = safeJsonParse<unknown>(map.get('commentProjectKeys') ?? '[]', []);
-  const commentProjectKeys = Array.isArray(rawProjects)
-    ? Array.from(
-        new Set(
-          rawProjects
-            .filter((k): k is string => typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/i.test(k.trim()))
-            .map((k) => k.trim().toUpperCase()),
-        ),
-      )
-    : [];
+      const rawProjects = safeJsonParse<unknown>(map.get('commentProjectKeys') ?? '[]', []);
+      const commentProjectKeys = Array.isArray(rawProjects)
+        ? Array.from(
+            new Set(
+              rawProjects
+                .filter((k): k is string => typeof k === 'string' && /^[A-Z][A-Z0-9_]*$/i.test(k.trim()))
+                .map((k) => k.trim().toUpperCase()),
+            ),
+          )
+        : [];
 
-  const parsedThreshold = Number(map.get('matchThreshold'));
-  return {
-    demoMode: map.get('demoMode') === 'true',
-    automaticComments: map.has('automaticComments') ? map.get('automaticComments') === 'true' : existingSite,
-    commentProjectKeys,
-    matchThreshold:
-      Number.isFinite(parsedThreshold) &&
-      parsedThreshold >= 40 &&
-      parsedThreshold <= 90
-        ? parsedThreshold
-        : DEFAULT_SETTINGS.matchThreshold,
-    incidentIssueType:
-      map.get('incidentIssueType') || DEFAULT_SETTINGS.incidentIssueType,
-    incidentLabel: map.get('incidentLabel') || DEFAULT_SETTINGS.incidentLabel,
-    onboarded: map.get('onboarded') === 'true',
-  };
+      const parsedThreshold = Number(map.get('matchThreshold'));
+      return {
+        demoMode: map.get('demoMode') === 'true',
+        automaticComments: map.has('automaticComments') ? map.get('automaticComments') === 'true' : existingSite,
+        commentProjectKeys,
+        matchThreshold:
+          Number.isFinite(parsedThreshold) &&
+          parsedThreshold >= 40 &&
+          parsedThreshold <= 90
+            ? parsedThreshold
+            : DEFAULT_SETTINGS.matchThreshold,
+        incidentIssueType:
+          map.get('incidentIssueType') || DEFAULT_SETTINGS.incidentIssueType,
+        incidentLabel: map.get('incidentLabel') || DEFAULT_SETTINGS.incidentLabel,
+        onboarded: map.get('onboarded') === 'true',
+      };
+    });
+  if (invId) {
+    settingsCache.set(site, { invocationId: invId, promise });
+    promise.catch(() => {
+      if (settingsCache.get(site)?.promise === promise) settingsCache.delete(site);
+    });
+  }
+  return promise;
 }
 
 export async function deleteDemoRows(): Promise<void> {
   await runMigrations();
-  await sql.prepare("DELETE FROM drills WHERE created_by = 'demo'").execute();
-  await sql.prepare('DELETE FROM incidents WHERE is_demo = 1').execute();
-  await sql
-    .prepare("DELETE FROM attempts WHERE attempt_id LIKE 'demo-%'")
-    .execute();
+  await Promise.all([
+    sql.prepare("DELETE FROM drills WHERE created_by = 'demo'").execute(),
+    sql.prepare('DELETE FROM incidents WHERE is_demo = 1').execute(),
+    sql.prepare("DELETE FROM attempts WHERE attempt_id LIKE 'demo-%'").execute(),
+  ]);
   invalidateDrillsCache();
+  invalidateIncidentsCache();
+  invalidateAttemptsCache();
 }
 
 export type TelemetryKind = 'audit' | 'live_mode' | 'mcp' | 'feedback' | 'error';
@@ -924,62 +1151,49 @@ export async function upsertFeedback(rec: FeedbackRecord): Promise<void> {
     .execute();
 }
 
+interface FeedbackAggRow {
+  target_kind: string;
+  target_id: string;
+  upvotes: number | string;
+  downvotes: number | string;
+  outdated_count: number | string;
+  wrong_match_count: number | string;
+  conf_sum: number | string;
+  conf_count: number | string;
+}
+
 export async function listFeedbackSummaries(
   targetKind?: FeedbackTargetKind,
 ): Promise<FeedbackTargetSummary[]> {
   await runMigrations();
+  const baseSelect = `SELECT target_kind, target_id,
+    SUM(CASE WHEN vote > 0 THEN 1 ELSE 0 END) AS upvotes,
+    SUM(CASE WHEN vote <= 0 THEN 1 ELSE 0 END) AS downvotes,
+    SUM(CASE WHEN reason = 'outdated' THEN 1 ELSE 0 END) AS outdated_count,
+    SUM(CASE WHEN reason = 'wrong_match' THEN 1 ELSE 0 END) AS wrong_match_count,
+    SUM(CASE WHEN confidence IS NOT NULL THEN confidence ELSE 0 END) AS conf_sum,
+    SUM(CASE WHEN confidence IS NOT NULL THEN 1 ELSE 0 END) AS conf_count
+    FROM feedback`;
   const query = targetKind
-    ? 'SELECT target_kind, target_id, vote, reason, confidence FROM feedback WHERE target_kind = ?'
-    : 'SELECT target_kind, target_id, vote, reason, confidence FROM feedback';
-  const stmt = sql.prepare<FeedbackRow>(query);
+    ? `${baseSelect} WHERE target_kind = ? GROUP BY target_kind, target_id`
+    : `${baseSelect} GROUP BY target_kind, target_id`;
+  const stmt = sql.prepare<FeedbackAggRow>(query);
   if (targetKind) stmt.bindParams(targetKind);
   const res = await stmt.execute();
 
-  const grouped = new Map<
-    string,
-    {
-      targetKind: FeedbackTargetKind;
-      targetId: string;
-      upvotes: number;
-      downvotes: number;
-      outdatedCount: number;
-      wrongMatchCount: number;
-      confSum: number;
-      confCount: number;
-    }
-  >();
-
-  for (const row of res.rows) {
-    const key = `${row.target_kind}:${row.target_id}`;
-    const entry = grouped.get(key) ?? {
-      targetKind: row.target_kind as FeedbackTargetKind,
-      targetId: row.target_id,
-      upvotes: 0,
-      downvotes: 0,
-      outdatedCount: 0,
-      wrongMatchCount: 0,
-      confSum: 0,
-      confCount: 0,
+  return res.rows.map((r) => {
+    const outdatedCount = Number(r.outdated_count ?? 0);
+    const confCount = Number(r.conf_count ?? 0);
+    const confSum = Number(r.conf_sum ?? 0);
+    return {
+      targetKind: r.target_kind as FeedbackTargetKind,
+      targetId: r.target_id,
+      upvotes: Number(r.upvotes ?? 0),
+      downvotes: Number(r.downvotes ?? 0),
+      outdatedCount,
+      wrongMatchCount: Number(r.wrong_match_count ?? 0),
+      avgConfidence: confCount > 0 ? Math.round((confSum / confCount) * 10) / 10 : null,
+      needsReview: outdatedCount >= 2,
     };
-    if (Number(row.vote) > 0) entry.upvotes += 1;
-    else entry.downvotes += 1;
-    if (row.reason === 'outdated') entry.outdatedCount += 1;
-    if (row.reason === 'wrong_match') entry.wrongMatchCount += 1;
-    if (row.confidence !== null && row.confidence !== undefined && Number.isFinite(Number(row.confidence))) {
-      entry.confSum += Number(row.confidence);
-      entry.confCount += 1;
-    }
-    grouped.set(key, entry);
-  }
-
-  return Array.from(grouped.values()).map((g) => ({
-    targetKind: g.targetKind,
-    targetId: g.targetId,
-    upvotes: g.upvotes,
-    downvotes: g.downvotes,
-    outdatedCount: g.outdatedCount,
-    wrongMatchCount: g.wrongMatchCount,
-    avgConfidence: g.confCount > 0 ? Math.round((g.confSum / g.confCount) * 10) / 10 : null,
-    needsReview: g.outdatedCount >= 2,
-  }));
+  });
 }

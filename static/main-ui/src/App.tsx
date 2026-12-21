@@ -1,10 +1,13 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
-import { enableJiraTheme, getContextInfo } from './lib/api';
+import { enableJiraTheme, getFastContextInfo } from './lib/api';
 import type { ContextInfo } from './lib/types';
-import { IssuePanel } from './panel/IssuePanel';
 
-// Keep jira:issuePanel featherweight: only download ProjectApp (motion, video, library) on project pages.
+// Lazy-load both entry views so the root bundle stays tiny (~10 KB) and downloads
+// only the active Jira module (project page vs issue panel).
 const ProjectApp = lazy(() => import('./ProjectApp'));
+const IssuePanel = lazy(() =>
+  import('./panel/IssuePanel').then((mod) => ({ default: mod.IssuePanel })),
+);
 
 export function App() {
   const [ctx, setCtx] = useState<ContextInfo | null>(null);
@@ -15,7 +18,7 @@ export function App() {
     void enableJiraTheme();
     (async () => {
       try {
-        const info = await getContextInfo();
+        const info = await getFastContextInfo();
         if (!current) return;
         setCtx(info);
       } catch (err) {
@@ -62,7 +65,15 @@ export function App() {
     return (
       <main>
         <h1 className="fd-sr-only">FireDrill</h1>
-        <IssuePanel issueKey={ctx.issueKey ?? 'UNKNOWN'} />
+        <Suspense
+          fallback={
+            <div className="fd-app" style={{ padding: 12 }}>
+              <div className="fd-skeleton" style={{ height: 92 }} />
+            </div>
+          }
+        >
+          <IssuePanel issueKey={ctx.issueKey ?? 'UNKNOWN'} />
+        </Suspense>
       </main>
     );
   }

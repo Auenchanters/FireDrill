@@ -1,4 +1,4 @@
-import { sampleSource, requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
+import { filterVisibleDrills, readablePages, sampleSource, requireAdmin, visibleDrill as getDrill, visibleDrills as listDrills } from '../services/access';
 import { getAppContext } from '@forge/api';
 import Resolver from '@forge/resolver';
 import { buildAnalyticsBundle } from '../shared/analytics';
@@ -18,10 +18,12 @@ import type {
 import {
   getAllSettings,
   listAttempts,
+  listDrills as listRawDrills,
   listFeedbackSummaries,
   listTelemetryEvents,
   changeDrillStatus,
   setSetting,
+  setSettingsBatch,
   upsertFeedback,
   type FeedbackReason,
   type FeedbackTargetKind,
@@ -134,6 +136,102 @@ resolver.define('getContextInfo', async ({ context }) => {
   };
 });
 
+// Single-hop Project Page bootstrap: loads settings + visible drills in one FaaS invocation
+// with parallel SQL/Jira reads and zero redundant round-trips.
+resolver.define('getProjectBootstrap', async () => {
+  const [settings, issueTypes, canManage, rawDrills] = await Promise.all([
+    getAllSettings(),
+    getSiteIssueTypes('asUser'),
+    isJiraAdmin(),
+    listRawDrills(),
+  ]);
+  const drills = await filterVisibleDrills(rawDrills, settings.demoMode);
+  const targetLower = settings.incidentIssueType.trim().toLowerCase();
+  const issueTypeExists = issueTypes.some(
+    (t) => t.trim().toLowerCase() === targetLower,
+  );
+  return {
+    settings: {
+      ...settings,
+      canManage,
+      issueTypeExists,
+      availableIssueTypes: issueTypes,
+      appId: extractAppId(),
+    },
+    drills,
+  };
+});
+
+// Single-hop Issue Panel bootstrap: loads settings, match explanations, and linked postmortem
+// page IDs in one FaaS invocation (replacing 4 separate round-trips on issue open).
+resolver.define('getIssuePanelData', async ({ payload }) => {
+  const { issueKey } = (payload ?? {}) as { issueKey?: string };
+  const [settings, issueTypes, canManage, issue] = await Promise.all([
+    getAllSettings(),
+    getSiteIssueTypes('asUser'),
+    isJiraAdmin(),
+    validIssueKey(issueKey) ? getJiraIssue(issueKey, 'asUser') : Promise.resolve(null),
+  ]);
+  const targetLower = settings.incidentIssueType.trim().toLowerCase();
+  const issueTypeExists = issueTypes.some(
+    (t) => t.trim().toLowerCase() === targetLower,
+  );
+  const uiSettings = {
+    ...settings,
+    canManage,
+    issueTypeExists,
+    availableIssueTypes: issueTypes,
+    appId: extractAppId(),
+  };
+
+  if (!issue || !validIssueKey(issueKey) || !isIncident(issue, settings)) {
+    return {
+      settings: uiSettings,
+      match: { matches: [], isIncident: false, isResolved: false },
+      linkedPages: {} as Record<string, string>,
+    };
+  }
+
+  const summary = issue.fields?.summary ?? '';
+  const desc = adfToText(issue.fields?.description);
+  const symptom = capSymptomText(`${summary}\n${desc}`.trim());
+  const firstComponent = issue.fields?.components?.[0]?.name?.trim();
+  const memory = (await listMergedIncidents('asUser')).filter(
+    (inc) => !inc.isDemo && inc.id.toUpperCase() !== issueKey.toUpperCase() && inc.jiraIssueKey?.toUpperCase() !== issueKey.toUpperCase(),
+  );
+  const explanations = explainMatches(symptom, memory, {
+    ...(firstComponent ? { service: firstComponent } : {}),
+    limit: 3,
+  });
+  const matches = explanations.map((e) => e.result);
+
+  const linkedPages: Record<string, string> = {};
+  const matchedDrillIds = new Set(matches.flatMap((m) => (m.drillId ? [m.drillId] : [])));
+  if (matchedDrillIds.size > 0 && isJudgeEdition()) {
+    // Reuse the invocation-cached drills and Confluence page-ACL cache (zero extra Jira search).
+    const candidates = (await listRawDrills({ status: 'published' })).filter(
+      (d) => matchedDrillIds.has(d.drillId) && Boolean(d.sourcePageId),
+    );
+    if (candidates.length > 0) {
+      const readable = await readablePages(candidates, true);
+      for (const d of readable) {
+        if (d.sourcePageId) linkedPages[d.drillId] = d.sourcePageId;
+      }
+    }
+  }
+
+  return {
+    settings: uiSettings,
+    match: {
+      matches,
+      ...(explanations.length > 0 ? { explanations } : {}),
+      isIncident: true,
+      isResolved: issue.fields?.status?.statusCategory?.key === 'done',
+    },
+    linkedPages,
+  };
+});
+
 // Policy (SECURITY.md): non-admins may list and preview source-checked published and draft
 // drills; retired drills are strictly admin-only.
 resolver.define('listDrills', async ({ payload }) => {
@@ -160,9 +258,12 @@ resolver.define('getDrill', async ({ payload }) => {
 resolver.define('resolveSource', async ({ payload }) => {
   const p = (payload ?? {}) as { kind?: string; issueKey?: string; drillId?: string };
   if (p.kind === 'issue' && validIssueKey(p.issueKey)) {
-    const issue = await getJiraIssue(p.issueKey, 'asUser');
+    const [issue, settings] = await Promise.all([
+      getJiraIssue(p.issueKey, 'asUser', 'issuetype,labels'),
+      getAllSettings(),
+    ]);
     if (!issue || issue.key.toUpperCase() !== p.issueKey.toUpperCase() ||
-        !isIncident(issue, await getAllSettings())) return null;
+        !isIncident(issue, settings)) return null;
     return { kind: 'issue', id: issue.key };
   }
   if (!isJudgeEdition() || (p.kind !== 'runbook' && p.kind !== 'postmortem')) return null;
@@ -518,23 +619,25 @@ resolver.define('submitFeedback', async ({ payload, context }) => {
   );
   const feedbackId = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 36);
 
-  await upsertFeedback({
-    feedbackId,
-    targetKind,
-    targetId,
-    vote: p.vote,
-    reason: p.reason as FeedbackReason,
-    confidence,
-    actorHash,
-    createdAt: new Date().toISOString(),
-  });
-  await logEvent({
-    kind: 'feedback',
-    action: `${targetKind}:${p.reason}`,
-    outcome: 'ok',
-    accountId: context.accountId,
-    targetRef: targetId,
-  });
+  await Promise.all([
+    upsertFeedback({
+      feedbackId,
+      targetKind,
+      targetId,
+      vote: p.vote,
+      reason: p.reason as FeedbackReason,
+      confidence,
+      actorHash,
+      createdAt: new Date().toISOString(),
+    }),
+    logEvent({
+      kind: 'feedback',
+      action: `${targetKind}:${p.reason}`,
+      outcome: 'ok',
+      accountId: context.accountId,
+      targetRef: targetId,
+    }),
+  ]);
 
   const summaries = await listFeedbackSummaries(targetKind);
   const summary = summaries.find((s) => s.targetId === targetId) ?? null;
@@ -623,25 +726,34 @@ resolver.define('saveSettings', async ({ payload, context }) => {
     }
     normalizedProjects = Array.from(new Set(keys));
   }
-  // Disable before applying criteria. Enable only when the other writes succeed.
+  // Disable before applying criteria. Batch criteria writes into one SQL round-trip,
+  // then enable automatic comments only after the criteria write succeeds.
   if (p.automaticComments === false) await setSetting('automaticComments', 'false');
+  const batch: [string, string][] = [];
   if (normalizedProjects !== undefined) {
-    await setSetting('commentProjectKeys', JSON.stringify(normalizedProjects));
+    batch.push(['commentProjectKeys', JSON.stringify(normalizedProjects)]);
   }
   if (typeof p.matchThreshold === 'number' && Number.isFinite(p.matchThreshold)) {
     const clamped = Math.max(40, Math.min(90, Math.round(p.matchThreshold)));
-    await setSetting('matchThreshold', String(clamped));
+    batch.push(['matchThreshold', String(clamped)]);
   }
   if (typeof p.incidentIssueType === 'string' && p.incidentIssueType.trim()) {
-    await setSetting('incidentIssueType', p.incidentIssueType.trim());
+    batch.push(['incidentIssueType', p.incidentIssueType.trim()]);
   }
   if (typeof p.incidentLabel === 'string' && p.incidentLabel.trim()) {
-    await setSetting('incidentLabel', p.incidentLabel.trim());
+    batch.push(['incidentLabel', p.incidentLabel.trim()]);
+  }
+  if (typeof p.onboarded === 'boolean') {
+    batch.push(['onboarded', String(p.onboarded)]);
+  }
+  if (batch.length > 0) {
+    if (typeof setSettingsBatch === 'function') {
+      await setSettingsBatch(batch);
+    } else {
+      for (const [k, v] of batch) await setSetting(k, v);
+    }
   }
   if (p.automaticComments === true) await setSetting('automaticComments', 'true');
-  if (typeof p.onboarded === 'boolean') {
-    await setSetting('onboarded', String(p.onboarded));
-  }
   await logEvent({
     kind: 'audit',
     action: 'saveSettings',

@@ -69,17 +69,24 @@ export async function listMergedIncidents(
   withdrawnSources: readonly string[] = [],
 ): Promise<IncidentMemory[]> {
   const settings = await getAllSettings();
-  // The current search defines visibility for this caller, even when it returns
-  // nothing after a permission change or a failed Jira request.
-  const jiraIncidents = project
-    ? await searchResolvedIncidents(settings, mode, project)
-    : await searchResolvedIncidents(settings, mode);
-  if (!jiraIncidents.length && !settings.demoMode) return [];
+  // Overlap SQL snapshot/drill reads with the Jira search so SQL latency sits off the critical path.
+  const searchPromise = project
+    ? searchResolvedIncidents(settings, mode, project)
+    : searchResolvedIncidents(settings, mode);
+  const snapshotsPromise = listDbIncidents();
+  const drillsPromise = publishedDrills
+    ? Promise.resolve(publishedDrills)
+    : listDrills({ status: 'published', includeRetired: true });
 
-  const [snapshots, drills] = await Promise.all([
-    listDbIncidents(),
-    publishedDrills ?? listDrills({ status: 'published', includeRetired: true }),
-  ]);
+  const jiraIncidents = await searchPromise;
+  if (!jiraIncidents.length && !settings.demoMode) {
+    // Suppress unhandled rejections if unused parallel reads fail on an empty site.
+    void snapshotsPromise.catch(() => {});
+    void drillsPromise.catch(() => {});
+    return [];
+  }
+
+  const [snapshots, drills] = await Promise.all([snapshotsPromise, drillsPromise]);
   const published = publishedDrillsBySource(publishedDrills
     ? drills
     : await readablePages(drills, mode === 'asUser'));

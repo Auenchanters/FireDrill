@@ -74,7 +74,9 @@ const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F-\u009F\u2028\u2029\u202A-\u202
  */
 export function sanitizeSingleLine(input: string, maxLength?: number): string {
   if (!input) return '';
-  const cleaned = input.replace(CONTROL_AND_BIDI_RE, ' ').replace(/\s+/g, ' ').trim();
+  const cleaned = (hasControlChars(input) ? input.replace(CONTROL_AND_BIDI_RE, ' ') : input)
+    .replace(/\s+/g, ' ')
+    .trim();
   return maxLength !== undefined && cleaned.length > maxLength
     ? cleaned.slice(0, maxLength).trimEnd()
     : cleaned;
@@ -82,15 +84,35 @@ export function sanitizeSingleLine(input: string, maxLength?: number): string {
 
 export function hasControlChars(input: string): boolean {
   if (!input) return false;
-  CONTROL_AND_BIDI_RE.lastIndex = 0;
-  return CONTROL_AND_BIDI_RE.test(input);
+  for (let i = 0; i < input.length; i += 1) {
+    const c = input.charCodeAt(i);
+    if (c <= 0x1f) return true;
+    if (c >= 0x7f && c <= 0x9f) return true;
+    if (c >= 0x2028 && c <= 0x202e) return true;
+    if (c >= 0x2066 && c <= 0x2069) return true;
+  }
+  return false;
 }
 
+// Fast substring guards (mathematically necessary for each corresponding SECRET_RULES regex to match).
+const SECRET_GUARDS: readonly ((s: string) => boolean)[] = [
+  (s) => s.includes('-----BEGIN'),
+  (s) => s.includes('AKIA'),
+  (s) => s.includes('gh') && s.includes('_'),
+  (s) => s.includes('sk-'),
+  (s) => s.includes('xox') && s.includes('-'),
+  (s) => s.includes(' ') || s.includes('\t') || s.includes('\n'),
+  (s) => s.includes('=') || s.includes(':'),
+];
+
 export function redactSecrets(input: string): RedactionResult {
-  if (!input) return { text: input, redactedCount: 0 };
+  // Shortest possible match across all SECRET_RULES is 15 chars (e.g. "secret=12345678").
+  if (!input || input.length < 15) return { text: input, redactedCount: 0 };
   let text = input;
   let redactedCount = 0;
-  for (const rule of SECRET_RULES) {
+  for (let i = 0; i < SECRET_RULES.length; i += 1) {
+    if (!SECRET_GUARDS[i](text)) continue;
+    const rule = SECRET_RULES[i];
     text = text.replace(rule.pattern, (...args: unknown[]) => {
       const match = String(args[0]);
       if (match.includes('[REDACTED:')) return match;
@@ -105,7 +127,7 @@ export function redactSecrets(input: string): RedactionResult {
 }
 
 export function redactEmails(input: string): RedactionResult {
-  if (!input) return { text: input, redactedCount: 0 };
+  if (!input || !input.includes('@')) return { text: input, redactedCount: 0 };
   let redactedCount = 0;
   const text = input.replace(
     /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
@@ -118,7 +140,7 @@ export function redactEmails(input: string): RedactionResult {
 }
 
 export function detectPromptInjectionSignals(input: string): string[] {
-  if (!input) return [];
+  if (!input || input.length < 5) return [];
   const hits: string[] = [];
   for (const rule of INJECTION_RULES) {
     if (rule.pattern.test(input)) hits.push(rule.label);

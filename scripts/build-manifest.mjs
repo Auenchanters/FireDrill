@@ -25,14 +25,17 @@ mkdirSync('src/services', { recursive: true }); // fresh clone: the folder may n
 const search = cfg.isJudgeEdition
   ? `import api, { route } from '@forge/api';
 
-export async function requestPageSearch(cql: string, limit: number, mode: 'asApp' | 'asUser') {
+export async function requestPageSearch(cql: string, limit: number, mode: 'asApp' | 'asUser', includeBody = true) {
   const client = mode === 'asApp' ? api.asApp() : api.asUser();
+  const path = includeBody
+    ? route\`/wiki/rest/api/content/search?cql=\${cql}&limit=\${String(limit)}&expand=body.storage,version\`
+    : route\`/wiki/rest/api/content/search?cql=\${cql}&limit=\${String(limit)}\`;
   return client.requestConfluence(
-    route\`/wiki/rest/api/content/search?cql=\${cql}&limit=\${String(limit)}&expand=body.storage,version\`,
+    path,
     { headers: { Accept: 'application/json' } },
   );
 }`
-  : `export async function requestPageSearch(_cql: string, _limit: number, _mode: 'asApp' | 'asUser'):
+  : `export async function requestPageSearch(_cql: string, _limit: number, _mode: 'asApp' | 'asUser', _includeBody = true):
   Promise<{ ok: boolean; json(): Promise<unknown> } | null> {
   return null;
 }`;

@@ -35,7 +35,7 @@ export async function handler(
 
     const cloudId = typeof context?.cloudId === 'string' ? context.cloudId : undefined;
     const [result] = await loadReadiness(serviceName, cloudId);
-    await logEvent({
+    const logPromise = logEvent({
       kind: 'mcp',
       action: 'find-service-responders',
       outcome: result.responderCount > 0 ? 'hit' : 'miss',
@@ -43,7 +43,9 @@ export async function handler(
       durationMs: Date.now() - started,
     });
     const text = formatRespondersSummary(result);
-    return formatActionOutput(text, result, { untrustedEvidence: true });
+    const output = formatActionOutput(text, result, { untrustedEvidence: true });
+    await logPromise;
+    return output;
   } catch (err) {
     console.error('find-service-responders failed:', err);
     await logEvent({

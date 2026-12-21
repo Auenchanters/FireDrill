@@ -56,12 +56,16 @@ export async function loadIncidentDetails(
   }
   if (!source) return null;
 
-  const [allDrills, saved] = await Promise.all([
+  const [allDrills, saved, linkedUrls] = await Promise.all([
     listDrills({ status: 'published' }),
-    source.isDemo || purpose === 'draft' ? null : getIncident(source.id),
+    source.isDemo || purpose === 'draft' ? Promise.resolve(null) : getIncident(source.id),
+    jiraIssue && isJudgeEdition() ? getLinkedUrls(source.id, 'asUser') : Promise.resolve<string[]>([]),
   ]);
-  const drills = await readablePages(allDrills.filter(d =>
-    d.sourceIncidentId === source.id && sampleSource(d) === source.isDemo));
+  const [drills, page] = await Promise.all([
+    readablePages(allDrills.filter(d =>
+      d.sourceIncidentId === source.id && sampleSource(d) === source.isDemo)),
+    jiraIssue && isJudgeEdition() ? findPostmortemPage(source.id, linkedUrls) : Promise.resolve(null),
+  ]);
   // A replacement must read the current source. The previous publication can supply
   // advice for display, but must never fill missing fields or override a new Services line.
   const incident = purpose === 'draft'
@@ -70,13 +74,9 @@ export async function loadIncidentDetails(
   // The Jira text says what people reported; the Confluence page usually says why it happened.
   let sourcePageId: string | undefined;
   let postmortem = incident.postmortem ?? '';
-  if (jiraIssue && isJudgeEdition()) {
-    const linkedUrls = await getLinkedUrls(source.id, 'asUser');
-    const page = await findPostmortemPage(source.id, linkedUrls);
-    if (page) {
-      sourcePageId = page.id;
-      postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
-    }
+  if (page) {
+    sourcePageId = page.id;
+    postmortem = [postmortem, `Confluence page "${page.title}": ${page.excerpt}`].filter(Boolean).join('\n\n');
   }
 
   // A draft from an unrelated issue can contain service names from its report.
@@ -98,16 +98,19 @@ export async function saveDraftScenario(
   origin?: Pick<IncidentDetails, 'incident' | 'sourcePageId'>,
 ): Promise<DraftOutcome> {
   // The source must still be visible, resolved and of the same origin at save time.
-  const jiraIssue = await getJiraIssue(issueKey, 'asUser');
-  const saved = await getIncident(issueKey);
-  if (origin && jiraIssue && (!isIncident(jiraIssue, await getAllSettings()) ||
+  const [jiraIssue, saved, settings] = await Promise.all([
+    getJiraIssue(issueKey, 'asUser'),
+    getIncident(issueKey),
+    getAllSettings(),
+  ]);
+  if (origin && jiraIssue && (!isIncident(jiraIssue, settings) ||
       jiraIssue.fields?.status?.statusCategory?.key !== 'done')) {
     return { ok: false, errors: ['Select a resolved incident. Move the issue to Done in Jira before drafting.'] };
   }
   if (origin && origin.incident.isDemo !== !jiraIssue) {
     return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
   }
-  if (!jiraIssue && !(saved?.isDemo && saved.id === issueKey && (await getAllSettings()).demoMode)) {
+  if (!jiraIssue && !(saved?.isDemo && saved.id === issueKey && settings.demoMode)) {
     return { ok: false, errors: [`Source incident '${issueKey}' does not exist or you cannot open it in Jira.`] };
   }
 

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { m } from 'motion/react';
 import { mutateScenario } from '@shared/mutator';
 import { isCustomDrill, sampleSource } from '@shared/provenance';
 import { applyChoice, startState } from '@shared/engine';
@@ -383,12 +382,10 @@ export function WarRoom({
         ) : (
           <div className="fd-grid-3">
             {publishedDrills.map((drill, idx) => (
-              <m.div
-                className="wr-picker-card"
+              <div
+                className="wr-picker-card fd-enter-up"
                 key={drill.drillId}
-                initial={{ y: 8 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.18), ease: [0.24, 1, 0.4, 1] }}
+                style={{ animationDelay: `${Math.min(idx * 40, 180)}ms` }}
               >
                 <div>
                   <MiniTopology
@@ -415,7 +412,7 @@ export function WarRoom({
                     <Icon name="arrow" size={15} />
                   </button>
                 </div>
-              </m.div>
+              </div>
             ))}
           </div>
         )}
@@ -631,11 +628,9 @@ export function WarRoom({
                 <div className="fd-skeleton" style={{ height: 48 }} />
               </div>
             ) : currentNode && !playState.resolved ? (
-              <m.div
+              <div
                 key={`${currentNode.nodeId}-${decision}`}
-                initial={{ y: 6 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.22, ease: [0.24, 1, 0.4, 1] }}
+                className="fd-enter-up"
               >
                 {logEntries.length > 0 && (
                   <div className="wr-latest">
@@ -703,7 +698,7 @@ export function WarRoom({
                     ))}
                   </div>
                 )}
-              </m.div>
+              </div>
             ) : null}
 
             <div className="wr-log-label wr-kicker">

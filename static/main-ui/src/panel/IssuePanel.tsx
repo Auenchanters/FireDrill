@@ -5,27 +5,13 @@ import type { MatchExplanation } from '@shared/matcher';
 import type { DrillScenario, MatchResult, ServiceReadiness } from '@shared/types';
 import { Icon } from '../Icon';
 import { SourceLink } from '../SourceLinks';
-import { draftDrillFromIncident, getDrill, getIssueMatch, getReadiness, getSettings, isRunningInForge, submitFeedback } from '../lib/api';
-import { ScoreWaterfall } from '../settings/MatcherLab';
+import { draftDrillFromIncident, getDrill, getIssuePanelData, getReadiness, isRunningInForge, submitFeedback } from '../lib/api';
+import { ScoreWaterfall } from '../lib/ScoreWaterfall';
 
 // Keep the initial jira:issuePanel payload featherweight: load WarRoom (and its lazy BlenderGraph) only on demand.
-const EmbeddedWarRoom = lazy(async () => {
-  const [{ LazyMotion, MotionConfig, domAnimation }, { WarRoom }] = await Promise.all([
-    import('motion/react'),
-    import('../warroom/WarRoom'),
-  ]);
-  return {
-    default: function EmbeddedWarRoomInner(props: React.ComponentProps<typeof WarRoom>) {
-      return (
-        <MotionConfig reducedMotion="user">
-          <LazyMotion features={domAnimation}>
-            <WarRoom {...props} />
-          </LazyMotion>
-        </MotionConfig>
-      );
-    },
-  };
-});
+const EmbeddedWarRoom = lazy(() =>
+  import('../warroom/WarRoom').then((mod) => ({ default: mod.WarRoom })),
+);
 
 function initials(name: string): string {
   const cleaned = name.replace(/\([^)]*\)/g, '').trim();
@@ -77,7 +63,7 @@ interface IssuePanelProps {
 
 export function IssuePanel({ issueKey }: IssuePanelProps) {
   const [exercise, setExercise] = useState<DrillScenario | null>(null);
-  const [linkedPage, setLinkedPage] = useState<string | null>(null);
+  const [linkedPages, setLinkedPages] = useState<Record<string, string>>({});
   const [opening, setOpening] = useState(false);
   const [drillError, setDrillError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -105,7 +91,9 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
     setDrillError(false);
     setError(null);
     try {
-      const [res, settings] = await Promise.all([getIssueMatch({ issueKey }), getSettings().catch(() => null)]);
+      // Single-hop issue panel bootstrap returns match, settings, and linked Confluence pages together.
+      const { match: res, settings, linkedPages: pages } = await getIssuePanelData({ issueKey });
+      setLinkedPages(pages ?? {});
       if (savedDrill) {
         const saved =
           settings?.canManage && res.isIncident
@@ -205,22 +193,7 @@ export function IssuePanel({ issueKey }: IssuePanelProps) {
   }
 
   const relatedId = best?.drillId;
-  useEffect(() => {
-    let current = true;
-    setLinkedPage(null);
-    if (relatedId && !preview && !loading) {
-      void getDrill({ drillId: relatedId })
-        .then((d) => {
-          if (current && d.sourcePageId) setLinkedPage(d.sourcePageId);
-        })
-        .catch(() => {
-          /* The panel can still show the reader's Jira match. */
-        });
-    }
-    return () => {
-      current = false;
-    };
-  }, [relatedId, preview, loading]);
+  const linkedPage = relatedId && !preview ? (linkedPages[relatedId] ?? null) : null;
 
   async function openExercise(drillId: string, expected: DrillScenario['status'] = 'published') {
     setOpening(true);

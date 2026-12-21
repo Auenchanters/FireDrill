@@ -1,5 +1,5 @@
 import type { MatchExplanation, ThresholdPoint } from '@shared/matcher';
-import type { MatchResult } from '@shared/types';
+import type { DrillScenario, MatchResult } from '@shared/types';
 
 export interface ContextInfo {
   moduleKey: string;
@@ -66,4 +66,15 @@ export interface FeedbackSummary {
   wrongMatchCount: number;
   avgConfidence: number | null;
   needsReview: boolean;
+}
+
+export interface ProjectBootstrapResponse {
+  settings: FireDrillSettings;
+  drills: DrillScenario[];
+}
+
+export interface IssuePanelDataResponse {
+  settings: FireDrillSettings;
+  match: IssueMatchResponse;
+  linkedPages: Record<string, string>;
 }

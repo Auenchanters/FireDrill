@@ -3,7 +3,13 @@
 // services). validateScenario still decides if it is legal, and a person still publishes it.
 import { sanitizeSingleLine } from './sanitize';
 import type { DrillChoice, DrillNode, DrillScenario, DrillService, IncidentMemory } from './types';
-import { extraUnsafeAdvice, foldExtraConfusables } from './detect';
+import {
+  deobfuscate,
+  foldExtraConfusables,
+  isPlainAscii,
+  mayHaveShellObfuscation,
+  testExtraUnsafeDeobfuscated,
+} from './detect';
 import { isReservedIdentifier, MAX_SERVICE_NAME_LENGTH } from './validate';
 
 export interface DraftSource {
@@ -233,10 +239,14 @@ const HOMOGLYPHS: Record<string, string> = {
 const HOMOGLYPH_RE = /[\u0391-\u03A5\u03B1-\u03C5\u0405\u0406\u0408\u0410\u0412\u0415\u041A\u041C\u041D\u041E\u0420\u0421\u0422\u0423\u0425\u0430\u0432\u0435\u043A\u043C\u043D\u043E\u0440\u0441\u0442\u0443\u0445\u0455\u0456\u0458]/g;
 
 function foldHomoglyphs(text: string): string {
+  if (isPlainAscii(text)) return text;
   return foldExtraConfusables(text.replace(HOMOGLYPH_RE, (c) => HOMOGLYPHS[c] ?? c));
 }
 
 function normaliseAdviceBase(text: string, keepSpacing = false): string {
+  if (isPlainAscii(text)) {
+    return text.replace(/\s+/g, ' ').trim();
+  }
   const base = foldHomoglyphs(text.normalize('NFKC'));
   const cleaned = keepSpacing ? base.replace(INVISIBLE_CHARS_RE, ' ') : base.replace(INVISIBLE_CHARS_RE, '');
   return cleaned
@@ -249,11 +259,6 @@ function normaliseAdviceBase(text: string, keepSpacing = false): string {
 
 export function normaliseUnsafeAdviceText(text: string): string {
   return normaliseAdviceBase(text).toLowerCase();
-}
-
-/** Removes spacing and punctuation so split keywords like "Dis able" or "Ign.ore" still match. */
-function compactAdvice(text: string): string {
-  return normaliseAdviceBase(text).toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 const COMPACT_UNSAFE_PATTERNS: readonly RegExp[] = [
@@ -310,15 +315,32 @@ const UNSAFE_FIX_PATTERNS: readonly RegExp[] = [
 const CURL_INSECURE_RE =
   /\b[cC][uU][rR][lL]\b[^;|&]*\s(?:-[a-zA-Z]*k|--[iI][nN][sS][eE][cC][uU][rR][eE])\b/;
 
+const CURL_PIPE_AND_RE = /\b(?:curl|wget)\b[^|;&]*&&\s*(?:sudo\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b/;
+const CURL_PIPE_INTERP_RE = /\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:python[0-9.]*|perl|ruby|node)\b/;
+
+function testAdviceVariant(base: string): boolean {
+  const normalised = base.toLowerCase();
+  if ((normalised.includes('curl') || normalised.includes('wget')) &&
+      (CURL_PIPE_AND_RE.test(normalised) || CURL_PIPE_INTERP_RE.test(normalised))) {
+    return true;
+  }
+  const compact = normalised.replace(/[^a-z0-9]+/g, '');
+  if (COMPACT_UNSAFE_PATTERNS.some((re) => re.test(compact))) return true;
+  if (normalised.includes('curl') && CURL_INSECURE_RE.test(base)) return true;
+  return UNSAFE_FIX_PATTERNS.some((re) => re.test(normalised));
+}
+
 export function hasUnsafeFixAdvice(fix: string): boolean {
-  if (extraUnsafeAdvice(fix)) return true;
-  return [normaliseAdviceBase(fix), normaliseAdviceBase(fix, true)].some((base) => {
-    const normalised = base.toLowerCase();
-    if (/\b(?:curl|wget)\b[^|;&]*&&\s*(?:sudo\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b/.test(normalised)) return true;
-    if (/\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:python[0-9.]*|perl|ruby|node)\b/.test(normalised)) return true;
-    if (COMPACT_UNSAFE_PATTERNS.some((re) => re.test(compactAdvice(base)))) return true;
-    return CURL_INSECURE_RE.test(base) || UNSAFE_FIX_PATTERNS.some((re) => re.test(normalised));
-  });
+  const plain = isPlainAscii(fix);
+  const base = normaliseAdviceBase(fix);
+  const deobf = plain && !mayHaveShellObfuscation(fix) ? base.toLowerCase() : deobfuscate(fix);
+  if (testExtraUnsafeDeobfuscated(deobf, fix)) return true;
+  if (testAdviceVariant(base)) return true;
+  if (!plain) {
+    const spaced = normaliseAdviceBase(fix, true);
+    if (spaced !== base && testAdviceVariant(spaced)) return true;
+  }
+  return false;
 }
 
 export function annotateVerifiedFix(fix: string): string {

@@ -16,7 +16,9 @@ import type {
   FireDrillSettings,
   IncidentIssueOption,
   IssueMatchResponse,
+  IssuePanelDataResponse,
   LoadDemoCounts,
+  ProjectBootstrapResponse,
   SimulateMatchResponse,
 } from './types';
 
@@ -45,6 +47,8 @@ function bridge(): Promise<typeof import('@forge/bridge')> {
 
 const RETRYABLE_BOOTSTRAP_RESOLVERS = new Set([
   'getContextInfo',
+  'getProjectBootstrap',
+  'getIssuePanelData',
   'getSettings',
   'listDrills',
   'getReadiness',
@@ -92,8 +96,47 @@ export async function enableJiraTheme(): Promise<void> {
 
 // ===== The 14 frozen resolvers from docs/BLUEPRINT.md section 14, plus draftDrillFromIncident =====
 
+/**
+ * Resolves moduleKey / projectKey / issueKey directly from the local Forge iframe bridge
+ * (~2 ms, zero Lambda FaaS call, zero SQL round-trip), falling back to getContextInfo only
+ * when outside Forge (local preview) or if the bridge context omits moduleKey.
+ */
+export async function getFastContextInfo(): Promise<ContextInfo> {
+  if (isRunningInForge()) {
+    try {
+      const { view } = await bridge();
+      const raw = (await view.getContext()) as {
+        moduleKey?: string;
+        extension?: { issue?: { key?: string }; project?: { key?: string } };
+      };
+      if (typeof raw?.moduleKey === 'string' && raw.moduleKey.length > 0) {
+        return {
+          moduleKey: raw.moduleKey,
+          issueKey: raw.extension?.issue?.key,
+          projectKey: raw.extension?.project?.key,
+          isJudgeEdition: true,
+          demoMode: false,
+        };
+      }
+    } catch {
+      // Fall through to backend getContextInfo if bridge view.getContext is unavailable.
+    }
+  }
+  return getContextInfo();
+}
+
 export function getContextInfo(): Promise<ContextInfo> {
   return callResolver<ContextInfo>('getContextInfo');
+}
+
+export function getProjectBootstrap(): Promise<ProjectBootstrapResponse> {
+  return callResolver<ProjectBootstrapResponse>('getProjectBootstrap');
+}
+
+export function getIssuePanelData(payload: {
+  issueKey: string;
+}): Promise<IssuePanelDataResponse> {
+  return callResolver<IssuePanelDataResponse>('getIssuePanelData', payload);
 }
 
 export function listDrills(

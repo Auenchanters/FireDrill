@@ -7,10 +7,10 @@ import incidentsRaw from '../demo/incidents.json';
 import respondersRaw from '../demo/responders.json';
 import {
   deleteDemoRows,
-  insertAttempt,
+  insertAttemptsBatch,
   setSetting,
-  upsertDrill,
-  upsertIncident,
+  upsertDrillsBatch,
+  upsertIncidentsBatch,
 } from './db';
 
 const DEMO_DRILLS: DrillScenario[] = [
@@ -48,38 +48,30 @@ export async function loadDemo(now: Date = new Date()): Promise<{
   drills: number;
   incidents: number;
 }> {
-  for (const drill of DEMO_DRILLS) {
-    await upsertDrill(drill);
-  }
-  for (const incident of DEMO_INCIDENTS) {
-    await upsertIncident(incident);
-  }
-
   const nowMs = now.getTime();
-  for (const seed of DEMO_ATTEMPT_SEEDS) {
-    const completedAt = new Date(
-      nowMs - seed.daysAgo * 24 * 60 * 60 * 1000,
-    ).toISOString();
-    await insertAttempt({
-      attemptId: seed.attemptId,
-      drillId: seed.drillId,
-      accountId: seed.accountId,
-      path: seed.path,
-      simulatedMttrMinutes: seed.simulatedMttrMinutes,
-      score: seed.score,
-      band: seed.band,
-      mistakesMade: seed.mistakesMade,
-      completedAt,
-    });
-  }
+  const attempts: DrillAttempt[] = DEMO_ATTEMPT_SEEDS.map((seed) => ({
+    attemptId: seed.attemptId,
+    drillId: seed.drillId,
+    accountId: seed.accountId,
+    path: seed.path,
+    simulatedMttrMinutes: seed.simulatedMttrMinutes,
+    score: seed.score,
+    band: seed.band,
+    mistakesMade: seed.mistakesMade,
+    completedAt: new Date(nowMs - seed.daysAgo * 24 * 60 * 60 * 1000).toISOString(),
+  }));
 
+  await Promise.all([
+    upsertDrillsBatch(DEMO_DRILLS),
+    upsertIncidentsBatch(DEMO_INCIDENTS),
+    insertAttemptsBatch(attempts),
+  ]);
   await setSetting('demoMode', 'true');
   return { drills: DEMO_DRILLS.length, incidents: DEMO_INCIDENTS.length };
 }
 
 export async function clearDemo(): Promise<{ ok: boolean }> {
-  await deleteDemoRows();
-  await setSetting('demoMode', 'false');
+  await Promise.all([deleteDemoRows(), setSetting('demoMode', 'false')]);
   return { ok: true };
 }
 

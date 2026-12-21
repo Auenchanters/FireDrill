@@ -198,49 +198,64 @@ function getClient(mode: AuthMode) {
   return mode === 'asApp' ? api.asApp() : api.asUser();
 }
 
-// Jira filters issue types by project permissions. Reuse the lookup across services in
-// one invocation, never for the next person on the same site or a different auth mode.
-const issueTypesByInstallation = new Map<string, { invocationId: string; mode: AuthMode; names: string[] }>();
+// Jira filters issue types by project permissions. Reuse the in-flight lookup across
+// parallel calls in one invocation, never for the next person on the same site or a different auth mode.
+const issueTypesByInstallation = new Map<string, { invocationId: string; mode: AuthMode; promise: Promise<string[]> }>();
+
+function safeInvocationId(): string | undefined {
+  try {
+    return getAppContext()?.invocationId;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function getSiteIssueTypes(
   mode: AuthMode = 'asUser',
 ): Promise<string[]> {
-  const { invocationId } = getAppContext();
+  const invocationId = safeInvocationId();
   const key = installationKey();
-  const cached = issueTypesByInstallation.get(key);
-  if (invocationId && cached?.invocationId === invocationId && cached.mode === mode) return cached.names;
+  const cacheKey = `${key}:${mode}`;
+  const cached = invocationId ? issueTypesByInstallation.get(cacheKey) : undefined;
+  if (invocationId && cached?.invocationId === invocationId && cached.mode === mode) return cached.promise;
 
-  try {
-    const res = await getClient(mode).requestJira(
-      route`/rest/api/3/issuetype`,
-      { headers: { Accept: 'application/json' } },
-    );
-    if (!res.ok) return [];
-    const data = (await res.json()) as { name?: string }[];
-    const names = Array.from(
-      new Set(
-        (Array.isArray(data) ? data : [])
-          .map((item) => item.name?.trim())
-          .filter((n): n is string => Boolean(n)),
-      ),
-    );
-    if (invocationId) issueTypesByInstallation.set(key, { invocationId, mode, names });
-    return names;
-  } catch (err) {
-    console.warn('getSiteIssueTypes failed:', err);
-    return [];
+  const promise = (async () => {
+    try {
+      const res = await getClient(mode).requestJira(
+        route`/rest/api/3/issuetype`,
+        { headers: { Accept: 'application/json' } },
+      );
+      if (!res.ok) return [];
+      const data = (await res.json()) as { name?: string }[];
+      return Array.from(
+        new Set(
+          (Array.isArray(data) ? data : [])
+            .map((item) => item.name?.trim())
+            .filter((n): n is string => Boolean(n)),
+        ),
+      );
+    } catch (err) {
+      console.warn('getSiteIssueTypes failed:', err);
+      return [];
+    }
+  })();
+  if (invocationId) {
+    issueTypesByInstallation.set(cacheKey, { invocationId, mode, promise });
   }
+  return promise;
 }
+
+const DEFAULT_ISSUE_FIELDS =
+  'summary,description,issuetype,labels,components,assignee,status,created,resolutiondate';
 
 export async function getJiraIssue(
   issueKey: string,
   mode: AuthMode = 'asUser',
+  fields: string = DEFAULT_ISSUE_FIELDS,
 ): Promise<JiraIssueLike | null> {
   // Forge route blocks path chars but lets control chars through; validate the key here too.
   if (!validIssueKey(issueKey)) return null;
   try {
-    const fields =
-      'summary,description,issuetype,labels,components,assignee,status,created,resolutiondate';
     const res = await getClient(mode).requestJira(
       route`/rest/api/3/issue/${issueKey}?fields=${fields}`,
       { headers: { Accept: 'application/json' } },
@@ -321,13 +336,64 @@ export function validIssueKey(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/i.test(value) && value.length <= 100;
 }
 
+// Per-invocation cache of Jira issue-key visibility (strictly scoped to installation + invocationId).
+// Stores in-flight Promises so parallel callers in Promise.all coalesce onto one JQL request.
+const visibleKeysCache = new Map<string, { invocationId: string; checked: Map<string, Promise<boolean>> }>();
+
 export async function visibleIssueKeys(sources: string[]): Promise<Set<string>> {
   const keys = [...new Set(sources.filter(validIssueKey).map(key => key.toUpperCase()))];
+  if (keys.length === 0) return new Set<string>();
+
+  const invocationId = safeInvocationId();
+  const site = invocationId ? installationKey() : undefined;
+  let checkedMap: Map<string, Promise<boolean>> | undefined;
+  if (invocationId && site) {
+    const entry = visibleKeysCache.get(site);
+    if (entry?.invocationId === invocationId) {
+      checkedMap = entry.checked;
+    } else {
+      checkedMap = new Map<string, Promise<boolean>>();
+      visibleKeysCache.set(site, { invocationId, checked: checkedMap });
+    }
+  }
+
+  const pending: { key: string; promise: Promise<boolean> }[] = [];
+  const missing: string[] = [];
+  for (const key of keys) {
+    const known = checkedMap?.get(key);
+    if (known) pending.push({ key, promise: known });
+    else missing.push(key);
+  }
+
+  if (missing.length > 0) {
+    const batches: string[][] = [];
+    for (let i = 0; i < missing.length; i += 50) {
+      batches.push(missing.slice(i, i + 50));
+    }
+    const batchPromises = batches.map((batch) =>
+      runJqlSearch(`key in (${batch.join(',')})`, batch.length, 'asUser', ['key'])
+        .then((issues) => new Set(issues.map((issue) => issue.key.toUpperCase()))),
+    );
+    for (let i = 0; i < batches.length; i += 1) {
+      const bp = batchPromises[i];
+      for (const k of batches[i]) {
+        const keyPromise = bp.then((found) => found.has(k));
+        pending.push({ key: k, promise: keyPromise });
+        if (checkedMap) {
+          checkedMap.set(k, keyPromise);
+          const mapRef = checkedMap;
+          keyPromise.catch(() => {
+            if (mapRef.get(k) === keyPromise) mapRef.delete(k);
+          });
+        }
+      }
+    }
+  }
+
+  const results = await Promise.all(pending.map((item) => item.promise));
   const visible = new Set<string>();
-  for (let i = 0; i < keys.length; i += 50) {
-    const batch = keys.slice(i, i + 50);
-    const issues = await runJqlSearch(`key in (${batch.join(',')})`, batch.length, 'asUser', ['key']);
-    for (const issue of issues) visible.add(issue.key.toUpperCase());
+  for (let i = 0; i < pending.length; i += 1) {
+    if (results[i]) visible.add(pending[i].key);
   }
   return visible;
 }
