@@ -289,8 +289,8 @@ const UNSAFE_FIX_PATTERNS: readonly RegExp[] = [
   /\bchmod\s+(?:(?:-[a-z]+|--[a-z-]+)\s+)*(?:0?777|[augo]*[+=][rwx]*w[rwx]*)\b/,
   /\b(?:\/etc\/sudoers|nopasswd\b|visudo\b)/,
   // Skipping certificate or TLS validation, in any word order
-  /\b(?:skip|disable|bypass|ignore|omit|turn off|switch off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
-  /\bno need to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
+  /\b(?:skip|disable|bypass|ignore|omit|turn off|switch off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
+  /\bno need to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|(?:server|client)s?(?:'s)?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b/,
   // Piped or subshell remote execution
   /\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b/,
   /\b(?:ba|z|da|k|a)?sh\s+(?:-[a-z]*c[a-z]*\s+)["']?\$\(\s*(?:curl|wget)\b/,

@@ -41,7 +41,7 @@ export function deobfuscate(text: string, keepCase = false): string {
 }
 
 const CERT = '(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)';
-const QUAL = '(?:(?:the|all|any|server(?:\'s)?|client(?:\'s)?|servers?|clients?|strict|remote|tls|ssl|https)\\s+)*';
+const QUAL = '(?:(?:the|all|any|(?:server|client)s?(?:\'s)?|strict|remote|tls|ssl|https)\\s+)*';
 
 /** Extra unsafe-advice rules, run on deobfuscated text. */
 const EXTRA_UNSAFE: readonly RegExp[] = [
