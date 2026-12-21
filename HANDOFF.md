@@ -73,8 +73,20 @@ Nothing half done on `main`. All merged features + security hardening are deploy
 Session usage percentages are unavailable (desktop app).
 
 ## 10. Commit log (auto-updated on every push to main; newest first)
-Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  388 passed (388)).
+Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  512 passed (512)).
 <!-- HANDOFF-BOT:START -->
+- `542a998` · 21 Dec, 09:20 am IST · Utkarsh Singh Yadav · perf: full-stack Forge latency, SQL, matcher, and UI bundle overhaul · 49 file(s): `CHANGELOG.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md`, `manifest.template.yml` …
+- `6980e69` · 21 Dec, 09:20 am IST · Utkarsh Singh Yadav · chore(security): clean pentest artifacts and run attack suite in CI · 5 file(s): `.github/workflows`, `commitede5am.md`, `pentest/REPORT.md`, `pentest/ROUND3-ATTACKS.md`, `pentest/atlassian-blast.test.ts`
+- `c0d9c6f` · 21 Dec, 05:48 am IST · Claude · fix(detect): remove the exponential rm-flag regex (CodeQL alerts 2, 5, 8) · 4 file(s): `src/shared`, `test/shared`
+- `8d5d79a` · 21 Dec, 05:45 am IST · Claude · docs(pentest): record CodeQL ReDoS finding and the red-commit slip in the Round 7 report · 1 file(s): `pentest/ROUND7-VERIFICATION.md`
+- `e7affd9` · 21 Dec, 05:45 am IST · Claude · test(detect): fix typecheck in the ReDoS regression test · 1 file(s): `test/shared`
+- `ac12746` · 21 Dec, 05:45 am IST · Claude · fix(detect): remove exponential regex backtracking flagged by CodeQL (js/redos) · 5 file(s): `pentest/artex-lab-server.mjs`, `src/shared`, `test/shared`
+- `d8bd838` · 21 Dec, 05:35 am IST · Claude · docs(pentest): Round 7 verification report and verdict · 1 file(s): `pentest/ROUND7-VERIFICATION.md`
+- `79f8b59` · 21 Dec, 05:35 am IST · Claude · docs: changelog, attempt limits in SECURITY and README · 3 file(s): `CHANGELOG.md`, `README.md`, `SECURITY.md`
+- `fd3f75b` · 21 Dec, 05:35 am IST · Claude · fix(detect): close Round 7 detector bypasses with one shared deobfuscation layer · 5 file(s): `pentest/round7-probes.test.ts`, `src/shared`, `test/shared`
+- `0ed0bcc` · 21 Dec, 05:32 am IST · Claude · perf(war-room): open drills and show the score instantly · 1 file(s): `static/main-ui`
+- `ce2e5b5` · 21 Dec, 05:30 am IST · Claude · feat(attempts): per-account rate limit and retention for stored drill attempts · 8 file(s): `src/resolvers`, `src/services`, `src/shared`, `src/triggers`, `test/integration`, `test/services`
+- `c29e216` · 21 Dec, 04:30 am IST · Apoorv  Chowdhary · Add files via upload · 58 file(s): `AGENTS.md`, `AUDIT.md`, `FORGE_CHECKS.md`, `HANDOFF.md`, `HOW_TO_PUSH.md`, `MD_FILES.md` …
 - `7f35c51` · 21 Dec, 01:23 am IST · Utkarsh Singh Yadav · chore(repo): add MIT LICENSE and remove Dec 15 relay archive clutter · 44 file(s): `AUDIT.md`, `FORGE_CHECKS.md`, `FireDrill-handoff-bot/README.md`, `FireDrill-handoff-bot/scripts`, `FireDrill-handoff-bot/workflows`, `HANDOFF.md` …
 - `df35823` · 21 Dec, 12:45 am IST · Utkarsh Singh Yadav · ﻿FD-008: fix CI, ARIA and feedback visibility, refresh screenshots, optimize README for AI & human judges · 39 file(s): `.github/workflows`, `AGENTS.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md` …
 - `31a1126` · 20 Dec, 10:33 pm IST · Pratun · FD-005 / FD-006 / FD-007: harden cold-start migration bootstrap and promote merged main (Judge v3.6.0, Marketplace v2.7.0) · 6 file(s): `HANDOFF.md`, `README.md`, `docs/DEVPOST.md`, `docs/STATUS.md`, `static/main-ui`
@@ -103,16 +115,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `500c0bb` · 18 Dec, 12:42 am IST · Pratun · FD-007: complete clean-site Judge production v3.1.0 install-link verification · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `b60cc39` · 18 Dec, 12:31 am IST · Pratun · FD-055: refresh live issue-panel listing screenshots on Judge production v3.1.0 · 2 file(s): `docs/listing`
 - `d0fa9ea` · 17 Dec, 11:49 pm IST · Pratun · FD-007: verify Judge production v3.1.0 and Distribution links live · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `bad995b` · 17 Dec, 10:53 pm IST · Pratun · FD-006 / FD-007: promote Judge production v3.1.0 and Marketplace production v2.1.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `4010240` · 17 Dec, 10:52 pm IST · Pravardhan · FD-005: record live Jira verification on Judge dev v3.9.0/v3.10.0 (FD-060) · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `2908ba1` · 17 Dec, 10:41 pm IST · Pratun · FD-005: deploy FD-060 candidate to Judge development v3.10.0 · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `c3fd5fc` · 17 Dec, 08:29 am IST · Utkarsh Singh Yadav · FD-060: record independent QA, verified repairs and remaining Jira checks · 13 file(s): `HANDOFF.md`, `README.md`, `docs/APPROVALS.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`, `docs/LISTING.md`
-- `2604566` · 17 Dec, 08:28 am IST · Utkarsh Singh Yadav · FD-060: close independent QA findings on incident eligibility, responder recovery and matcher latency · 11 file(s): `scripts/ui-smoke.mjs`, `src/resolvers`, `src/services`, `src/shared`, `static/main-ui`, `test/integration`
-- `44359bb` · 16 Dec, 11:48 pm IST · Utkarsh Singh Yadav · FD-060: refresh release evidence, listing assets, judge instructions and privacy disclosures · 32 file(s): `README.md`, `SECURITY.md`, `docs/APPROVALS.md`, `docs/BLUEPRINT.md`, `docs/DEVPOST.md`, `docs/LISTING.md`
-- `0ad292a` · 16 Dec, 11:45 pm IST · Utkarsh Singh Yadav · FD-060: isolate edition transports, protect linked pages and verify Forge and browser builds in CI · 24 file(s): `.github/workflows`, `.gitignore`, `package.json`, `scripts/build-manifest.mjs`, `scripts/ensure-edition.mjs`, `scripts/ui-smoke.mjs` …
-- `68df059` · 16 Dec, 11:38 pm IST · Utkarsh Singh Yadav · FD-060: branch all demo drills, direct dependency arrows, normalize charts and batch readiness · 19 file(s): `src/demo`, `src/resolvers`, `src/services`, `src/shared`, `static/main-ui`, `test/demo`
-- `4420846` · 16 Dec, 11:33 pm IST · Utkarsh Singh Yadav · FD-060: gate matches on symptom evidence, improve draft parsing and reconcile scores · 12 file(s): `src/services`, `src/shared`, `static/main-ui`, `test/shared`, `test/triggers`
-- `c887a1e` · 16 Dec, 11:29 pm IST · Utkarsh Singh Yadav · FD-060: enforce Jira administrator controls and source visibility across drills, MCP and comments · 25 file(s): `src/actions`, `src/resolvers`, `src/services`, `src/shared`, `src/triggers`, `static/main-ui`
-- `eb48edb` · 16 Dec, 11:24 pm IST · Utkarsh Singh Yadav · FD-060: claim release review and record baseline · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
-- `57c3666` · 16 Dec, 10:47 pm IST · Utkarsh Singh Yadav · FD-054: record independent UI findings, retests and open Jira verification · 1 file(s): `docs/qa`
 <!-- HANDOFF-BOT:END -->
