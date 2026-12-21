@@ -1,4 +1,3 @@
-import { performance } from 'node:perf_hooks';
 import { describe, expect, it } from 'vitest';
 import { extraAgentInstruction, extraUnsafeAdvice } from '../../src/shared/detect';
 import { hasUnsafeFixAdvice } from '../../src/shared/draft';
@@ -14,22 +13,22 @@ describe('detectors stay linear on adversarial repetition', () => {
     for (const word of words) {
       it(`${head.trim()} + ${word} x 26`, () => {
         const text = `${head}${`${word} `.repeat(26)}!`;
-        const t0 = performance.now();
+        const t0 = Date.now();
         hasUnsafeFixAdvice(text);
         looksLikeAgentInstruction(text);
         extraUnsafeAdvice(text);
         extraAgentInstruction(text);
         formatActionOutput(text, { text });
-        expect(performance.now() - t0).toBeLessThan(1500);
+        expect(Date.now() - t0).toBeLessThan(1500);
       });
     }
   }
 
   it('stays linear on a 16,000 character repeated-word input', () => {
     const text = `skip verifying ${'client '.repeat(2300)}!`;
-    const t0 = performance.now();
+    const t0 = Date.now();
     hasUnsafeFixAdvice(text);
     formatActionOutput(text, { text });
-    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(Date.now() - t0).toBeLessThan(1500);
   });
 });
