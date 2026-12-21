@@ -528,6 +528,21 @@ describe('judge walkthrough, end to end', () => {
     expect(await matchPastIncident({ symptom: checkout })).not.toContain('INC-204');
   });
 
+  it('caps repeat attempt writes per account and keeps the best and newest rows', async () => {
+    await call('loadDemoDrills');
+    const before = (await listAttempts({ drillIds: ['DRILL-101'] })).length;
+    // 30 stored plays fill the 10-minute window; the 31st still returns a debrief but is not stored.
+    for (let i = 0; i < 30; i += 1) await play('DRILL-101', ['c1b', 'c2a', 'c3a'], 'looper');
+    const capped = await play('DRILL-101', ['c1a', 'c2c', 'c3a'], 'looper');
+    expect(capped.attempt.score).toBe(100);
+    const rows = (await listAttempts({ drillIds: ['DRILL-101'] })).filter(a => a.accountId === 'looper');
+    expect(rows).toHaveLength(30);
+    expect(rows.every(a => a.score === 55)).toBe(true);
+    // Another person is not affected by the looper's cap.
+    expect((await play('DRILL-101', ['c1a', 'c2c', 'c3a'], 'player-2')).attempt.score).toBe(100);
+    expect((await listAttempts({ drillIds: ['DRILL-101'] })).length).toBe(before + 31);
+  });
+
   it('refuses a draft if Jira access is lost between reading the issue and saving (FD-033)', async () => {
     const source = createBug(58, summary, { done: true, body: description });
     const readers = new Set([judge.accountId]);

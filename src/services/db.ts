@@ -427,6 +427,64 @@ export async function insertAttemptOnce(a: DrillAttempt): Promise<boolean> {
   );
 }
 
+/** Attempts one account stored at or after `sinceIso` (uses idx_attempts_account). */
+export async function countAttemptsSince(accountId: string, sinceIso: string): Promise<number> {
+  await runMigrations();
+  const res = await sql
+    .prepare<{ n: number | string }>(
+      'SELECT COUNT(*) AS n FROM attempts WHERE account_id = ? AND completed_at >= ?',
+    )
+    .bindParams(accountId.slice(0, 128), sinceIso)
+    .execute();
+  return Number(res.rows[0]?.n ?? 0);
+}
+
+/** Lightweight rows for one account and drill, newest first, for retention pruning. */
+export async function listAttemptRefs(
+  accountId: string,
+  drillId: string,
+  limit = 500,
+): Promise<{ attemptId: string; drillId: string; score: number; completedAt: string }[]> {
+  await runMigrations();
+  const capped = Math.max(1, Math.min(MAX_ATTEMPTS_LIMIT, Math.floor(limit)));
+  const res = await sql
+    .prepare<{ attempt_id: string; drill_id: string; score: number | string; completed_at: string }>(
+      `SELECT attempt_id, drill_id, score, completed_at FROM attempts
+       WHERE account_id = ? AND drill_id = ? ORDER BY completed_at DESC LIMIT ${capped}`,
+    )
+    .bindParams(accountId.slice(0, 128), drillId.slice(0, 16))
+    .execute();
+  return res.rows.map((r) => ({
+    attemptId: r.attempt_id,
+    drillId: r.drill_id,
+    score: Number(r.score),
+    completedAt: r.completed_at,
+  }));
+}
+
+/** Deletes attempts by ID, in batches of 100. Sample-data rows are never touched. */
+export async function deleteAttemptsByIds(attemptIds: string[]): Promise<void> {
+  const ids = attemptIds.filter((id) => typeof id === 'string' && !id.startsWith('demo-'));
+  if (ids.length === 0) return;
+  await runMigrations();
+  for (let i = 0; i < ids.length; i += 100) {
+    const batch = ids.slice(i, i + 100);
+    await sql
+      .prepare(`DELETE FROM attempts WHERE attempt_id IN (${batch.map(() => '?').join(', ')})`)
+      .bindParams(...batch)
+      .execute();
+  }
+}
+
+/** Site-wide retention sweep: deletes real attempts older than `cutoffIso`. */
+export async function pruneAttemptsBefore(cutoffIso: string): Promise<void> {
+  await runMigrations();
+  await sql
+    .prepare("DELETE FROM attempts WHERE completed_at < ? AND attempt_id NOT LIKE 'demo-%'")
+    .bindParams(cutoffIso)
+    .execute();
+}
+
 const MAX_ATTEMPTS_LIMIT = 2000;
 
 export async function listAttempts(filter?: {

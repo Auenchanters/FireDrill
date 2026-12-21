@@ -17,7 +17,6 @@ import type {
 } from '../shared/types';
 import {
   getAllSettings,
-  insertAttemptOnce,
   listAttempts,
   listFeedbackSummaries,
   listTelemetryEvents,
@@ -28,6 +27,7 @@ import {
   type FeedbackTargetKind,
 } from '../services/db';
 import { hashActor, logEvent } from '../services/logger';
+import { recordAttempt } from '../services/attempts';
 import { clearDemo, loadDemo } from '../services/demo';
 import { draftDrillFromIncident, saveCustomScenario } from '../services/drafting';
 import { findConfluencePage } from '../services/confluence';
@@ -244,11 +244,12 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
   // a stored preview would count its reviewer as drilled on Readiness. Store published plays only.
   // A draft may have been published in a different tab during the preview.
   // This flag can only suppress a write, never authorize one.
-  if (drill.status === 'published' && preview !== true) await insertAttemptOnce(attempt);
-
-  const skippedKnowledge = skippedGuidance(drill, replayed);
-
-  const responders = await getRespondersForService(drill.serviceName, {
+  // The write (rate check, insert, retention prune) and the contacts lookup are independent:
+  // run them together so the debrief waits for the slower one, not for both in turn.
+  const store = drill.status === 'published' && preview !== true
+    ? recordAttempt(attempt)
+    : Promise.resolve(null);
+  const lookup = getRespondersForService(drill.serviceName, {
     allowGraph: true,
     cloudId: context.cloudId,
   }).catch(() => {
@@ -256,6 +257,10 @@ resolver.define('finishAttempt', async ({ payload, context }): Promise<Debrief> 
     console.warn('FireDrill: incident contacts unavailable for the drill results.');
     return null;
   });
+  const [, responders] = await Promise.all([store, lookup]);
+
+  const skippedKnowledge = skippedGuidance(drill, replayed);
+
   const whoToAsk = (responders ?? [])
     .filter(r => r.isDemo === sampleSource(drill))
     .map((r) => r.displayName)

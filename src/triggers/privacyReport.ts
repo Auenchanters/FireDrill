@@ -4,9 +4,11 @@ import {
   eraseSavedAssignees,
   getSetting,
   listPlayerAccounts,
+  pruneAttemptsBefore,
   pruneOldTelemetryEvents,
   setSetting,
 } from '../services/db';
+import { retentionCutoff } from '../shared/attemptPolicy';
 
 const LAST_REPORT = 'privacyReportedAt';
 // Atlassian's default cycle. An account must not be reported more often than this.
@@ -15,8 +17,14 @@ const CYCLE_MS = 7 * 24 * 60 * 60 * 1000;
 // Runs daily for each installation and reports once per cycle. A failed run leaves the date
 // alone, so the next day tries again; a new deployment does not cause an early report.
 export async function handler(): Promise<void> {
+  const now = new Date();
+  // Attempt retention runs every day, independent of the weekly privacy report.
+  if (typeof pruneAttemptsBefore === 'function') {
+    await pruneAttemptsBefore(retentionCutoff(now)).catch(() => {
+      console.warn('firedrill-privacy-report: attempt retention sweep skipped.');
+    });
+  }
   try {
-    const now = new Date();
     const last = Date.parse((await getSetting(LAST_REPORT)) ?? '');
     if (now.getTime() - last < CYCLE_MS) return;
 
