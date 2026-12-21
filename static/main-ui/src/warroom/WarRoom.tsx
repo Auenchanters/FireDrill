@@ -3,6 +3,7 @@ import { m } from 'motion/react';
 import { mutateScenario } from '@shared/mutator';
 import { isCustomDrill, sampleSource } from '@shared/provenance';
 import { applyChoice, startState } from '@shared/engine';
+import { scoreAttempt } from '@shared/score';
 import type { Debrief, DrillChoice, DrillScenario, PlayState } from '@shared/types';
 import { finishAttempt, startAttempt } from '../lib/api';
 import { Icon } from '../Icon';
@@ -204,10 +205,23 @@ export function WarRoom({
     setCommittedHypothesis(null);
     setHypothesisRevealed(false);
     setDecisionSeconds(90);
+    // The start state is deterministic (shared engine), so the drill opens instantly.
+    // The server check runs in the background and only matters if access was lost;
+    // finishAttempt replays the full path on the server either way.
+    let local: PlayState | null = null;
+    try {
+      local = startState(drill);
+    } catch {
+      local = null;
+    }
+    if (local) {
+      setPlayState(local);
+      setBusy(false);
+    }
     try {
       const initial = await startAttempt({ drillId: drill.drillId });
       if (startRequestRef.current !== reqId) return;
-      setPlayState(initial);
+      if (!local) setPlayState(initial);
     } catch (err) {
       if (startRequestRef.current !== reqId) return;
       setPlayState(null);
@@ -437,6 +451,15 @@ export function WarRoom({
   const elapsedMin = playState?.clockMinutes ?? 0;
   const targetMin = Math.max(1, selectedDrill.targetMttrMinutes);
   const ratio = elapsedMin / targetMin;
+  // Same deterministic scoring the server replays: shown at once while the debrief loads.
+  let provisional: { score: number; band: string } | null = null;
+  if (playState?.resolved && !debrief && !debriefError && selectedDrill) {
+    try {
+      provisional = scoreAttempt(selectedDrill, playState);
+    } catch {
+      provisional = null;
+    }
+  }
   const fillScale = Math.min(1, Math.max(0.02, ratio));
   const mttrTone = ratio > 1 ? ' over' : ratio >= 0.8 ? ' warn' : '';
 
@@ -580,7 +603,11 @@ export function WarRoom({
                 </button>
               </div>
             ) : (
-              <p className="wr-pending" role="status">Loading drill results…</p>
+              <p className="wr-pending" role="status">
+                {provisional
+                  ? <>Score <strong>{provisional.score}</strong> · {provisional.band}. Saving your result and loading the debrief…</>
+                  : 'Loading drill results…'}
+              </p>
             )}
           </>
         )}
