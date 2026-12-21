@@ -75,6 +75,7 @@ Session usage percentages are unavailable (desktop app).
 ## 10. Commit log (auto-updated on every push to main; newest first)
 Don't edit between the markers by hand; the handoff bot rewrites it. Last run: tests passed (Tests  512 passed (512)).
 <!-- HANDOFF-BOT:START -->
+- `cf106e3` · 21 Dec, 09:24 am IST · Utkarsh Singh Yadav · fix(build): escape YAML double-quoted strings via JSON.stringify (CodeQL alert #1) · 1 file(s): `scripts/build-manifest.mjs`
 - `542a998` · 21 Dec, 09:20 am IST · Utkarsh Singh Yadav · perf: full-stack Forge latency, SQL, matcher, and UI bundle overhaul · 49 file(s): `CHANGELOG.md`, `HANDOFF.md`, `README.md`, `SECURITY.md`, `docs/DEVPOST.md`, `manifest.template.yml` …
 - `6980e69` · 21 Dec, 09:20 am IST · Utkarsh Singh Yadav · chore(security): clean pentest artifacts and run attack suite in CI · 5 file(s): `.github/workflows`, `commitede5am.md`, `pentest/REPORT.md`, `pentest/ROUND3-ATTACKS.md`, `pentest/atlassian-blast.test.ts`
 - `c0d9c6f` · 21 Dec, 05:48 am IST · Claude · fix(detect): remove the exponential rm-flag regex (CodeQL alerts 2, 5, 8) · 4 file(s): `src/shared`, `test/shared`
@@ -114,5 +115,4 @@ Don't edit between the markers by hand; the handoff bot rewrites it. Last run: t
 - `7505e3c` · 18 Dec, 12:56 am IST · Pratun · FD-008: add Prateek N (@N_Prateek) Devpost handle · 1 file(s): `docs/DEVPOST.md`
 - `500c0bb` · 18 Dec, 12:42 am IST · Pratun · FD-007: complete clean-site Judge production v3.1.0 install-link verification · 3 file(s): `HANDOFF.md`, `docs/DEVPOST.md`, `docs/STATUS.md`
 - `b60cc39` · 18 Dec, 12:31 am IST · Pratun · FD-055: refresh live issue-panel listing screenshots on Judge production v3.1.0 · 2 file(s): `docs/listing`
-- `d0fa9ea` · 17 Dec, 11:49 pm IST · Pratun · FD-007: verify Judge production v3.1.0 and Distribution links live · 2 file(s): `HANDOFF.md`, `docs/STATUS.md`
 <!-- HANDOFF-BOT:END -->
