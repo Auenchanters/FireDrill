@@ -168,11 +168,13 @@ Use these for the listing's data questions and the security self-assessment. The
   and a human publishes it.
 - **Personal data reporting:** about once a week the app reports the stored account IDs through Atlassian's privacy
   API (`report:personal-data`) and deletes the attempts of closed accounts.
-- **Deletion:** uninstalling hands deletion to the Forge platform — Atlassian soft-deletes the app's storage,
-  keeps a recoverable copy for a limited period, then destroys it
+- **Retention & deletion:** drill attempts keep the newest 50 per account and drill (plus the best 90-day
+  score), with non-sample attempts older than 365 days pruned daily; local non-PII diagnostics prune after
+  90 days or 5,000 rows. Uninstalling hands full deletion to the Forge platform — Atlassian soft-deletes the
+  app's storage, keeps a recoverable copy for a limited period, then destroys it
   (<https://developer.atlassian.com/platform/forge/storage-reference/hosted-storage-data-lifecycle/>).
   "Remove sample data" in Settings removes the seeded demo content at any time. There is no delete for a single
-  drill, attempt or incident record yet.
+  drill or incident record yet.
 - **MCP:** the MCP server exposes read-only tools, and a site admin must enable external MCP before any
   coding agent can reach it.
 
@@ -199,7 +201,7 @@ The captured screens come from the local preview, so they show FireDrill's own s
 sidebar. Atlassian prefers screenshots that show the app inside its product. Re-take any of them on the live site
 if time allows; the specs and captions above apply unchanged.
 
-## Open items
+## Submission status
 
-- Recapture the panel in Jira after checking its iframe height. The [current preview](qa/shots/11b-member-panel.png) shows the member view.
-- Record current MCP output on the candidate installation. Verify the listing copy and images in Partner Portal before submitting.
+- **Submitted 20 Dec 2026** via Atlassian Partner Portal (`com.auenchanters.firedrill`, Marketplace ID `3864066550`, review ticket [`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503), status: `pending approval`, install links disabled).
+- Monitor `ECOHELP-200503` for any Atlassian Marketplace reviewer questions and push the latest `main` build via `npm run deploy:marketplace` before final lock.

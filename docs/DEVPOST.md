@@ -4,7 +4,7 @@ Copy each section into the matching field on the Devpost form. Early submission 
 Outage figures come from [IMPACT.md](IMPACT.md), everything else from the code or a recorded live check. Don't add a number
 that isn't in one of those.
 
-**Build alignment.** Judge `production` `v3.6.0` (`20 Dec 2026 IST`, ElevenLabs × Blender UI redesign + `FD-062` + `FX-001`–`FX-024` + security hardening `61fec51`) and Marketplace `production` `v2.7.0` (`20 Dec 2026 IST`, off install links; Marketplace review ticket `ECOHELP-200503` submitted on `v2.4.0` build `2004000`) are live (Runs on Atlassian eligible) and aligned with this testing script and the refreshed dark-mode listing captures.
+**Build alignment.** `main` includes the ElevenLabs × Blender UI redesign, `FD-062`, `FX-001`–`FX-024`, Round 1–8 adversarial pentest hardening (`90` attack tests, `0` open CodeQL alerts), and the full-stack performance overhaul (`arm64` / `1024 MB`, single-hop bootstrap, `5.2×` faster matcher, `−52%` gzipped UI bundle). Currently live on Atlassian Forge (20 Dec IST): Judge `production` `v3.6.0` and Marketplace `production` `v2.7.0` (`ECOHELP-200503` submitted on `v2.4.0` build `2004000`, `Runs on Atlassian` eligible). Re-deploy Judge & Marketplace from `main` before final submission lock and update the version numbers above.
 
 ## Before submitting
 
@@ -16,7 +16,8 @@ Anything still unchecked means deleting or changing the text it names.
 - [x] **Confluence (FD-024)** returned a real runbook page (`Runbook payments-ledger`, `ENGS` page `3375391`) and linked postmortem body (`Postmortem PLAT-33512`, `ENGS` page `3506187`). Re-verified live 14 Dec on `one-atlas-lyot.atlassian.net` (Judge `development` `v3.7.0`, no AI): **Turn into drill** on `PLAT-33512` created draft `DRILL-110` for `promo-service` (5/5 green validator ticks; Blast Map `promo-service`, `promo-redis`, `promo-db`, `checkout-api`; zero `forge logs` errors) picking up Confluence-only symptoms (`HTTP 500 on POST /promo/validate`, `promo-redis eviction rate 98%`), trap (`Flushing promo-redis`), and verified fix (`Set PROMO_CACHE_STALE_WHILE_REVALIDATE=true and raise promo-redis maxmemory-policy to volatile-lru.`).
 - [x] **Privacy report** verified live 14 Dec via `forge logs`: `production` logged `2026-12-14T09:02:43.455Z` (`044b83d3-65dd-4407-9f1b-55d542e3e522`) and `development` logged `2026-12-13T19:43:11.626Z` (`99fd6e2d-a671-4bda-b72a-61e5dadc855d`), both reporting `firedrill-privacy-report: 1 reported, 0 closed` with zero errors.
 - [x] **Marketplace** review-ticket link is in ([`ECOHELP-200503`](https://ecosystem.atlassian.net/browse/ECOHELP-200503) · listing `https://marketplace.atlassian.com/apps/3864066550`, submitted 20 Dec IST for free Jira-only `v2.4.0` build `2004000`, `pending approval`, install links disabled).
-- [x] Confirm the test count against CI on the submitted revision (512 core tests across 41 files + 90 adversarial pentest tests across 14 files = 602 Vitest tests on both editions, plus 104 Playwright smoke checks and 24 axe-core WCAG 2.1 AA scans).
+- [x] Confirm the test count against CI on the submitted revision (512 core tests across 41 files + 90 adversarial pentest tests across 14 files = 602 Vitest tests on both editions, plus 104 Playwright smoke checks, 24 axe-core WCAG 2.1 AA scans, 16 Forge AST linters, and 0 open CodeQL alerts).
+- [ ] Re-deploy `main` (`npm run deploy:judge` to production + `npm run deploy:marketplace`) so the live install link runs the Round 1–8 security hardening and `arm64`/`1024 MB` performance build.
 - [ ] The team has read "Inspiration", "Challenges" and "What we learned" and changed anything that isn't how it happened.
 - [ ] Fill every remaining `TODO`.
 
@@ -61,14 +62,17 @@ FireDrill is a flight simulator for on-call engineers, and for the leads who get
 - **Build drills from your own incidents—or from scratch.** Pick a resolved Jira incident and choose **Create draft**
   (fixed deterministic rules read the issue and linked Confluence postmortem with zero AI), or open **Custom Scenario Studio**
   to paste outage notes, edit decisions with live topology validation, and import/export **Drills-as-Code** JSON.
-- **Recall the fix & check pre-flight change risk.** When enabled, a matching real incident prompts a single comment
-  (scoped by threshold and optional project-key allowlist) directing readers to the issue panel. Coding agents connect over
-  OAuth 2.1 to **five read-only MCP tools** (including `check-change-risk`), all framed against prompt injection.
-- **See which services are ready.** Readiness counts listed responders who scored 85+ in the last 90 days alongside
-  **three blame-free Risk Heatmaps** (Coverage Decay, Incident Risk Quadrant, Dependency Fragility & Runbook Footguns),
-  an in-app **Matcher Lab** (Score X-Ray + threshold sweep), and **Diagnostics & Agent Radar**. It never ranks individuals.
+- **Recall the fix & check pre-flight change risk (deployment awareness & issue triage that actually understands what matters).**
+  When enabled, a matching real incident prompts a single comment (scoped by threshold and optional project-key allowlist)
+  directing readers to the issue panel. Coding agents connect over OAuth 2.1 to **five read-only MCP tools** (including
+  `check-change-risk`), all framed against prompt injection.
+- **See which services are ready (connecting work across silos & turning organizational data into a decision).** FireDrill joins
+  Jira incident history, Confluence postmortems/runbooks, and Teamwork Graph responders like **associative memory for your
+  organization**—counting listed responders who scored 85+ in the last 90 days alongside **three blame-free Risk Heatmaps**
+  (Coverage Decay, Incident Risk Quadrant, Dependency Fragility & Runbook Footguns), an in-app **Matcher Lab** (Score X-Ray +
+  threshold sweep), and **Diagnostics & Agent Radar**. It never ranks individuals.
 
-It surfaces the right knowledge at the right moment, so engineers and their coding agents can ship with confidence.
+It is about **surfacing the right knowledge at the right moment**, so engineers and their coding agents can **ship with confidence**.
 
 ## How we built it
 
@@ -97,14 +101,27 @@ and **24 axe-core WCAG 2.1 AA scans**, including end-to-end multi-user walkthrou
   require Jira administrators for site changes, drafting and publication. Permanent comments omit source details.
 - **Things happening at the same moment.** In our tests, three drafts saved at once left only one, and three copies of one
   Jira event posted three comments. Now the database's primary keys decide: every draft is kept and only one comment is posted.
+- **Adversarial security & prompt injection.** Because traps and fixes originate from user-authored Jira/Confluence text, a
+  malicious ticket could try to poison a coding agent over MCP or trigger ReDoS on a huge log. We ran **8 rounds of adversarial
+  red-teaming** (90 automated attack tests), built a shared shell deobfuscator (`src/shared/detect.ts`) with linear ReDoS-free
+  patterns, wrapped every MCP response in `<untrusted_firedrill_data>` boundaries, enforced fail-closed auth on all 25 UI
+  resolvers, added per-account attempt rate limiting (`30/10 min`) and retention, and brought GitHub CodeQL down to **0 open alerts**.
+- **Serverless cold starts and UI waterfalls.** Early profiling showed cold-start TiDB DDL stalls, sequential Forge FaaS
+  bootstrap hops, discarded Confluence HTML bodies on ACL checks, and a heavy UI animation chunk. Upgrading to `arm64` / `1024 MB`,
+  adding a single-read `__migrations` fast path, collapsing UI load into `view.getContext()` + single-hop bootstrap resolvers,
+  dropping Confluence body expansion on ACL checks, optimizing the matcher to integer term IDs, and cutting the UI gzip payload
+  by **52%** made every screen noticeably snappier without leaving Forge.
 
 ## Accomplishments that we're proud of
 
-- The same drill scores 55 if you restart the database first and 100 if you investigate first, and the debrief explains why.
+- The same drill scores 55 if you restart the database first and 100 if you investigate first, and the debrief explains why with a Visual Path-Diff.
 - In a recorded live check with our demo incidents, Claude Code asked FireDrill about a Redis timeout five times. It got the
   right incident, the trap and the fix all five times.
 - Every demo incident, and the sample incident in our testing instructions, becomes a drill that scores 100 played well and
   under 70 if you repeat the wrong move, with no AI involved.
+- **Hardened & fast end-to-end:** **602 Vitest tests** (`512` core + `90` adversarial pentest on both editions), **104 Playwright smoke checks**,
+  **24 WCAG 2.1 AA axe-core scans (0 violations)**, **0 open CodeQL alerts**, `1.4 ms` matching across 1,004 incidents (**5.2× faster**,
+  `100%` top-1, `0/16` false matches), **6.2× faster** demo seeding, and a **52% lighter** gzipped UI bundle (`0 KB` motion JS).
 - FireDrill tells Atlassian which account IDs it stores and deletes the attempts of closed accounts.
 - We cleared the demo data on a fresh site, wrote a new incident in Jira, played the drill built from it (score `100`), and saw Live Mode automatically warn on the follow-up incident.
 
@@ -175,6 +192,10 @@ To see FireDrill remember it, create one more issue in the **same project**, lab
 `search-api: Search results empty after index rebuild (EmptyIndexError)`. If enabled, the comment should direct you to the issue panel.
 Open the panel to see your first issue and your published drill.
 
-**4. Optional: connect a coding agent.** Turn on external MCP access for FireDrill in Atlassian Administration, copy the
-address from FireDrill's **Settings** tab and add it to Claude Code. Step-by-step guide:
+**4. Optional: explore Heatmaps, Scenario Studio & Matcher Lab (1 minute).**
+- Open **Readiness → Risk heatmaps** to view Coverage Decay, the Incident Risk Quadrant, and Shared-Dependency Fragility.
+- Open **Drill library → Build custom drill** to paste outage notes or edit topology/decisions with live validation and JSON import/export.
+- Open **Settings → Matcher lab** to dry-run any error log with Score X-Ray and threshold sweep without writing to Jira, and expand **Diagnostics & agent radar** for MCP hit rates and audit logs.
+
+**5. Optional: connect a coding agent (MCP).** Turn on external MCP access for all five read-only tools (`match-past-incident`, `check-change-risk`, `get-verified-runbook`, `find-service-responders`, `get-service-readiness`) in Atlassian Administration, copy the address from FireDrill's **Settings** tab and add it to Claude Code or Cursor. Step-by-step guide:
 https://github.com/Auenchanters/FireDrill/blob/main/docs/MCP.md

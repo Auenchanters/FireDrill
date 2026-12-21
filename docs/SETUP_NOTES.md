@@ -49,7 +49,7 @@ External MCP access is **off by default** on every site for security:
 
 1. Sign in as a **site or organization admin** and open **Atlassian Administration** → **Apps** → **Sites** → **`<your-site>`** → **Connected apps**.
 2. Select **FireDrill** and turn on **Expose tools via external MCP endpoint**.
-3. Enable all four read-only tools (`match-past-incident`, `get-verified-runbook`, `find-service-responders`, `get-service-readiness`).
+3. Enable all five read-only tools (`match-past-incident`, `check-change-risk`, `get-verified-runbook`, `find-service-responders`, `get-service-readiness`).
 4. Copy the MCP URL from FireDrill's **Settings** tab (`https://mcp.atlassian.com/forge/f3be7939-4a5e-4b32-a692-a221f60ea409`) and connect your coding agent over OAuth 2.1. Full step-by-step instructions are in [MCP.md](MCP.md).
 
 ## 7. Two-user checks on a developer site (FD-025 and FD-033)

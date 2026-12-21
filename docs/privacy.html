@@ -62,7 +62,7 @@
   <body>
     <main>
       <h1>FireDrill — Privacy Policy</h1>
-      <p class="meta">Last updated 20 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
+      <p class="meta">Last updated 21 December 2026 · FireDrill is an Atlassian Forge app for Jira, published by Auenchanters.</p>
 
       <div class="card">
         <p>
@@ -87,7 +87,8 @@
         <tr>
           <th>Drill attempts</th>
           <td>Which drill was played, the Atlassian account ID of the player, the choices made, the simulated
-            time taken, the score and band, which mistakes were hit, and when it finished. Draft previews do not create practice records.</td>
+            time taken, the score and band, which mistakes were hit, and when it finished. Draft previews do not create practice records.
+            To prevent storage abuse, each account can store at most 30 attempts per rolling 10 minutes (the debrief still renders above the cap).</td>
         </tr>
         <tr>
           <th>Incident memory</th>
@@ -187,13 +188,16 @@
 
       <h2>Keeping and deleting data</h2>
       <ul>
-        <li>Apart from the closed accounts below, FireDrill keeps drills, attempts and incident memory until you uninstall
-          the app. It does not yet have a
-          way to delete a single drill, attempt or incident record.</li>
+        <li><strong>Drills and incident memory:</strong> FireDrill keeps drills and incident records until you retire or uninstall
+          the app. It does not yet have a way to delete a single drill or incident record individually.</li>
+        <li><strong>Drill attempt retention:</strong> per account and drill, FireDrill keeps the newest 50 attempts plus the highest
+          score inside the 90-day readiness window. A daily scheduled trigger deletes non-sample attempts older than 365 days.</li>
         <li><strong>Closed Atlassian accounts:</strong> about once a week FireDrill tells Atlassian which players'
           account IDs it holds and how old the records are, as Atlassian requires. If Atlassian says an account has
           been closed, FireDrill deletes that person's drill attempts. This does not change names written in drill
           or issue text.</li>
+        <li><strong>Operational diagnostics &amp; feedback:</strong> non-PII telemetry events and votes stay in Forge SQL and
+          prune automatically after 90 days or 5,000 rows.</li>
         <li><strong>Uninstalling</strong> FireDrill ends our access to your data and hands its deletion to the
           Forge platform: Atlassian soft-deletes the app's storage, keeps a recoverable copy for a limited
           period so an accidental uninstall can be reversed, and then destroys it. See

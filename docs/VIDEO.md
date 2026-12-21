@@ -5,15 +5,12 @@
 Original shooting script (BLUEPRINT section 27: hard limit 5:00, 1080p+, public on YouTube, with captions).
 Numbers come only from `docs/IMPACT.md` or from the app on screen.
 
-## Before recording
-- [ ] Record the build that judges will install, on the team site, at 125% zoom, with notifications off.
-- [ ] Use a clean developer project. Before scene 6, enable **Post automatic Jira comments** at 60/100 in Settings and save.
-- [ ] Have one **real Jira incident** resolved and labelled `incident` for scene 4. Use the search example in the
-      [README](../README.md#turn-your-own-incident-into-a-drill).
-- [ ] Connect Claude Code to FireDrill first ([guide](MCP.md)). Don't show the login, tokens or personal email addresses.
-- [ ] Teamwork Graph (V7): if a live lookup has returned a real person, use version A in scene 7. If not, use version B and
-      don't show the Teamwork Graph bonus title.
-- [ ] The demo people are invented. Keep "(demo)" visible next to their names.
+## Pre-recording checklist (archived — 3:24 cut published 20 Dec)
+- [x] Recorded the Judge build at clean zoom with notifications off.
+- [x] Used a clean developer project with synthetic issues (no customer data).
+- [x] Recorded the real Jira incident → draft → publish → follow-up match flow.
+- [x] Recorded external MCP without exposing login tokens or personal email addresses.
+- [x] Kept "(demo)" visible on invented sample responders.
 
 ## Script
 
@@ -89,9 +86,9 @@ Marketplace review ticket, with personal details hidden, then the logo.
 
 Say the Marketplace line only after the submission is in.
 
-## After recording
-- [ ] Under 5:00, public, and it plays in a private browser window.
-- [ ] Captions checked by hand: FireDrill, Redis, checkout-api, RETRY_JITTER.
-- [ ] Every score and match on screen came from the app.
-- [ ] No tokens, email addresses or customer data in any frame.
-- [ ] The app judges install behaves as the video shows.
+## Final pre-submission spot-check (human review before 22 Dec)
+- [x] Under 5:00 (`3:24`), uploaded public on YouTube (verified via YouTube oEmbed).
+- [ ] Play in an incognito browser window and verify captions spell `FireDrill`, `Redis`, `checkout-api`, and `RETRY_JITTER` accurately.
+- [ ] Confirm no copyrighted music, unauthorized trademarks, tokens, or personal email addresses appear in any frame.
+- [ ] Confirm all 3 claimed bonus prizes (MCP, Teamwork Graph, Marketplace `ECOHELP-200503`) are clearly shown.
+- [ ] Confirm the re-deployed Judge install link behaves as shown in the video.
