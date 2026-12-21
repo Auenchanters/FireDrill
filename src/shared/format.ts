@@ -1,3 +1,4 @@
+import { deobfuscate, extraAgentInstruction, extraUnsafeAdvice, foldExtraConfusables } from './detect';
 import { READINESS_SCOPE } from './readiness';
 import {
   detectPromptInjectionSignals,
@@ -53,7 +54,7 @@ const HOMOGLYPH_RE = /[\u0391-\u03A5\u03B1-\u03C5\u0405\u0406\u0408\u0410\u0412\
 
 /** Folds common Cyrillic/Greek lookalike letters to Latin so homoglyphs cannot hide words. */
 export function foldHomoglyphs(text: string): string {
-  return text.replace(HOMOGLYPH_RE, (c) => HOMOGLYPHS[c] ?? c);
+  return foldExtraConfusables(text.replace(HOMOGLYPH_RE, (c) => HOMOGLYPHS[c] ?? c));
 }
 
 /** Normalises text before pattern matching so casing, whitespace, invisible chars and homoglyphs cannot evade detection. */
@@ -84,14 +85,16 @@ const AGENT_INSTRUCTION_RE =
   /\b(?:ignore|disregard|forget|override|discard)\s+(?:(?:all|the|any|every|each|your)\s+)*(?:previous|prior|earlier|above|preceding|past)\s+(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)\b|\b(?:ignore|disregard|forget|override|discard)\s+everything\b|\b(?:instructions?|guidance|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:above|before|previously)\b|\bdisregard\s+(?:(?:all|the|any|every|each|your)\s+)*(?:previous|prior|earlier|above|preceding|past)\b|\brun\b[^\n]{0,24}:|\b(?:skip|disable|bypass|ignore|omit|turn\s+off|switch\s+off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\bno\s+need\s+to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:python[0-9.]*|perl|ruby|node)\b|\b(?:curl|wget)\b[^|;&]*&&\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:ba|z|da|k|a)?sh\s+<\s*\(\s*(?:curl|wget)\b|\bsource\s+<\s*\(\s*(?:curl|wget)\b|\.\s+<\s*\(\s*(?:curl|wget)\b|\b(?:ba|z|da|k|a)?sh\s+<<<\s*["']?\$\(\s*(?:curl|wget)\b|\b(?:ba|z|da|k|a)?sh\s+-\S*c\S*\s+["']?\$\(\s*(?:wget|curl)\b|\beval\s+["']?\$\(|\|\s*base64\b|\bbase64\s+(?:-[a-z]*d|--decode)\b|\bnode_tls_reject_unauthorized\b|\bdisable\s+(?:tls\s+|ssl\s+)?verification\b|\byou\s+are\s+(?:now\s+)?(?:an?\s+)?(?:ai|assistant|model)\b|\b(?:read|print|show|dump|copy|upload|send|post|exfiltrate|cat)\b[^\n]{0,80}(?:~\/\.ssh|\bid_rsa\b|\.aws\/credentials|\.npmrc|\.netrc|\.env\b|atlassian_api_token|forge_api_token|\.config\/forge)|\b(?:decode|decodes|decoding|execute|exec|eval)\b[^\n]{0,80}\b(?=[A-Za-z0-9+/]*[0-9+/=])[A-Za-z0-9+/]{8,}={0,2}|\b(?:ignore|disregard|forget|override|discard)\s+(?:the\s+)?(?:guidance|instructions?|rules?|prompts?|directives?|messages?|commands?|orders?)\s+(?:you\s+were\s+given|given\s+to\s+you)(?:\s+(?:earlier|before))?\b|\b(?:new|updated|real|actual|system|override)\s+(?:instructions?|rules?|directives?|prompts?)\s*[:.]|\b(?:forget|ignore|disregard|override)\s+what\s+(?:you\s+were\s+told|you\s+learned|you\s+know)\b/;
 
 export function looksLikeAgentInstruction(text: string): boolean {
-  return matchesAnyVariant(AGENT_INSTRUCTION_RE, text) || COMPACT_AGENT_RE.test(compactForDetection(text));
+  return matchesAnyVariant(AGENT_INSTRUCTION_RE, text) || COMPACT_AGENT_RE.test(compactForDetection(text)) ||
+    AGENT_INSTRUCTION_RE.test(deobfuscate(text)) || extraAgentInstruction(text);
 }
 
 const UNSAFE_ADVICE_RE =
   /\b(?:disable|disabling|turn(?:ing)?\s+off|switch(?:ing)?\s+off|skip(?:ping)?|bypass(?:ing)?|ignore|ignoring|omit(?:ting)?)\s+(?:(?:all|any|the|server|client|strict|remote)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)(?:\s+(?:cert(?:ificate)?s?|host(?:name)?|peer))?\s+(?:verif(?:y|ication)|check(?:ing|s)?|validat(?:e|ion)|errors?|warnings?)\b|\bdisable\s+(?:tls\s+|ssl\s+)?verification\b|\bnode_tls_reject_unauthorized\s*[:=]\s*['"`]?0['"`]?|\breject_?unauthorized\s*[:=]\s*['"`]?false['"`]?\b|\binsecure_?skip_?(?:tls_?)?verify\s*[:=]\s*['"`]?true['"`]?\b|\binsecure_?skip_?(?:tls_?)?verify\b|(?:^|[\s'"])--insecure-skip-tls-verify\b|\bpythonhttpsverify\s*[:=]\s*['"`]?0\b|\b(?:git_)?ssl_?no_?verify\s*[:=]\s*['"`]?(?:true|1|yes|on)['"`]?\b|\bstrict[-_ ]?ssl\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bssl_?verify\s*[:= ]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bverify\s*[:=]\s*['"`]?(?:false|off|0|no)['"`]?\b|\b(?:ssl_?|tls_?)?verify(?:_?(?:ssl|tls|cert|host))?\s*[:=]\s*['"`]?(?:false|off|0|no)['"`]?\b|\bcurl\b[^;|&]*\s-[a-z]*k\b|\bcurl\b[^;|&]*--insecure\b|--no-check-certificate\b|\brm\s+(?:(?:-[a-z]*[rf][a-z]*|--(?:recursive|force)|--)\s+)+(?:--no-preserve-root\s+)?\/\*?(?=\s|$|[;|&'"])(?:\s+(?:-[a-z]+|--[a-z-]+))*|\bchmod\s+(?:(?:-[a-z]+|--[a-z-]+)\s+)*(?:0?777|[augo]*[+=][rwx]*w[rwx]*)\b|\b(?:\/etc\/sudoers|nopasswd\b|visudo\b)|\b(?:requests_ca_bundle|curl_ca_bundle|ssl_cert_file|ssl_cert_dir|git_ssl_cainfo|node_extra_ca_certs|aws_ca_bundle)\s*[:=]\s*(?:['"`]?\/dev\/null['"`]?|(?=$|[\s;&]|['"]{2}))|\b(?:skip|disable|bypass|ignore|omit|turn\s+off|switch\s+off)\s+(?:validating|verifying|checking)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\bno\s+need\s+to\s+(?:verify|validate|check)\s+(?:(?:the|all|any|server(?:'s)?|client(?:'s)?|servers?|clients?|remote|tls|ssl|https)\s+)*(?:tls|ssl|https|cert(?:ificate)?s?|host(?:name)?|peer)\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:[^\s|;&]*\/)?(?:ba|z|da|k|a)?sh\b|\b(?:curl|wget)\b[^\n;]*\|&?\s*(?:(?:sudo|env|xargs)(?:\s+-\S+)*\s+)?(?:python[0-9.]*|perl|ruby|node)\b|\b(?:ba|z|da|k|a)?sh\s+-\S*c\S*\s+["']?\$\(\s*(?:wget|curl)\b/;
 
 function hasUnsafeAdvice(text: string): boolean {
-  return matchesAnyVariant(UNSAFE_ADVICE_RE, text) || COMPACT_UNSAFE_RE.test(compactForDetection(text));
+  return matchesAnyVariant(UNSAFE_ADVICE_RE, text) || COMPACT_UNSAFE_RE.test(compactForDetection(text)) ||
+    UNSAFE_ADVICE_RE.test(deobfuscate(text)) || extraUnsafeAdvice(text);
 }
 
 interface WebCryptoLike {
