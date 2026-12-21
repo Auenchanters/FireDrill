@@ -308,6 +308,7 @@ Deploy to a free Atlassian developer site ([go.atlassian.com/cloud-dev](https://
   - All 5 MCP outputs wrap user-authored Jira/Confluence text inside `<untrusted_firedrill_data>` boundaries, escape tag breakouts, flag prompt-injection directives (TLS disable, secret exfiltration), and strip control/BiDi characters (`src/shared/format.ts`).
   - Reserved JS keys (`__proto__`, `constructor`, `prototype`, etc.) are rejected at validation time, and `engine.ts` uses null-prototype maps.
 - **Caller-scoped access & admin RBAC:** Reads run `asUser`; drills and feedback summaries re-verify source visibility per caller; management operations require Jira Administrator permission and write an audit event (`telemetry_events`).
+- **Attempt limits:** 30 stored attempts per account per 10 minutes, newest 50 per account and drill (plus the best 90-day score), 365-day retention. See [SECURITY.md](SECURITY.md).
 - **Account privacy:** Weekly `scheduledTrigger` reports stored player account IDs to Atlassian's privacy API and deletes closed accounts' attempts. Local non-PII diagnostics prune automatically after 90 days / 5,000 rows.
 - **Continuous scanning:** GitHub Actions runs **CodeQL** (`javascript-typescript`) and `npm audit --audit-level=high` (`0` vulnerabilities in both root and UI dependency trees).
 - Read more: [Privacy Policy](https://auenchanters.github.io/FireDrill/privacy.html) · [Security Policy](SECURITY.md)
