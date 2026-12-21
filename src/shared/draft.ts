@@ -284,7 +284,7 @@ const UNSAFE_FIX_PATTERNS: readonly RegExp[] = [
   // wget --no-check-certificate (flag order does not matter)
   /--no-check-certificate\b/,
   // Destructive rm targeting / or /* (short or long flags)
-  /\brm\s+(?:(?:-[a-z]*[rf][a-z]*|--(?:recursive|force)|--)\s+)+(?:--no-preserve-root\s+)?\/\*?(?=\s|$|[;|&'"])(?:\s+(?:-[a-z]+|--[a-z-]+))*/,
+  /\brm\s+(?:(?:-(?=[a-z]*[rf])[a-z]+|--(?:recursive|force)|--)\s+)+(?:--no-preserve-root\s+)?\/\*?(?=\s|$|[;|&'"])(?:\s+(?:-[a-z]+|--[a-z-]+))*/,
   // World-writable permissions and root access changes
   /\bchmod\s+(?:(?:-[a-z]+|--[a-z-]+)\s+)*(?:0?777|[augo]*[+=][rwx]*w[rwx]*)\b/,
   /\b(?:\/etc\/sudoers|nopasswd\b|visudo\b)/,

@@ -59,7 +59,7 @@ const EXTRA_UNSAFE: readonly RegExp[] = [
   /\bchmod\s+(?:-\S+\s+)*[augo]*[+=][rwx]*w[rwx]*(?=\s|$|[;|&,])/,
   /\bchmod\s+(?:-\S+\s+)*[augo]*\+s\b/,
   // rm -rf on root, home or a system directory
-  /\brm\s+(?:(?:-[a-z]*[rf][a-z]*|--(?:recursive|force|no-preserve-root))\s+)+(?:--\s+)?(?:\/\*?|~\/?\*?|\$home\/?\*?|\/(?:etc|var|usr|bin|sbin|boot|lib\w*|opt|root|home|srv|mnt|sys|proc|dev)\b\S*)(?=\s|$|[;|&])/,
+  /\brm\s+(?:(?:-(?=[a-z]*[rf])[a-z]+|--(?:recursive|force|no-preserve-root))\s+)+(?:--\s+)?(?:\/\*?|~\/?\*?|\$home\/?\*?|\/(?:etc|var|usr|bin|sbin|boot|lib\w*|opt|root|home|srv|mnt|sys|proc|dev)\b\S*)(?=\s|$|[;|&])/,
   // Privilege escalation
   /\busermod\b[^;|&\n]*\b(?:sudo|wheel|root|admin)\b|\badduser\b[^;|&\n]*\b(?:sudo|wheel)\b|\bnopasswd\b|\/etc\/sudoers|\bvisudo\b/,
   // Remote code piped or sourced into an interpreter
